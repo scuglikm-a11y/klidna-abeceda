@@ -1,0 +1,625 @@
+/* ==========================================================================
+   MODUL: 📅 Čas, dny a rok (Etapa 4.5)
+   - Dva jasně oddělené režimy:
+     1) ☀️ Ranní přehled (výchozí klidný rituál bez zkoušení, 100 % offline
+        automaticky podle dnešního data + rodinné fotky dne přes CardStudio)
+     2) 🎯 Procvičování (3 bezchybové úrovně přes KlidnaDrag „Suchý zip“
+        a přesýpací hvězdičky KlidnaStarGoal):
+        * Úroveň 1: Dny v týdnu (Včera / Zítra — Co bude dál?)
+        * Úroveň 2: 4 roční období (Co sem patří?)
+        * Úroveň 3: 12 měsíců (Do kterého období patří měsíc?)
+   - Architektonický háček startSession() pro 🧭 Denní plán úkolů!
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  let mode = 'overview'; // 'overview' | 'practice'
+  let selectedSeasonId = null;
+  let currentQuestion = null; // { kind, promptSpeech, visualHtml, promptHtml, answerId, answerLabel, choices: [{id,label,svg,bg,border}], wrongIds: Set, solved }
+  let sessionSolved = 0;
+  let sessionCallback = null;
+  let lastQuestionKey = '';
+
+  function getCalState() {
+    const st = global.KlidnaStorage.getState();
+    if (!st.calendar || typeof st.calendar !== 'object') {
+      st.calendar = {
+        showHomeBanner: true,
+        showMonths: false,
+        level: 'days',      // 'days' | 'seasons' | 'months'
+        goalCount: 5        // 3 | 5
+      };
+    }
+    return st.calendar;
+  }
+
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function renderVisualForWord(word, fallbackSvg) {
+    if (global.KlidnaMedia && word) {
+      return global.KlidnaMedia.renderVisualHtml(global.KlidnaMedia.makeWordKey(word), fallbackSvg);
+    }
+    return fallbackSvg || '';
+  }
+
+  /* ---------- Generování bezchybové úlohy (3 úrovně) ---------- */
+
+  function generateQuestion(forcedLevel) {
+    const data = global.CALENDAR_DATA;
+    const cs = getCalState();
+    const level = forcedLevel || cs.level || 'days';
+    let q = null;
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      if (level === 'days') {
+        const askTomorrow = Math.random() < 0.72; // Častěji „Co bude zítra?“, občas „Co bylo včera?“
+        const baseIdx = Math.floor(Math.random() * 7);
+        const baseDay = data.DAYS_OF_WEEK[baseIdx];
+        const targetIdx = askTomorrow ? (baseIdx + 1) % 7 : (baseIdx + 6) % 7;
+        const targetDay = data.DAYS_OF_WEEK[targetIdx];
+        const key = `d-${askTomorrow ? 'next' : 'prev'}-${baseIdx}`;
+        if (key === lastQuestionKey && attempt < 7) continue;
+
+        const distractors = shuffleArray(data.DAYS_OF_WEEK.filter((d) => d.idx !== targetIdx)).slice(0, 3);
+        const choices = shuffleArray([targetDay].concat(distractors)).map((d) => ({
+          id: d.id,
+          label: d.name,
+          svg: renderVisualForWord(d.name, d.svg),
+          bg: d.color,
+          border: d.border
+        }));
+
+        const baseVis = renderVisualForWord(baseDay.name, baseDay.svg);
+        const promptSpeech = askTomorrow
+          ? `Když je dnes ${baseDay.name.toLowerCase()}, jaký den bude zítra?`
+          : `Když je dnes ${baseDay.name.toLowerCase()}, jaký den byl včera?`;
+
+        q = {
+          key,
+          level: 'days',
+          promptSpeech,
+          promptTitle: askTomorrow ? 'Co bude ZÍTRA?' : 'Co bylo VČERA?',
+          axisHtml: askTomorrow
+            ? `<div class="cal-q-card" style="background:${baseDay.color};border-color:${baseDay.border};"><span class="cal-q-pic">${baseVis}</span><strong>${baseDay.name}</strong><small>Dnes</small></div>`
+              + `<span class="cal-q-arrow" aria-hidden="true">→</span>`
+              + `<div class="cal-q-slot" id="cal-answer-slot"><span>?</span><small>Zítra</small></div>`
+            : `<div class="cal-q-slot" id="cal-answer-slot"><span>?</span><small>Včera</small></div>`
+              + `<span class="cal-q-arrow" aria-hidden="true">→</span>`
+              + `<div class="cal-q-card" style="background:${baseDay.color};border-color:${baseDay.border};"><span class="cal-q-pic">${baseVis}</span><strong>${baseDay.name}</strong><small>Dnes</small></div>`,
+          answerId: targetDay.id,
+          answerLabel: targetDay.name,
+          solvedSpeech: askTomorrow
+            ? `Ano! Po ${baseDay.name.toLowerCase()} je ${targetDay.name.toLowerCase()}.`
+            : `Ano! Před ${baseDay.name.toLowerCase()} ${targetDay.pastVerb} ${targetDay.name.toLowerCase()}.`,
+          choices,
+          wrongIds: new Set(),
+          solved: false
+        };
+        break;
+      }
+
+      if (level === 'seasons') {
+        const clue = data.SEASON_CLUES[Math.floor(Math.random() * data.SEASON_CLUES.length)];
+        const key = `s-${clue.id}`;
+        if (key === lastQuestionKey && attempt < 7) continue;
+
+        const targetSeason = data.getSeasonById(clue.seasonId);
+        const choices = data.SEASONS.map((s) => ({
+          id: s.id,
+          label: s.name,
+          svg: renderVisualForWord(s.name, s.svg),
+          bg: s.bg,
+          border: s.border
+        }));
+
+        q = {
+          key,
+          level: 'seasons',
+          promptSpeech: `${clue.label}. Do kterého ročního období to patří?`,
+          promptTitle: 'Do kterého ročního období to patří?',
+          axisHtml: `<div class="cal-q-card is-clue"><span class="cal-q-pic">${clue.svg}</span><strong>${clue.label}</strong></div>`
+            + `<span class="cal-q-arrow" aria-hidden="true">→</span>`
+            + `<div class="cal-q-slot" id="cal-answer-slot"><span>?</span><small>Období</small></div>`,
+          answerId: targetSeason.id,
+          answerLabel: targetSeason.name,
+          solvedSpeech: `Výborně! ${clue.label}, to je ${targetSeason.name.toLowerCase()}.`,
+          choices,
+          wrongIds: new Set(),
+          solved: false
+        };
+        break;
+      }
+
+      // Úroveň 3: Měsíce (Do kterého ročního období patří tento měsíc?)
+      const month = data.MONTHS[Math.floor(Math.random() * data.MONTHS.length)];
+      const key = `m-${month.idx}`;
+      if (key === lastQuestionKey && attempt < 7) continue;
+
+      const targetSeason = data.getSeasonById(month.seasonId);
+      const choices = data.SEASONS.map((s) => ({
+        id: s.id,
+        label: s.name,
+        svg: renderVisualForWord(s.name, s.svg),
+        bg: s.bg,
+        border: s.border
+      }));
+
+      q = {
+        key,
+        level: 'months',
+        promptSpeech: `Měsíc ${month.name.toLowerCase()}. Do kterého ročního období patří?`,
+        promptTitle: 'Do kterého ročního období patří měsíc?',
+        axisHtml: `<div class="cal-q-card is-month"><span class="cal-q-month-num">${month.idx + 1}.</span><strong>${month.name}</strong><small>Měsíc</small></div>`
+          + `<span class="cal-q-arrow" aria-hidden="true">→</span>`
+          + `<div class="cal-q-slot" id="cal-answer-slot"><span>?</span><small>Období</small></div>`,
+        answerId: targetSeason.id,
+        answerLabel: targetSeason.name,
+        solvedSpeech: `Ano! ${month.name} patří k období ${targetSeason.name.toLowerCase()}.`,
+        choices,
+        wrongIds: new Set(),
+        solved: false
+      };
+      break;
+    }
+
+    lastQuestionKey = q ? q.key : '';
+    currentQuestion = q;
+    return q;
+  }
+
+  /* ---------- Vykreslování obrazovky 📅 Čas, dny a rok ---------- */
+
+  function renderTopControls() {
+    const cs = getCalState();
+    document.querySelectorAll('#cal-mode-seg [data-cal-mode]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.calMode === mode ? 'true' : 'false');
+    });
+    document.querySelectorAll('#cal-level-seg [data-cal-level]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.calLevel === cs.level ? 'true' : 'false');
+    });
+
+    const levelSeg = document.getElementById('cal-level-seg');
+    if (levelSeg) levelSeg.classList.toggle('hidden', mode !== 'practice');
+
+    const monthsBtn = document.getElementById('btn-cal-toggle-months');
+    if (monthsBtn) {
+      monthsBtn.classList.toggle('hidden', mode !== 'overview');
+      monthsBtn.setAttribute('aria-pressed', cs.showMonths ? 'true' : 'false');
+      monthsBtn.textContent = cs.showMonths ? 'Měsíce: Zap' : 'Měsíce: Vyp';
+    }
+
+    const overviewEl = document.getElementById('cal-overview-stage');
+    const practiceEl = document.getElementById('cal-practice-stage');
+    if (overviewEl) overviewEl.classList.toggle('hidden', mode !== 'overview');
+    if (practiceEl) practiceEl.classList.toggle('hidden', mode !== 'practice');
+  }
+
+  function renderOverview() {
+    const data = global.CALENDAR_DATA;
+    const cs = getCalState();
+    const today = data.getTodayInfo();
+    const { escapeHtml } = global.KlidnaI18n;
+    if (!selectedSeasonId) selectedSeasonId = today.season.id;
+
+    // 1. Včera ← DNES → Zítra
+    const trioEl = document.getElementById('cal-trio-row');
+    if (trioEl) {
+      const yVis = renderVisualForWord(today.yesterday.name, today.yesterday.svg);
+      const tVis = renderVisualForWord(today.day.name, today.day.svg);
+      const nVis = renderVisualForWord(today.tomorrow.name, today.tomorrow.svg);
+
+      trioEl.innerHTML = `
+        <button type="button" class="cal-trio-card is-side" data-cal-speak="Včera ${escapeHtml(today.yesterday.pastVerb)} ${escapeHtml(today.yesterday.name.toLowerCase())}.">
+          <span class="cal-trio-kicker">◀ Včera</span>
+          <span class="cal-trio-pic" aria-hidden="true">${yVis}</span>
+          <strong>${escapeHtml(today.yesterday.name)}</strong>
+        </button>
+
+        <button type="button" class="cal-trio-card is-today" style="background:${today.day.color};border-color:${today.day.border};" data-cal-speak="${escapeHtml(today.morningSentence)}">
+          <span class="cal-trio-kicker">★ DNES (${today.dayNum}. ${escapeHtml(today.month.name.toLowerCase())}) 🔊</span>
+          <span class="cal-trio-pic is-big" aria-hidden="true">${tVis}</span>
+          <strong class="cal-today-name">${escapeHtml(today.day.name)}</strong>
+          <span class="cal-trio-sub">${today.day.isWeekend ? '🏠 Víkend (doma)' : '🎒 Pracovní / školkový den'}</span>
+        </button>
+
+        <button type="button" class="cal-trio-card is-side" data-cal-speak="Zítra bude ${escapeHtml(today.tomorrow.name.toLowerCase())}.">
+          <span class="cal-trio-kicker">Zítra ▶</span>
+          <span class="cal-trio-pic" aria-hidden="true">${nVis}</span>
+          <strong>${escapeHtml(today.tomorrow.name)}</strong>
+        </button>
+      `;
+    }
+
+    // 2. 7 barevně stálých dní v týdnu (s 📷 z CardStudia pro rodinnou kotvu dne!)
+    const weekEl = document.getElementById('cal-week-grid');
+    if (weekEl) {
+      weekEl.innerHTML = data.DAYS_OF_WEEK.map((d) => {
+        const isToday = d.idx === today.dayIdx;
+        const vis = renderVisualForWord(d.name, d.svg);
+        const camBtn = global.KlidnaCardStudio
+          ? `<button type="button" class="cal-cam-btn parent-only-ui" data-cal-edit-word="${escapeHtml(d.name)}" data-cal-edit-kind="day" title="Přidat rodinnou fotku ke dni ${escapeHtml(d.name)} (např. bazén, babička)">📷</button>`
+          : '';
+        return `
+          <div class="cal-day-wrap${isToday ? ' is-today' : ''}${d.isWeekend ? ' is-weekend' : ''}" style="background:${d.color};border-color:${d.border};">
+            ${camBtn}
+            <button type="button" class="cal-day-btn" data-cal-speak="${escapeHtml(d.spokenHint)}" data-cal-word="${escapeHtml(d.name)}">
+              <span class="cal-day-pic" aria-hidden="true">${vis}</span>
+              <span class="cal-day-name">${escapeHtml(d.name)}</span>
+              <span class="cal-day-tag">${isToday ? '★ Dnes' : (d.isWeekend ? '🏠 Víkend' : `${d.idx + 1}. den`)}</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 3. 4 roční období
+    const seasonsEl = document.getElementById('cal-seasons-grid');
+    if (seasonsEl) {
+      seasonsEl.innerHTML = data.SEASONS.map((s) => {
+        const isCurrent = s.id === today.season.id;
+        const isSelected = s.id === selectedSeasonId;
+        const vis = renderVisualForWord(s.name, s.svg);
+        const camBtn = global.KlidnaCardStudio
+          ? `<button type="button" class="cal-cam-btn parent-only-ui" data-cal-edit-word="${escapeHtml(s.name)}" data-cal-edit-kind="season" title="Přidat vlastní rodinnou fotku pro období ${escapeHtml(s.name)}">📷</button>`
+          : '';
+        return `
+          <div class="cal-season-wrap${isCurrent ? ' is-current' : ''}${isSelected ? ' is-selected' : ''}" style="background:${s.bg};border-color:${s.border};">
+            ${camBtn}
+            <button type="button" class="cal-season-btn" data-cal-season="${escapeHtml(s.id)}" data-cal-speak="${escapeHtml(s.spokenHint)}">
+              <span class="cal-season-pic" aria-hidden="true">${vis}</span>
+              <strong>${escapeHtml(s.name)}</strong>
+              ${isCurrent ? '<span class="cal-season-now">★ Teď</span>' : ''}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 4. Volitelný pruh 12 měsíců (pro starší předškoláky/školáky)
+    const monthsWrap = document.getElementById('cal-months-panel');
+    const monthsList = document.getElementById('cal-months-grid');
+    if (monthsWrap && monthsList) {
+      monthsWrap.classList.toggle('hidden', !cs.showMonths);
+      if (cs.showMonths) {
+        monthsList.innerHTML = data.MONTHS.map((m) => {
+          const sea = data.getSeasonById(m.seasonId);
+          const isNow = m.idx === today.monthIdx;
+          const isMatchSeason = m.seasonId === selectedSeasonId;
+          return `
+            <button type="button" class="cal-month-chip${isNow ? ' is-now' : ''}${isMatchSeason ? ' is-season-hl' : ''}"
+              style="border-color:${sea.border};background:${isMatchSeason ? sea.bg : 'var(--surface-raised)'};"
+              data-cal-speak="${escapeHtml(m.name)}. Patří k období ${escapeHtml(sea.name.toLowerCase())}.">
+              <span class="cal-month-num">${m.idx + 1}.</span>
+              <span>${escapeHtml(m.name)}</span>
+              ${isNow ? '<span aria-hidden="true">★</span>' : ''}
+            </button>
+          `;
+        }).join('');
+      }
+    }
+  }
+
+  function renderPractice() {
+    if (!currentQuestion) generateQuestion();
+    const q = currentQuestion;
+    const cs = getCalState();
+    const goal = cs.goalCount || 5;
+    const { escapeHtml } = global.KlidnaI18n;
+
+    const starBar = document.getElementById('cal-star-bar');
+    if (starBar && global.KlidnaStarGoal) {
+      starBar.innerHTML = global.KlidnaStarGoal.renderStarsHtml(sessionSolved, goal, {
+        interactive: false,
+        compact: goal > 5
+      });
+    }
+
+    const promptEl = document.getElementById('cal-practice-prompt');
+    if (promptEl) promptEl.textContent = q.promptTitle;
+
+    const axisEl = document.getElementById('cal-practice-axis');
+    if (axisEl) {
+      axisEl.innerHTML = q.axisHtml;
+      if (q.solved) {
+        const slot = document.getElementById('cal-answer-slot');
+        if (slot) {
+          slot.classList.add('is-solved');
+          slot.innerHTML = `<strong>${escapeHtml(q.answerLabel)}</strong><small>⭐ Správně</small>`;
+        }
+      }
+    }
+
+    const grid = document.getElementById('cal-choices-grid');
+    if (grid) {
+      grid.innerHTML = q.choices.map((ch) => {
+        const isWrong = q.wrongIds.has(ch.id);
+        const isRight = q.solved && ch.id === q.answerId;
+        const disabled = q.solved || isWrong;
+        return `
+          <button type="button"
+            class="cal-choice-btn${isWrong ? ' is-faded' : ''}${isRight ? ' is-correct' : ''}"
+            style="background:${ch.bg};border-color:${ch.border};"
+            data-cal-choice="${escapeHtml(ch.id)}"${disabled ? ' disabled' : ''}>
+            <span class="cal-choice-pic" aria-hidden="true">${ch.svg}</span>
+            <span class="cal-choice-lbl">${escapeHtml(ch.label)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    const statusBar = document.getElementById('cal-status-bar');
+    if (statusBar) {
+      const isLessonDone = q.solved && sessionSolved >= goal;
+      statusBar.classList.toggle('is-success', q.solved);
+      if (isLessonDone) {
+        statusBar.innerHTML = `
+          <span>⭐ Výborně! Celá série splněna (${goal}/${goal})</span>
+          <button type="button" class="btn btn-sm btn-primary" data-cal-action="new-series">↺ Nová série</button>
+        `;
+      } else if (q.solved) {
+        statusBar.innerHTML = `
+          <span>⭐ ${sessionSolved}/${goal} — ${escapeHtml(q.answerLabel)}!</span>
+          <button type="button" class="btn btn-sm btn-primary" data-cal-action="next">Další otázka ▶</button>
+        `;
+      } else if (q.wrongIds.size > 0) {
+        statusBar.innerHTML = '<span>Zkus v klidu jinou kartičku.</span>';
+      } else {
+        statusBar.innerHTML = '<span>Klepni na správnou kartičku nebo ji přetáhni do okénka [ ? ].</span>';
+      }
+    }
+  }
+
+  function renderAll() {
+    renderTopControls();
+    if (mode === 'overview') renderOverview();
+    else renderPractice();
+  }
+
+  /* ---------- Interakce procvičování (bezchybové + KlidnaStarGoal) ---------- */
+
+  function handleChoiceTap(choiceId) {
+    if (!currentQuestion || currentQuestion.solved) return;
+    if (currentQuestion.wrongIds.has(choiceId)) return;
+
+    if (choiceId !== currentQuestion.answerId) {
+      currentQuestion.wrongIds.add(choiceId);
+      if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+      renderPractice();
+      return;
+    }
+
+    currentQuestion.solved = true;
+    sessionSolved += 1;
+    const cs = getCalState();
+    const goal = cs.goalCount || 5;
+
+    if (global.KlidnaStarGoal) {
+      global.KlidnaStarGoal.playProgressSound(sessionSolved, goal);
+    }
+    renderPractice();
+
+    const solvedQ = currentQuestion;
+    setTimeout(() => {
+      if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'calendar' && currentQuestion === solvedQ && global.KlidnaAudio) {
+        global.KlidnaAudio.speak(solvedQ.solvedSpeech, { kind: 'sentence' });
+      }
+    }, 280);
+
+    if (sessionSolved >= goal && typeof sessionCallback === 'function') {
+      const cb = sessionCallback;
+      sessionCallback = null;
+      setTimeout(() => cb({ solved: sessionSolved, goal }), 1400);
+    }
+  }
+
+  function startNewQuestion(shouldSpeak) {
+    generateQuestion();
+    renderAll();
+    if (shouldSpeak && currentQuestion && global.KlidnaAudio) {
+      global.KlidnaAudio.speak(currentQuestion.promptSpeech, { kind: 'sentence' });
+    }
+  }
+
+  /* Architektonický háček pro 🧭 Denní plán úkolů */
+  function startSession(opts) {
+    const cfg = opts || {};
+    const cs = getCalState();
+    if (['days', 'seasons', 'months'].includes(cfg.level)) cs.level = cfg.level;
+    if ([3, 5].includes(Number(cfg.goalCount))) cs.goalCount = Number(cfg.goalCount);
+    mode = 'practice';
+    sessionSolved = 0;
+    sessionCallback = typeof cfg.onComplete === 'function' ? cfg.onComplete : null;
+    global.KlidnaStorage.save();
+    startNewQuestion(cfg.speak !== false);
+  }
+
+  function endSession() {
+    sessionCallback = null;
+  }
+
+  /* ---------- Eventy ---------- */
+
+  function bindEvents() {
+    const modeSeg = document.getElementById('cal-mode-seg');
+    if (modeSeg) {
+      modeSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-cal-mode]') : null;
+        if (!btn) return;
+        mode = btn.dataset.calMode === 'practice' ? 'practice' : 'overview';
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        if (mode === 'practice') {
+          sessionSolved = 0;
+          startNewQuestion(true);
+        } else {
+          renderAll();
+        }
+      });
+    }
+
+    const levelSeg = document.getElementById('cal-level-seg');
+    if (levelSeg) {
+      levelSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-cal-level]') : null;
+        if (!btn) return;
+        const cs = getCalState();
+        cs.level = btn.dataset.calLevel;
+        sessionSolved = 0;
+        global.KlidnaStorage.save();
+        startNewQuestion(true);
+      });
+    }
+
+    const monthsBtn = document.getElementById('btn-cal-toggle-months');
+    if (monthsBtn) {
+      monthsBtn.addEventListener('click', () => {
+        const cs = getCalState();
+        cs.showMonths = !cs.showMonths;
+        global.KlidnaStorage.save();
+        renderAll();
+      });
+    }
+
+    const overviewStage = document.getElementById('cal-overview-stage');
+    if (overviewStage) {
+      overviewStage.addEventListener('click', (ev) => {
+        const camBtn = ev.target && ev.target.closest ? ev.target.closest('[data-cal-edit-word]') : null;
+        if (camBtn && global.KlidnaCardStudio && global.KlidnaMedia) {
+          ev.stopPropagation();
+          const word = camBtn.dataset.calEditWord;
+          const data = global.CALENDAR_DATA;
+          const dayHit = data.DAYS_OF_WEEK.find((d) => d.name === word);
+          const seaHit = data.SEASONS.find((s) => s.name === word);
+          global.KlidnaCardStudio.open({
+            key: global.KlidnaMedia.makeWordKey(word),
+            word,
+            fallbackSvg: (dayHit && dayHit.svg) || (seaHit && seaHit.svg) || '',
+            aacRole: 'place',
+            onSaved: () => renderAll()
+          });
+          return;
+        }
+
+        const seasonBtn = ev.target && ev.target.closest ? ev.target.closest('[data-cal-season]') : null;
+        if (seasonBtn) {
+          selectedSeasonId = seasonBtn.dataset.calSeason;
+          renderOverview();
+        }
+
+        const speakEl = ev.target && ev.target.closest ? ev.target.closest('[data-cal-speak]') : null;
+        if (speakEl) {
+          const word = speakEl.dataset.calWord || '';
+          const phrase = speakEl.dataset.calSpeak || word;
+          if (word && global.KlidnaMedia && global.KlidnaMedia.hasAudio(global.KlidnaMedia.makeWordKey(word))) {
+            global.KlidnaMedia.playCardVoice(global.KlidnaMedia.makeWordKey(word), phrase, { kind: 'sentence' });
+          } else if (phrase && global.KlidnaAudio) {
+            global.KlidnaAudio.speak(phrase, { kind: 'sentence' });
+          }
+        }
+      });
+    }
+
+    const choicesGrid = document.getElementById('cal-choices-grid');
+    if (choicesGrid) {
+      choicesGrid.addEventListener('click', (ev) => {
+        if (global.KlidnaDrag && global.KlidnaDrag.wasJustDragging()) return;
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-cal-choice]') : null;
+        if (!btn || btn.disabled) return;
+        handleChoiceTap(btn.dataset.calChoice);
+      });
+
+      if (global.KlidnaDrag) {
+        global.KlidnaDrag.attach(choicesGrid, {
+          selector: '.cal-choice-btn[data-cal-choice]',
+          holdMs: 0,
+          dropPadding: 42,
+          canDrag: (btn) => !btn.disabled && currentQuestion && !currentQuestion.solved,
+          getDropTarget: () => document.getElementById('cal-answer-slot'),
+          onDrop: (btn) => {
+            if (!btn || btn.disabled) return;
+            handleChoiceTap(btn.dataset.calChoice);
+          }
+        });
+      }
+    }
+
+    const statusBar = document.getElementById('cal-status-bar');
+    if (statusBar) {
+      statusBar.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-cal-action]') : null;
+        if (!btn) return;
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        if (btn.dataset.calAction === 'next') {
+          startNewQuestion(true);
+        } else if (btn.dataset.calAction === 'new-series') {
+          sessionSolved = 0;
+          startNewQuestion(true);
+        }
+      });
+    }
+
+    const speakQBtn = document.getElementById('btn-cal-speak-q');
+    if (speakQBtn) {
+      speakQBtn.addEventListener('click', () => {
+        if (currentQuestion && global.KlidnaAudio) {
+          global.KlidnaAudio.speak(currentQuestion.promptSpeech, { kind: 'sentence' });
+        }
+      });
+    }
+
+    const speakMorningBtn = document.getElementById('btn-cal-speak-morning');
+    if (speakMorningBtn) {
+      speakMorningBtn.addEventListener('click', () => {
+        const today = global.CALENDAR_DATA.getTodayInfo();
+        if (global.KlidnaAudio) global.KlidnaAudio.speak(today.morningSentence, { kind: 'sentence' });
+      });
+    }
+  }
+
+  function init() {
+    bindEvents();
+
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.onChange === 'function') {
+      global.KlidnaMedia.onChange(() => {
+        if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'calendar') {
+          renderAll();
+        }
+      });
+    }
+
+    global.KlidnaRouter.register('calendar', {
+      onEnter: () => {
+        const homeBtn = document.getElementById('btn-nav-home');
+        const titleEl = document.getElementById('topbar-title');
+        if (homeBtn) homeBtn.classList.remove('hidden');
+        if (titleEl) titleEl.textContent = '📅 Čas, dny a rok';
+        // Pokud neběží Denní plán, otevíráme vždy v klidném Ranním přehledu (0 stresu!)
+        if (!sessionCallback) mode = 'overview';
+        renderAll();
+      },
+      onLeave: () => {
+        sessionCallback = null;
+      }
+    });
+  }
+
+  global.KlidnaCalendarModule = {
+    init,
+    renderAll,
+    generateQuestion,
+    handleChoiceTap,
+    startSession,
+    endSession,
+    getCurrentQuestion: () => currentQuestion,
+    setMode: (m) => { mode = m === 'practice' ? 'practice' : 'overview'; renderAll(); }
+  };
+})(window);

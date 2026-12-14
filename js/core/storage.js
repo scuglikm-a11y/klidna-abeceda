@@ -1,0 +1,452 @@
+/* ==========================================================================
+   JÁDRO: Úložiště stavu, XSS ochrana, Export/Import JSON & Tovární reset
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  function getStorageKey() {
+    const lang = global.KlidnaI18n ? global.KlidnaI18n.getLang() : 'cs';
+    return `klidna_v2_${lang}`;
+  }
+
+  function sanitizeImageDataUrl(val) {
+    if (typeof val !== 'string') return '';
+    const trimmed = val.trim();
+    if (!trimmed) return '';
+    if (/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed;
+    }
+    return '';
+  }
+
+  function createDefaultState() {
+    return {
+      version: 2,
+      lang: 'cs',
+      theme: 'haven-pas',
+      soundEnabled: true,
+      voiceId: 'kasandra',       // 'kasandra' | 'jirka' | 'detsky' | 'system'
+      speechRate: 'calm',        // 'slow' | 'calm' | 'normal'
+      letterPronunciation: 'phonetic', // 'phonetic' | 'name'
+      parentGateEnabled: true,
+      showParentTips: true,
+      childName: '',
+      visibleModules: {
+        sentences: true,
+        tracing: true,
+        wordsAac: true,
+        math: true
+      },
+      // Sdílená sada aktivních písmen pro Věty i Opisování ([] = všech 42 českých písmen)
+      learning: {
+        activeLetters: []
+      },
+      // Nastavení modulu Skládání slov a vět
+      sentences: {
+        blocks: [{ id: 'blk-1', letters: [], groups: [], color: '', locked: false }],
+        activeBlockIndex: 0,
+        editSyllablesMode: false,
+        showQuickSyllables: true,
+        customQuickSyllables: null, // null = výchozí z jazykového balíčku cs.js
+        starGoalTarget: 0,          // 0 = vypnuto | 3 | 5 (TEACCH žetonová lišta pro opakování slabik)
+        starGoalCount: 0,
+        showChildEraser: false,     // false = dítě nesmaže slovo gumou ani odlepením tahem dolů (Zero Temptation)
+        showPictures: true,
+        colorVowels: true,
+        keyboardLayout: 'az',     // 'az' | 'qwerty'
+        letterCase: 'upper',      // 'upper' | 'lower'
+        savedSentences: [
+          {
+            id: 'demo-1',
+            blocks: [
+              { letters: ['M', 'Á', 'M', 'A'], groups: [[0, 1], [2, 3]], color: 'who' },
+              { letters: ['M', 'Á'], groups: [[0, 1]], color: 'action' },
+              { letters: ['M', 'Í', 'Č'], groups: [], color: 'noun' }
+            ]
+          }
+        ]
+      },
+      // Nastavení modulu Abeceda a opisování (Etapa 2 + 2.5)
+      tracing: {
+        currentId: 'a',
+        letterCase: 'upper',
+        level: 'guided',
+        filter: 'all',
+        penColor: '#3c5a6e',
+        customPenColor: '#b85662',
+        endGoalCue: true,
+        targetStars: 3,           // 1 | 2 | 3 | 5 (TEACCH přesýpací hvězdičky)
+        completedCounts: {},      // { id: počet obtažení }
+        completedIds: []          // udržováno pro zpětnou kompatibilitu
+      },
+      // Nastavení modulu Jednoduchá matematika + a - (Etapa 3)
+      math: {
+        level: 'visual',          // 'count' | 'visual' | 'numbers'
+        range: 5,                 // 5 | 10 | 20
+        op: 'add',                // 'add' | 'sub' | 'mix'
+        goalCount: 5,             // 3 | 5 | 10 (TEACCH přesýpací hvězdičky)
+        showDotsHint: true,       // Fading vypínač pomocných teček v Úrovni 3
+        totalSolved: 0
+      },
+      // Nastavení Denního plánu úkolů — TEACCH vagónky 1–5 kroků (Etapa 3.5)
+      mission: {
+        steps: [
+          { id: 'ms-1', module: 'tracing', letterId: 's', letterCase: 'upper', count: 3 },
+          { id: 'ms-2', module: 'math', level: 'visual', range: 5, op: 'add', count: 3 }
+        ],
+        rewardId: 'play',         // 'play' | 'story' | 'snack' | 'outside' | 'book' | 'rest'
+        rewardLabel: '',
+        savedRoutines: []
+      },
+      // Nastavení modulu Slova & AAK komunikátor + CardStudio (Etapa 4)
+      aac: {
+        density: 'classic',          // 'start' (6 jádro) | 'classic' (12 jádro)
+        showSentenceBar: true,       // true = proužek věty [JÁ][CHCI][___], false = jen okamžité čtení
+        defaultDisplayMode: 'bridge',// 'photo' | 'bridge' | 'svg'
+        cardModes: {}                // { 'word:hrnek': 'photo' | 'bridge' | 'svg' }
+      },
+      // Nastavení modulu 📅 Čas, dny a rok (Etapa 4.5)
+      calendar: {
+        showHomeBanner: true,
+        showMonths: false,
+        level: 'days',               // 'days' | 'seasons' | 'months'
+        goalCount: 5                 // 3 | 5
+      },
+      customWords: []
+    };
+  }
+
+  let state = createDefaultState();
+  const listeners = new Set();
+
+  function cloneDeep(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function sanitizeMissionStep(step, idx) {
+    if (!step || typeof step !== 'object') return null;
+    const mod = ['tracing', 'math', 'sentences', 'calendar'].includes(step.module) ? step.module : null;
+    if (!mod) return null;
+    const id = (typeof step.id === 'string' && step.id.trim()) ? step.id.trim().slice(0, 24) : `ms-${Date.now()}-${idx}`;
+
+    if (mod === 'tracing') {
+      const letterId = (typeof step.letterId === 'string' && step.letterId.trim()) ? step.letterId.trim().slice(0, 8) : 'a';
+      const letterCase = step.letterCase === 'lower' ? 'lower' : 'upper';
+      const count = [1, 2, 3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+      return { id, module: 'tracing', letterId, letterCase, count };
+    }
+    if (mod === 'math') {
+      const level = ['count', 'visual', 'numbers'].includes(step.level) ? step.level : 'visual';
+      const range = [5, 10, 20].includes(Number(step.range)) ? Number(step.range) : 5;
+      const op = ['add', 'sub', 'mix'].includes(step.op) ? step.op : 'add';
+      const count = [3, 5, 10].includes(Number(step.count)) ? Number(step.count) : 3;
+      return { id, module: 'math', level, range, op, count };
+    }
+    if (mod === 'calendar') {
+      const level = ['days', 'seasons', 'months'].includes(step.level) ? step.level : 'days';
+      const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+      return { id, module: 'calendar', level, count };
+    }
+    const prompt = typeof step.prompt === 'string' ? step.prompt.trim().slice(0, 24) : '';
+    const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+    return { id, module: 'sentences', prompt, count };
+  }
+
+  function sanitizeBlocks(rawBlocks) {
+    if (!Array.isArray(rawBlocks) || rawBlocks.length === 0) {
+      return [{ id: 'blk-1', letters: [], groups: [], color: '', locked: false }];
+    }
+    return rawBlocks.slice(0, 16).map((b, idx) => {
+      const letters = Array.isArray(b && b.letters)
+        ? b.letters.filter((l) => typeof l === 'string' && l.trim().length > 0).map((l) => l.trim().toUpperCase()).slice(0, 24)
+        : [];
+      const groups = Array.isArray(b && b.groups)
+        ? b.groups
+          .filter((g) => Array.isArray(g) && g.length >= 2)
+          .map((g) => g.filter((n) => Number.isInteger(n) && n >= 0 && n < letters.length))
+          .filter((g) => g.length >= 2)
+        : [];
+      return {
+        id: (b && typeof b.id === 'string' && b.id) ? b.id : `blk-${Date.now()}-${idx}`,
+        letters,
+        groups,
+        color: (b && ['who', 'action', 'noun', 'desc', 'social', 'place', ''].includes(b.color)) ? b.color : '',
+        locked: Boolean(b && b.locked)
+      };
+    });
+  }
+
+  function mergeLoadedState(raw) {
+    const def = createDefaultState();
+    if (!raw || typeof raw !== 'object') return def;
+
+    const next = cloneDeep(def);
+    if (typeof raw.theme === 'string' && ['haven-pas', 'warm-paper'].includes(raw.theme)) next.theme = raw.theme;
+    if (typeof raw.soundEnabled === 'boolean') next.soundEnabled = raw.soundEnabled;
+    if (typeof raw.voiceId === 'string' && ['kasandra', 'jirka', 'detsky', 'system'].includes(raw.voiceId)) {
+      next.voiceId = raw.voiceId;
+    }
+    if (typeof raw.speechRate === 'string' && ['slow', 'calm', 'normal'].includes(raw.speechRate)) {
+      next.speechRate = raw.speechRate;
+    }
+    if (typeof raw.letterPronunciation === 'string' && ['phonetic', 'name'].includes(raw.letterPronunciation)) {
+      next.letterPronunciation = raw.letterPronunciation;
+    }
+    if (typeof raw.parentGateEnabled === 'boolean') next.parentGateEnabled = raw.parentGateEnabled;
+    if (typeof raw.childName === 'string') next.childName = raw.childName.trim().slice(0, 24);
+
+    if (raw.visibleModules && typeof raw.visibleModules === 'object') {
+      ['sentences', 'tracing', 'wordsAac', 'math'].forEach((k) => {
+        if (typeof raw.visibleModules[k] === 'boolean') {
+          next.visibleModules[k] = raw.visibleModules[k];
+        }
+      });
+    }
+
+    if (raw.learning && typeof raw.learning === 'object' && Array.isArray(raw.learning.activeLetters)) {
+      const pack = global.KlidnaI18n ? global.KlidnaI18n.getPack() : null;
+      const validSet = new Set(pack && Array.isArray(pack.alphabetAZ) ? pack.alphabetAZ : []);
+      const cleaned = Array.from(new Set(
+        raw.learning.activeLetters
+          .filter((x) => typeof x === 'string' && x.trim())
+          .map((x) => x.trim().toUpperCase())
+          .filter((x) => validSet.size === 0 || validSet.has(x))
+      ));
+      // Pokud jsou vybraná všechna písmena (42), ukládáme [] (= celá abeceda)
+      next.learning.activeLetters = (validSet.size > 0 && cleaned.length >= validSet.size) ? [] : cleaned;
+    }
+
+    if (raw.sentences && typeof raw.sentences === 'object') {
+      const s = raw.sentences;
+      next.sentences.blocks = sanitizeBlocks(s.blocks);
+      next.sentences.activeBlockIndex = Math.max(0, Math.min(next.sentences.blocks.length - 1, Number(s.activeBlockIndex) || 0));
+      if (typeof s.showQuickSyllables === 'boolean') next.sentences.showQuickSyllables = s.showQuickSyllables;
+      if (Array.isArray(s.customQuickSyllables)) {
+        next.sentences.customQuickSyllables = Array.from(new Set(
+          s.customQuickSyllables
+            .filter((x) => typeof x === 'string' && x.trim().length > 0)
+            .map((x) => x.trim().toUpperCase().slice(0, 6))
+        )).slice(0, 36);
+      } else {
+        next.sentences.customQuickSyllables = null;
+      }
+      if ([0, 3, 5].includes(Number(s.starGoalTarget))) next.sentences.starGoalTarget = Number(s.starGoalTarget);
+      if (Number.isFinite(Number(s.starGoalCount)) && Number(s.starGoalCount) >= 0) {
+        next.sentences.starGoalCount = Math.min(20, Math.floor(Number(s.starGoalCount)));
+      }
+      if (typeof s.showPictures === 'boolean') next.sentences.showPictures = s.showPictures;
+      if (typeof s.colorVowels === 'boolean') next.sentences.colorVowels = s.colorVowels;
+      if (['az', 'qwerty'].includes(s.keyboardLayout)) next.sentences.keyboardLayout = s.keyboardLayout;
+      if (['upper', 'lower'].includes(s.letterCase)) next.sentences.letterCase = s.letterCase;
+      if (Array.isArray(s.savedSentences)) {
+        next.sentences.savedSentences = s.savedSentences
+          .filter((entry) => entry && Array.isArray(entry.blocks) && entry.blocks.length > 0)
+          .slice(0, 40)
+          .map((entry, idx) => ({
+            id: typeof entry.id === 'string' ? entry.id : `saved-${idx}`,
+            blocks: sanitizeBlocks(entry.blocks)
+          }));
+      }
+    }
+
+    if (raw.tracing && typeof raw.tracing === 'object') {
+      const tr = raw.tracing;
+      if (typeof tr.currentId === 'string' && tr.currentId.trim()) next.tracing.currentId = tr.currentId.trim().slice(0, 8);
+      if (['upper', 'lower'].includes(tr.letterCase)) next.tracing.letterCase = tr.letterCase;
+      if (['guided', 'free'].includes(tr.level)) next.tracing.level = tr.level;
+      if (['all', 'basic'].includes(tr.filter)) next.tracing.filter = tr.filter;
+      if (typeof tr.penColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(tr.penColor)) next.tracing.penColor = tr.penColor;
+      if (typeof tr.customPenColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(tr.customPenColor)) next.tracing.customPenColor = tr.customPenColor;
+      if (typeof tr.endGoalCue === 'boolean') next.tracing.endGoalCue = tr.endGoalCue;
+      if ([1, 2, 3, 5].includes(Number(tr.targetStars))) next.tracing.targetStars = Number(tr.targetStars);
+
+      const counts = {};
+      if (tr.completedCounts && typeof tr.completedCounts === 'object') {
+        Object.keys(tr.completedCounts).forEach((k) => {
+          const cleanKey = String(k || '').trim().slice(0, 8);
+          const val = Math.floor(Number(tr.completedCounts[k]) || 0);
+          if (cleanKey && val > 0) counts[cleanKey] = Math.min(99, val);
+        });
+      }
+      // Zpětná migrace ze starého pole completedIds (Etapa 2.0–2.4)
+      if (Array.isArray(tr.completedIds)) {
+        tr.completedIds.forEach((x) => {
+          const cleanKey = String(x || '').trim().slice(0, 8);
+          if (cleanKey && !counts[cleanKey]) counts[cleanKey] = 1;
+        });
+      }
+      next.tracing.completedCounts = counts;
+      next.tracing.completedIds = Object.keys(counts).filter((id) => counts[id] >= next.tracing.targetStars);
+    }
+
+    if (raw.math && typeof raw.math === 'object') {
+      const m = raw.math;
+      if (['count', 'visual', 'numbers'].includes(m.level)) next.math.level = m.level;
+      if ([5, 10, 20].includes(Number(m.range))) next.math.range = Number(m.range);
+      if (['add', 'sub', 'mix'].includes(m.op)) next.math.op = m.op;
+      if ([3, 5, 10].includes(Number(m.goalCount))) next.math.goalCount = Number(m.goalCount);
+      if (typeof m.showDotsHint === 'boolean') next.math.showDotsHint = m.showDotsHint;
+      if (Number.isFinite(Number(m.totalSolved)) && Number(m.totalSolved) >= 0) {
+        next.math.totalSolved = Math.min(99999, Math.floor(Number(m.totalSolved)));
+      }
+    }
+
+    if (raw.mission && typeof raw.mission === 'object') {
+      const ms = raw.mission;
+      if (Array.isArray(ms.steps)) {
+        next.mission.steps = ms.steps
+          .slice(0, 5)
+          .map((s, idx) => sanitizeMissionStep(s, idx))
+          .filter(Boolean);
+      }
+      if (['play', 'story', 'snack', 'outside', 'book', 'rest'].includes(ms.rewardId)) {
+        next.mission.rewardId = ms.rewardId;
+      }
+      if (typeof ms.rewardLabel === 'string') {
+        next.mission.rewardLabel = ms.rewardLabel.trim().slice(0, 28);
+      }
+      if (Array.isArray(ms.savedRoutines)) {
+        next.mission.savedRoutines = ms.savedRoutines
+          .filter((r) => r && Array.isArray(r.steps) && r.steps.length > 0)
+          .slice(0, 3)
+          .map((r, idx) => ({
+            id: typeof r.id === 'string' && r.id.trim() ? r.id.trim().slice(0, 24) : `rt-${idx}`,
+            name: typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 24) : `Rutina ${idx + 1}`,
+            steps: r.steps.slice(0, 5).map((s, i) => sanitizeMissionStep(s, i)).filter(Boolean),
+            rewardId: ['play', 'story', 'snack', 'outside', 'book', 'rest'].includes(r.rewardId) ? r.rewardId : 'play',
+            rewardLabel: typeof r.rewardLabel === 'string' ? r.rewardLabel.trim().slice(0, 28) : ''
+          }))
+          .filter((r) => r.steps.length > 0);
+      }
+    }
+
+    if (raw.aac && typeof raw.aac === 'object') {
+      const a = raw.aac;
+      if (['start', 'classic'].includes(a.density)) next.aac.density = a.density;
+      if (typeof a.showSentenceBar === 'boolean') next.aac.showSentenceBar = a.showSentenceBar;
+      if (['photo', 'bridge', 'svg'].includes(a.defaultDisplayMode)) {
+        next.aac.defaultDisplayMode = a.defaultDisplayMode;
+      }
+      if (a.cardModes && typeof a.cardModes === 'object' && !Array.isArray(a.cardModes)) {
+        const cleanModes = {};
+        Object.keys(a.cardModes).slice(0, 300).forEach((k) => {
+          const v = a.cardModes[k];
+          if (typeof k === 'string' && k.length <= 48 && ['photo', 'bridge', 'svg'].includes(v)) {
+            cleanModes[k] = v;
+          }
+        });
+        next.aac.cardModes = cleanModes;
+      }
+    }
+
+    if (raw.calendar && typeof raw.calendar === 'object') {
+      const c = raw.calendar;
+      if (typeof c.showHomeBanner === 'boolean') next.calendar.showHomeBanner = c.showHomeBanner;
+      if (typeof c.showMonths === 'boolean') next.calendar.showMonths = c.showMonths;
+      if (['days', 'seasons', 'months'].includes(c.level)) next.calendar.level = c.level;
+      if ([3, 5].includes(Number(c.goalCount))) next.calendar.goalCount = Number(c.goalCount);
+    }
+
+    if (Array.isArray(raw.customWords)) {
+      next.customWords = raw.customWords
+        .filter((w) => w && typeof w.id === 'string' && typeof w.slovo === 'string' && w.slovo.trim())
+        .map((w) => ({
+          id: w.id,
+          slovo: w.slovo.trim().slice(0, 40),
+          kategorie: typeof w.kategorie === 'string' ? w.kategorie.trim() : 'Moje karty',
+          aacRole: typeof w.aacRole === 'string' ? w.aacRole : 'noun',
+          mediaKey: typeof w.mediaKey === 'string' ? w.mediaKey.trim().slice(0, 48) : '',
+          customImageData: sanitizeImageDataUrl(w.customImageData)
+        }));
+    }
+
+    return next;
+  }
+
+  function load() {
+    try {
+      const rawText = localStorage.getItem(getStorageKey());
+      if (rawText) {
+        state = mergeLoadedState(JSON.parse(rawText));
+      } else {
+        state = createDefaultState();
+      }
+    } catch (err) {
+      state = createDefaultState();
+    }
+    applyTheme();
+    return state;
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(getStorageKey(), JSON.stringify(state));
+    } catch (err) {
+      // quota or private mode
+    }
+    listeners.forEach((fn) => {
+      try { fn(state); } catch (e) { /* ignore */ }
+    });
+  }
+
+  function getState() {
+    return state;
+  }
+
+  function subscribe(fn) {
+    if (typeof fn === 'function') listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  function applyTheme() {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dataset.theme = state.theme === 'warm-paper' ? 'warm-paper' : 'haven-pas';
+  }
+
+  function exportBackupJson() {
+    return JSON.stringify({
+      app: 'KlidnaAbecedaV2',
+      exportedAt: new Date().toISOString(),
+      data: state
+    }, null, 2);
+  }
+
+  function importBackupJson(jsonText) {
+    const parsed = JSON.parse(String(jsonText || ''));
+    const payload = (parsed && parsed.data && typeof parsed.data === 'object') ? parsed.data : parsed;
+    state = mergeLoadedState(payload);
+    applyTheme();
+    save();
+    return state;
+  }
+
+  async function factoryResetAll() {
+    try {
+      localStorage.removeItem(getStorageKey());
+    } catch (err) {
+      // ignore
+    }
+    if (global.KlidnaAudio && typeof global.KlidnaAudio.deleteAllDatabases === 'function') {
+      await global.KlidnaAudio.deleteAllDatabases();
+    }
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.deleteAllMedia === 'function') {
+      await global.KlidnaMedia.deleteAllMedia();
+    }
+    state = createDefaultState();
+    applyTheme();
+    window.location.reload();
+  }
+
+  global.KlidnaStorage = {
+    load,
+    save,
+    getState,
+    subscribe,
+    applyTheme,
+    sanitizeImageDataUrl,
+    exportBackupJson,
+    importBackupJson,
+    factoryResetAll
+  };
+})(window);

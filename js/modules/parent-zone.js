@@ -1,0 +1,1048 @@
+/* ==========================================================================
+   MODUL: ⚙ Rodičovská zóna (Hlasy, nastavení, záloha, Tovární reset)
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  let pendingImportSlotId = null;
+  let resetArmedTimer = null;
+  let resetStarsArmedTimer = null;
+  let missionAddModule = 'tracing';
+  let editingMissionStepIdx = -1;
+
+  const BEGINNER_LETTERS = ['M', 'A', 'Á', 'T', 'E', 'S', 'O', 'P'];
+
+  async function renderVoiceSection() {
+    const st = global.KlidnaStorage.getState();
+    const selectEl = document.getElementById('parent-voice-select');
+    const statusEl = document.getElementById('parent-voice-status');
+    const slotsEl = document.getElementById('parent-voice-slots');
+    const clipsEl = document.getElementById('parent-clips-count');
+    const { escapeHtml } = global.KlidnaI18n;
+
+    if (selectEl) selectEl.value = st.voiceId || 'kasandra';
+
+    const probe = await global.KlidnaAudio.probeRuntime(false);
+    const lastErr = typeof global.KlidnaAudio.getLastError === 'function' ? global.KlidnaAudio.getLastError() : '';
+    if (statusEl) {
+      statusEl.textContent = probe.available
+        ? (lastErr ? `⚠ ${probe.message} (poslední poznámka: ${lastErr})` : `● ${probe.message}`)
+        : `○ ${probe.message}`;
+    }
+
+    if (slotsEl) {
+      const slots = await global.KlidnaAudio.listVoiceSlotsStatus();
+      slotsEl.innerHTML = slots.map((slot) => {
+        const badge = slot.installed
+          ? `<span class="badge-ok">✓ ${slot.source === 'bundled' ? 'Připraven v balíčku' : 'Uložen v zařízení'} (${escapeHtml(slot.sizeLabel)})</span>`
+          : '<span class="badge-muted">○ Nepřidán</span>';
+        const delBtn = (slot.installed && slot.source === 'user')
+          ? `<button type="button" class="btn btn-sm" data-slot-del="${escapeHtml(slot.id)}" title="Odebrat model">🗑</button>`
+          : '';
+        return `
+          <div class="voice-slot-row">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+              <strong>${slot.icon} ${escapeHtml(slot.label)}</strong>
+              ${badge}
+            </div>
+            <div style="display:inline-flex; gap:6px;">
+              <button type="button" class="btn btn-sm" data-slot-import="${escapeHtml(slot.id)}">📂 ${slot.installed ? 'Nahradit' : 'Přidat hlas'}</button>
+              ${delBtn}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    if (clipsEl) {
+      const count = await global.KlidnaAudio.countCachedClips(st.voiceId === 'system' ? null : st.voiceId);
+      clipsEl.textContent = `🧠 Naučená offline paměť vět: ${count} uloženo`;
+    }
+  }
+
+  function syncSettingsUI() {
+    const st = global.KlidnaStorage.getState();
+
+    document.querySelectorAll('#seg-speech-rate [data-rate]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.rate === st.speechRate ? 'true' : 'false');
+    });
+    document.querySelectorAll('#seg-letter-mode [data-letter-mode]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.letterMode === st.letterPronunciation ? 'true' : 'false');
+    });
+    document.querySelectorAll('#seg-kbd-layout [data-kbd]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.kbd === st.sentences.keyboardLayout ? 'true' : 'false');
+    });
+    document.querySelectorAll('#seg-color-vowels [data-vowels]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(st.sentences.colorVowels) === b.dataset.vowels ? 'true' : 'false');
+    });
+    document.querySelectorAll('#seg-theme [data-theme]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.theme === st.theme ? 'true' : 'false');
+    });
+    const endGoalOn = !(st.tracing && st.tracing.endGoalCue === false);
+    document.querySelectorAll('#seg-end-goal-cue [data-end-goal]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(endGoalOn) === b.dataset.endGoal ? 'true' : 'false');
+    });
+    document.querySelectorAll('#seg-parent-gate [data-gate]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(st.parentGateEnabled) === b.dataset.gate ? 'true' : 'false');
+    });
+    document.querySelectorAll('#seg-visible-modules [data-vis]').forEach((b) => {
+      b.setAttribute('aria-pressed', st.visibleModules[b.dataset.vis] !== false ? 'true' : 'false');
+    });
+    const showCalBanner = !(st.calendar && st.calendar.showHomeBanner === false);
+    document.querySelectorAll('#seg-cal-banner [data-cal-banner]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(showCalBanner) === b.dataset.calBanner ? 'true' : 'false');
+    });
+
+    const childInput = document.getElementById('input-child-name');
+    if (childInput && childInput.value !== st.childName) {
+      childInput.value = st.childName || '';
+    }
+
+    renderLearningCard();
+    renderMissionBuilder();
+    renderMediaSummary();
+  }
+
+  function renderMediaSummary() {
+    const st = global.KlidnaStorage.getState();
+    const defMode = (st.aac && st.aac.defaultDisplayMode) ? st.aac.defaultDisplayMode : 'bridge';
+    document.querySelectorAll('#seg-aac-default-mode [data-aac-mode]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.aacMode === defMode ? 'true' : 'false');
+    });
+
+    const statsEl = document.getElementById('parent-media-stats');
+    if (statsEl && global.KlidnaMedia) {
+      const stats = global.KlidnaMedia.getStats();
+      const kb = Math.max(0, Math.round((stats.totalBytes || 0) / 1024));
+      statsEl.textContent = `📷 Vlastní fotky: ${stats.imageCount} · 🎙 Hlasové nahrávky: ${stats.audioCount} (${kb} KB lokálně)`;
+    }
+  }
+
+  function renderMissionBuilder() {
+    const st = global.KlidnaStorage.getState();
+    const { escapeHtml } = global.KlidnaI18n;
+    const mp = global.KlidnaMissionPlan;
+    if (!mp) return;
+    if (!st.mission || typeof st.mission !== 'object') {
+      st.mission = { steps: [], rewardId: 'play', rewardLabel: '', savedRoutines: [] };
+    }
+    const ms = st.mission;
+    const steps = Array.isArray(ms.steps) ? ms.steps : [];
+
+    // 1) Naplnit select písmen (jednou)
+    const letterSel = document.getElementById('mission-add-letter');
+    if (letterSel && letterSel.options.length === 0 && Array.isArray(global.ALPHABET_DATA)) {
+      letterSel.innerHTML = global.ALPHABET_DATA.map((it) => (
+        `<option value="${escapeHtml(it.id)}">${escapeHtml(it.upper)} ${escapeHtml(it.lower)} (${escapeHtml(it.word)})</option>`
+      )).join('');
+      letterSel.value = 'a';
+    }
+
+    // 2) Seznam přidaných kroků (1–5 vagónků) s 1klikovou změnou počtu opakování i inline editací ✏️
+    const listEl = document.getElementById('parent-mission-steps-list');
+    if (listEl) {
+      if (editingMissionStepIdx >= steps.length) editingMissionStepIdx = -1;
+      if (steps.length === 0) {
+        listEl.innerHTML = '<span style="font-size:0.88rem; color:var(--text-muted);">Zatím prázdný plán — přidej 1 až 5 úkolů níže.</span>';
+      } else {
+        const alphaList = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
+        const buildCountOpts = (mod, cur) => {
+          const vals = mod === 'tracing' ? [1, 2, 3, 5] : (mod === 'math' ? [3, 5, 10] : [3, 5]);
+          return vals.map((v) => `<option value="${v}"${Number(cur) === v ? ' selected' : ''}>${v}×</option>`).join('');
+        };
+
+        listEl.innerHTML = steps.map((step, idx) => {
+          if (idx === editingMissionStepIdx) {
+            let fieldsHtml = '';
+            if (step.module === 'tracing') {
+              const letterOpts = alphaList.map((it) => (
+                `<option value="${escapeHtml(it.id)}"${it.id === step.letterId ? ' selected' : ''}>${escapeHtml(it.upper)} ${escapeHtml(it.lower)} (${escapeHtml(it.word)})</option>`
+              )).join('');
+              fieldsHtml = `
+                <select class="select-field select-compact" data-m-edit-field="letterId" data-m-idx="${idx}" aria-label="Písmeno">${letterOpts}</select>
+                <select class="select-field select-compact" data-m-edit-field="letterCase" data-m-idx="${idx}" aria-label="Velikost">
+                  <option value="upper"${step.letterCase !== 'lower' ? ' selected' : ''}>Velké</option>
+                  <option value="lower"${step.letterCase === 'lower' ? ' selected' : ''}>Malé</option>
+                </select>
+                <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet opakování">${buildCountOpts('tracing', step.count)}</select>
+              `;
+            } else if (step.module === 'math') {
+              fieldsHtml = `
+                <select class="select-field select-compact" data-m-edit-field="level" data-m-idx="${idx}" aria-label="Úroveň">
+                  <option value="count"${step.level === 'count' ? ' selected' : ''}>1 Počítání</option>
+                  <option value="visual"${step.level === 'visual' ? ' selected' : ''}>2 Obrázky</option>
+                  <option value="numbers"${step.level === 'numbers' ? ' selected' : ''}>3 Čísla</option>
+                </select>
+                <select class="select-field select-compact${step.level === 'count' ? ' hidden' : ''}" data-m-edit-field="op" data-m-idx="${idx}" aria-label="Operace">
+                  <option value="add"${step.op === 'add' ? ' selected' : ''}>jen +</option>
+                  <option value="sub"${step.op === 'sub' ? ' selected' : ''}>jen −</option>
+                  <option value="mix"${step.op === 'mix' ? ' selected' : ''}>+ i −</option>
+                </select>
+                <select class="select-field select-compact" data-m-edit-field="range" data-m-idx="${idx}" aria-label="Rozsah">
+                  <option value="5"${Number(step.range) === 5 ? ' selected' : ''}>do 5</option>
+                  <option value="10"${Number(step.range) === 10 ? ' selected' : ''}>do 10</option>
+                  <option value="20"${Number(step.range) === 20 ? ' selected' : ''}>do 20</option>
+                </select>
+                <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet příkladů">${buildCountOpts('math', step.count)}</select>
+              `;
+            } else if (step.module === 'calendar') {
+              fieldsHtml = `
+                <select class="select-field select-compact" data-m-edit-field="level" data-m-idx="${idx}" aria-label="Téma času">
+                  <option value="days"${step.level === 'days' ? ' selected' : ''}>1 Dny v týdnu</option>
+                  <option value="seasons"${step.level === 'seasons' ? ' selected' : ''}>2 Roční období</option>
+                  <option value="months"${step.level === 'months' ? ' selected' : ''}>3 Měsíce</option>
+                </select>
+                <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet otázek">${buildCountOpts('calendar', step.count)}</select>
+              `;
+            } else {
+              fieldsHtml = `
+                <input type="text" class="input-text input-compact" data-m-edit-field="prompt" data-m-idx="${idx}" maxlength="24" value="${escapeHtml(step.prompt || '')}" placeholder="Zadání (např. MÁMA)">
+                <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet opakování">${buildCountOpts('sentences', step.count)}</select>
+              `;
+            }
+            return `
+              <div class="mission-builder-row is-editing">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:1 1 auto;">
+                  <span>${idx + 1}.</span>
+                  ${fieldsHtml}
+                </div>
+                <button type="button" class="btn btn-sm btn-sage" data-m-edit-done="${idx}">✓ Hotovo</button>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="mission-builder-row">
+              <span>${idx + 1}. ${escapeHtml(mp.formatStepFull(step))}</span>
+              <div style="display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px;">
+                <select class="select-field select-compact" data-m-quick-count="${idx}" title="Rychle změnit počet opakování" aria-label="Počet opakování kroku ${idx + 1}">${buildCountOpts(step.module, step.count)}</select>
+                <button type="button" class="btn btn-sm" data-m-edit="${idx}" title="Upravit celý krok">✏️</button>
+                <button type="button" class="btn btn-sm" data-m-move="${idx}" data-m-dir="-1"${idx === 0 ? ' disabled' : ''} title="Posunout nahoru">↑</button>
+                <button type="button" class="btn btn-sm" data-m-move="${idx}" data-m-dir="1"${idx === steps.length - 1 ? ' disabled' : ''} title="Posunout dolů">↓</button>
+                <button type="button" class="btn btn-sm" data-m-del="${idx}" title="Odebrat krok">×</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    const startBtn = document.getElementById('btn-mission-start');
+    if (startBtn) startBtn.disabled = steps.length === 0;
+    const addBtn = document.getElementById('btn-mission-add-step');
+    if (addBtn) addBtn.disabled = steps.length >= 5;
+
+    // 3) Viditelnost polí podle zvoleného modulu k přidání
+    document.querySelectorAll('#seg-mission-add-mod [data-m-mod]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.mMod === missionAddModule ? 'true' : 'false');
+    });
+    const fTr = document.getElementById('mission-add-tracing-fields');
+    const fMa = document.getElementById('mission-add-math-fields');
+    const fSe = document.getElementById('mission-add-sent-fields');
+    const fCa = document.getElementById('mission-add-cal-fields');
+    if (fTr) fTr.classList.toggle('hidden', missionAddModule !== 'tracing');
+    if (fMa) fMa.classList.toggle('hidden', missionAddModule !== 'math');
+    if (fSe) fSe.classList.toggle('hidden', missionAddModule !== 'sentences');
+    if (fCa) fCa.classList.toggle('hidden', missionAddModule !== 'calendar');
+
+    const mathLvlSel = document.getElementById('mission-add-math-level');
+    const mathOpSel = document.getElementById('mission-add-math-op');
+    if (mathLvlSel && mathOpSel) {
+      mathOpSel.classList.toggle('hidden', mathLvlSel.value === 'count');
+    }
+
+    // 4) Karta odměny + uložené rutiny
+    document.querySelectorAll('#seg-mission-reward [data-m-reward]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.mReward === (ms.rewardId || 'play') ? 'true' : 'false');
+    });
+    const rewardInp = document.getElementById('input-mission-reward-label');
+    if (rewardInp && rewardInp.value !== (ms.rewardLabel || '')) {
+      rewardInp.value = ms.rewardLabel || '';
+    }
+
+    const routinesEl = document.getElementById('parent-mission-routines-list');
+    if (routinesEl) {
+      const routines = Array.isArray(ms.savedRoutines) ? ms.savedRoutines : [];
+      routinesEl.innerHTML = routines.map((r, idx) => `
+        <span class="parent-syl-chip">
+          <button type="button" style="border:none;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0;" data-m-load-routine="${idx}">${escapeHtml(r.name)} (${r.steps.length})</button>
+          <button type="button" class="parent-syl-del" data-m-del-routine="${idx}" title="Smazat rutinu">×</button>
+        </span>
+      `).join('');
+    }
+  }
+
+  function getActiveLettersList() {
+    const st = global.KlidnaStorage.getState();
+    const pack = global.KlidnaI18n.getPack();
+    const all = pack.alphabetAZ || [];
+    const custom = st.learning && Array.isArray(st.learning.activeLetters) ? st.learning.activeLetters : [];
+    return custom.length > 0 ? custom : all;
+  }
+
+  function renderLearningCard() {
+    const st = global.KlidnaStorage.getState();
+    const pack = global.KlidnaI18n.getPack();
+    const { escapeHtml } = global.KlidnaI18n;
+    const allAz = pack.alphabetAZ || [];
+
+    // 1) Aktivní písmena (mřížka 42 písmen)
+    const activeList = getActiveLettersList();
+    const activeSet = new Set(activeList);
+    const countEl = document.getElementById('parent-active-letters-count');
+    if (countEl) {
+      countEl.textContent = `Aktivní: ${activeSet.size} / ${allAz.length}`;
+    }
+
+    const gridEl = document.getElementById('parent-active-letters-grid');
+    if (gridEl) {
+      gridEl.innerHTML = allAz.map((tok) => {
+        const isSel = activeSet.has(tok);
+        return `<button type="button" class="parent-letter-chip${isSel ? ' is-selected' : ''}" data-active-letter="${escapeHtml(tok)}" aria-pressed="${isSel ? 'true' : 'false'}">${escapeHtml(tok)}</button>`;
+      }).join('');
+    }
+
+    // 2) Vlastní rychlé slabiky
+    const syls = (st.sentences && Array.isArray(st.sentences.customQuickSyllables))
+      ? st.sentences.customQuickSyllables
+      : (pack.quickSyllables || []);
+    const sylListEl = document.getElementById('parent-quick-syls-list');
+    if (sylListEl) {
+      if (syls.length === 0) {
+        sylListEl.innerHTML = '<span style="font-size:0.86rem; color:var(--text-muted);">Zatím žádné rychlé slabiky — přidej vlastní níže nebo obnov výchozí.</span>';
+      } else {
+        sylListEl.innerHTML = syls.map((sy) => (
+          `<span class="parent-syl-chip">${escapeHtml(sy)}<button type="button" class="parent-syl-del" data-del-syl="${escapeHtml(sy)}" title="Odebrat slabiku ${escapeHtml(sy)}" aria-label="Odebrat ${escapeHtml(sy)}">×</button></span>`
+        )).join('');
+      }
+    }
+
+    // 3) Přesýpací hvězdičky (cíl v Opisování i ve Skládání vět)
+    const trTarget = (st.tracing && [1, 2, 3, 5].includes(Number(st.tracing.targetStars))) ? Number(st.tracing.targetStars) : 3;
+    document.querySelectorAll('#seg-tracing-target [data-target-stars]').forEach((b) => {
+      b.setAttribute('aria-pressed', Number(b.dataset.targetStars) === trTarget ? 'true' : 'false');
+    });
+
+    const sentTarget = (st.sentences && [0, 3, 5].includes(Number(st.sentences.starGoalTarget))) ? Number(st.sentences.starGoalTarget) : 0;
+    document.querySelectorAll('#seg-sentences-star-target [data-sent-stars]').forEach((b) => {
+      b.setAttribute('aria-pressed', Number(b.dataset.sentStars) === sentTarget ? 'true' : 'false');
+    });
+
+    const sentEraser = Boolean(st.sentences && st.sentences.showChildEraser === true);
+    document.querySelectorAll('#seg-sentences-eraser [data-sent-eraser]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(sentEraser) === b.dataset.sentEraser ? 'true' : 'false');
+    });
+
+    const mathGoal = (st.math && [3, 5, 10].includes(Number(st.math.goalCount))) ? Number(st.math.goalCount) : 5;
+    document.querySelectorAll('#seg-math-goal [data-math-goal]').forEach((b) => {
+      b.setAttribute('aria-pressed', Number(b.dataset.mathGoal) === mathGoal ? 'true' : 'false');
+    });
+    const mathDots = !(st.math && st.math.showDotsHint === false);
+    document.querySelectorAll('#seg-math-dots [data-math-dots]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(mathDots) === b.dataset.mathDots ? 'true' : 'false');
+    });
+
+    // 4) Select pro reset hvězdiček jednotlivého písmena
+    const resetSelect = document.getElementById('parent-reset-letter-select');
+    const resetOneBtn = document.getElementById('btn-reset-one-star');
+    if (resetSelect) {
+      const counts = (st.tracing && st.tracing.completedCounts) ? st.tracing.completedCounts : {};
+      const alphaData = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
+      const withStars = alphaData.filter((item) => (counts[item.id] || 0) > 0);
+      if (withStars.length === 0) {
+        resetSelect.innerHTML = '<option value="">Zatím žádná písmena s hvězdičkou</option>';
+        resetSelect.disabled = true;
+        if (resetOneBtn) resetOneBtn.disabled = true;
+      } else {
+        resetSelect.disabled = false;
+        if (resetOneBtn) resetOneBtn.disabled = false;
+        resetSelect.innerHTML = withStars.map((item) => {
+          const c = counts[item.id] || 0;
+          const starsTxt = '⭐'.repeat(Math.min(trTarget, c));
+          return `<option value="${escapeHtml(item.id)}">${escapeHtml(item.upper)} (${starsTxt} ${c}/${trTarget})</option>`;
+        }).join('');
+      }
+    }
+  }
+
+  function bindEvents() {
+    const selectEl = document.getElementById('parent-voice-select');
+    if (selectEl) {
+      selectEl.addEventListener('change', async () => {
+        const st = global.KlidnaStorage.getState();
+        st.voiceId = selectEl.value;
+        global.KlidnaStorage.save();
+        await global.KlidnaAudio.warmupActiveVoice();
+        renderVoiceSection();
+      });
+    }
+
+    const testWordBtn = document.getElementById('btn-parent-test-word');
+    if (testWordBtn) {
+      testWordBtn.addEventListener('click', () => global.KlidnaAudio.speak('máma', { kind: 'word' }));
+    }
+
+    const testSentBtn = document.getElementById('btn-parent-test-sentence');
+    if (testSentBtn) {
+      testSentBtn.addEventListener('click', async () => {
+        await global.KlidnaAudio.speak('Ahoj, já chci pít vodu.', { kind: 'sentence' });
+        renderVoiceSection();
+      });
+    }
+
+    const clearClipsBtn = document.getElementById('btn-parent-clear-clips');
+    if (clearClipsBtn) {
+      clearClipsBtn.addEventListener('click', async () => {
+        await global.KlidnaAudio.clearClipCache();
+        renderVoiceSection();
+      });
+    }
+
+    const slotsEl = document.getElementById('parent-voice-slots');
+    const fileInput = document.getElementById('parent-onnx-file-input');
+    if (slotsEl && fileInput) {
+      slotsEl.addEventListener('click', async (ev) => {
+        const impBtn = ev.target && ev.target.closest ? ev.target.closest('[data-slot-import]') : null;
+        if (impBtn) {
+          pendingImportSlotId = impBtn.dataset.slotImport;
+          fileInput.value = '';
+          fileInput.click();
+          return;
+        }
+        const delBtn = ev.target && ev.target.closest ? ev.target.closest('[data-slot-del]') : null;
+        if (delBtn) {
+          await global.KlidnaAudio.deleteUserModel(delBtn.dataset.slotDel);
+          renderVoiceSection();
+        }
+      });
+
+      fileInput.addEventListener('change', async () => {
+        const files = fileInput.files;
+        const slotId = pendingImportSlotId;
+        fileInput.value = '';
+        pendingImportSlotId = null;
+        if (!slotId || !files || files.length === 0) return;
+
+        const statusEl = document.getElementById('parent-voice-status');
+        if (statusEl) statusEl.textContent = 'Ukládám hlasový model do paměti zařízení…';
+        try {
+          await global.KlidnaAudio.saveUploadedModel(slotId, files);
+          const st = global.KlidnaStorage.getState();
+          st.voiceId = slotId;
+          global.KlidnaStorage.save();
+          await global.KlidnaAudio.warmupActiveVoice();
+          renderVoiceSection();
+        } catch (err) {
+          if (statusEl) statusEl.textContent = `Chyba: ${err && err.message ? err.message : err}`;
+        }
+      });
+    }
+
+    const bindSeg = (containerId, attr, onSelect) => {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      box.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest(`[data-${attr}]`) : null;
+        if (!btn) return;
+        onSelect(btn.getAttribute(`data-${attr}`));
+        global.KlidnaStorage.save();
+        syncSettingsUI();
+      });
+    };
+
+    bindSeg('seg-speech-rate', 'rate', (val) => {
+      global.KlidnaStorage.getState().speechRate = val;
+    });
+    bindSeg('seg-letter-mode', 'letter-mode', (val) => {
+      global.KlidnaStorage.getState().letterPronunciation = val;
+    });
+    bindSeg('seg-kbd-layout', 'kbd', (val) => {
+      global.KlidnaStorage.getState().sentences.keyboardLayout = val;
+    });
+    bindSeg('seg-color-vowels', 'vowels', (val) => {
+      global.KlidnaStorage.getState().sentences.colorVowels = (val === 'true');
+    });
+    bindSeg('seg-theme', 'theme', (val) => {
+      global.KlidnaStorage.getState().theme = val;
+      global.KlidnaStorage.applyTheme();
+    });
+    bindSeg('seg-end-goal-cue', 'end-goal', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.tracing || typeof st.tracing !== 'object') st.tracing = {};
+      st.tracing.endGoalCue = (val === 'true');
+    });
+    bindSeg('seg-parent-gate', 'gate', (val) => {
+      global.KlidnaStorage.getState().parentGateEnabled = (val === 'true');
+    });
+    bindSeg('seg-visible-modules', 'vis', (val) => {
+      const vm = global.KlidnaStorage.getState().visibleModules;
+      const nextVal = vm[val] === false;
+      // Vždy ponecháme viditelnou alespoň 1 kartu
+      const activeCount = Object.values(vm).filter((x) => x !== false).length;
+      if (!nextVal && activeCount <= 1) return;
+      vm[val] = nextVal;
+    });
+
+    const childInput = document.getElementById('input-child-name');
+    if (childInput) {
+      childInput.addEventListener('input', () => {
+        global.KlidnaStorage.getState().childName = childInput.value.trim().slice(0, 24);
+        global.KlidnaStorage.save();
+      });
+    }
+
+    // --- Karta 0: 🧭 Denní plán úkolů / TEACCH vagónky (Etapa 3.5) ---
+    const missionMsgEl = document.getElementById('parent-mission-msg');
+    const setMissionMsg = (txt) => { if (missionMsgEl) missionMsgEl.textContent = txt; };
+
+    const addModSeg = document.getElementById('seg-mission-add-mod');
+    if (addModSeg) {
+      addModSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-m-mod]') : null;
+        if (!btn) return;
+        missionAddModule = btn.dataset.mMod;
+        renderMissionBuilder();
+      });
+    }
+
+    const mathLvlSel = document.getElementById('mission-add-math-level');
+    if (mathLvlSel) mathLvlSel.addEventListener('change', renderMissionBuilder);
+
+    const btnAddStep = document.getElementById('btn-mission-add-step');
+    if (btnAddStep) {
+      btnAddStep.addEventListener('click', () => {
+        const st = global.KlidnaStorage.getState();
+        if (!st.mission) st.mission = { steps: [], rewardId: 'play', rewardLabel: '', savedRoutines: [] };
+        if (st.mission.steps.length >= 5) {
+          setMissionMsg('Plán má maximálních 5 kroků (pro klid dětí s PAS).');
+          return;
+        }
+        let step = null;
+        const id = `ms-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+        if (missionAddModule === 'tracing') {
+          const letterId = (document.getElementById('mission-add-letter') || {}).value || 'a';
+          const letterCase = (document.getElementById('mission-add-case') || {}).value === 'lower' ? 'lower' : 'upper';
+          const count = Number((document.getElementById('mission-add-trace-count') || {}).value) || 3;
+          step = { id, module: 'tracing', letterId, letterCase, count };
+        } else if (missionAddModule === 'math') {
+          const level = (document.getElementById('mission-add-math-level') || {}).value || 'visual';
+          const op = (document.getElementById('mission-add-math-op') || {}).value || 'add';
+          const rawRange = Number((document.getElementById('mission-add-math-range') || {}).value) || 5;
+          const range = (level !== 'numbers' && rawRange > 10) ? 10 : rawRange;
+          const count = Number((document.getElementById('mission-add-math-count') || {}).value) || 3;
+          step = { id, module: 'math', level, range, op, count };
+        } else if (missionAddModule === 'calendar') {
+          const level = (document.getElementById('mission-add-cal-level') || {}).value || 'days';
+          const count = Number((document.getElementById('mission-add-cal-count') || {}).value) || 3;
+          step = { id, module: 'calendar', level, count };
+        } else {
+          const promptInp = document.getElementById('mission-add-sent-prompt');
+          const prompt = promptInp ? String(promptInp.value || '').trim().slice(0, 24) : '';
+          const count = Number((document.getElementById('mission-add-sent-count') || {}).value) || 3;
+          step = { id, module: 'sentences', prompt, count };
+          if (promptInp) promptInp.value = '';
+        }
+        if (step) {
+          st.mission.steps.push(step);
+          global.KlidnaStorage.save();
+          setMissionMsg('');
+          renderMissionBuilder();
+        }
+      });
+    }
+
+    const stepsListEl = document.getElementById('parent-mission-steps-list');
+    if (stepsListEl) {
+      stepsListEl.addEventListener('click', (ev) => {
+        const st = global.KlidnaStorage.getState();
+        const steps = (st.mission && st.mission.steps) ? st.mission.steps : [];
+
+        const editBtn = ev.target && ev.target.closest ? ev.target.closest('[data-m-edit]') : null;
+        if (editBtn) {
+          editingMissionStepIdx = Number(editBtn.dataset.mEdit);
+          renderMissionBuilder();
+          return;
+        }
+        const doneBtn = ev.target && ev.target.closest ? ev.target.closest('[data-m-edit-done]') : null;
+        if (doneBtn) {
+          editingMissionStepIdx = -1;
+          renderMissionBuilder();
+          return;
+        }
+        const delBtn = ev.target && ev.target.closest ? ev.target.closest('[data-m-del]') : null;
+        if (delBtn) {
+          const idx = Number(delBtn.dataset.mDel);
+          if (Number.isInteger(idx) && steps[idx]) {
+            steps.splice(idx, 1);
+            if (editingMissionStepIdx === idx) editingMissionStepIdx = -1;
+            else if (editingMissionStepIdx > idx) editingMissionStepIdx -= 1;
+            global.KlidnaStorage.save();
+            renderMissionBuilder();
+          }
+          return;
+        }
+        const movBtn = ev.target && ev.target.closest ? ev.target.closest('[data-m-move]') : null;
+        if (movBtn) {
+          const idx = Number(movBtn.dataset.mMove);
+          const dir = Number(movBtn.dataset.mDir);
+          const targetIdx = idx + dir;
+          if (steps[idx] && steps[targetIdx]) {
+            const tmp = steps[idx];
+            steps[idx] = steps[targetIdx];
+            steps[targetIdx] = tmp;
+            editingMissionStepIdx = -1;
+            global.KlidnaStorage.save();
+            renderMissionBuilder();
+          }
+        }
+      });
+
+      const applyInlineFieldChange = (el, shouldRerender) => {
+        const st = global.KlidnaStorage.getState();
+        const steps = (st.mission && st.mission.steps) ? st.mission.steps : [];
+
+        if (el.dataset.mQuickCount !== undefined) {
+          const idx = Number(el.dataset.mQuickCount);
+          const step = steps[idx];
+          if (!step) return;
+          const val = Number(el.value);
+          if (Number.isFinite(val) && val > 0) {
+            step.count = val;
+            global.KlidnaStorage.save();
+            renderMissionBuilder();
+          }
+          return;
+        }
+
+        const field = el.dataset.mEditField;
+        const idx = Number(el.dataset.mIdx);
+        const step = steps[idx];
+        if (!field || !step) return;
+
+        if (field === 'count' || field === 'range') {
+          step[field] = Number(el.value) || step[field];
+        } else if (field === 'prompt') {
+          step.prompt = String(el.value || '').trim().slice(0, 24);
+        } else {
+          step[field] = el.value;
+        }
+        if (step.module === 'math' && step.level !== 'numbers' && step.range > 10) {
+          step.range = 10;
+        }
+        global.KlidnaStorage.save();
+        if (shouldRerender) renderMissionBuilder();
+      };
+
+      stepsListEl.addEventListener('change', (ev) => {
+        const el = ev.target;
+        if (!el || !el.dataset) return;
+        applyInlineFieldChange(el, el.dataset.mEditField !== 'prompt');
+      });
+
+      stepsListEl.addEventListener('input', (ev) => {
+        const el = ev.target;
+        if (el && el.dataset && el.dataset.mEditField === 'prompt') {
+          applyInlineFieldChange(el, false);
+        }
+      });
+    }
+
+    bindSeg('seg-mission-reward', 'm-reward', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.mission) st.mission = { steps: [], rewardId: 'play', rewardLabel: '', savedRoutines: [] };
+      st.mission.rewardId = val;
+    });
+
+    const rewardLabelInp = document.getElementById('input-mission-reward-label');
+    if (rewardLabelInp) {
+      rewardLabelInp.addEventListener('input', () => {
+        const st = global.KlidnaStorage.getState();
+        if (!st.mission) st.mission = { steps: [], rewardId: 'play', rewardLabel: '', savedRoutines: [] };
+        st.mission.rewardLabel = rewardLabelInp.value.trim().slice(0, 28);
+        global.KlidnaStorage.save();
+      });
+    }
+
+    const btnSaveRoutine = document.getElementById('btn-mission-save-routine');
+    if (btnSaveRoutine) {
+      btnSaveRoutine.addEventListener('click', () => {
+        const st = global.KlidnaStorage.getState();
+        const ms = st.mission;
+        if (!ms || !Array.isArray(ms.steps) || ms.steps.length === 0) {
+          setMissionMsg('Nejdřív přidej aspoň 1 krok do plánu.');
+          return;
+        }
+        if (!Array.isArray(ms.savedRoutines)) ms.savedRoutines = [];
+        const num = ms.savedRoutines.length + 1;
+        ms.savedRoutines.unshift({
+          id: `rt-${Date.now()}`,
+          name: `Rutina ${Math.min(3, num)}`,
+          steps: ms.steps.map((s) => ({ ...s })),
+          rewardId: ms.rewardId || 'play',
+          rewardLabel: ms.rewardLabel || ''
+        });
+        if (ms.savedRoutines.length > 3) ms.savedRoutines.pop();
+        global.KlidnaStorage.save();
+        setMissionMsg('Plán byl uložen jako rychlá rutina (na 1 klik).');
+        renderMissionBuilder();
+      });
+    }
+
+    const routinesListEl = document.getElementById('parent-mission-routines-list');
+    if (routinesListEl) {
+      routinesListEl.addEventListener('click', (ev) => {
+        const st = global.KlidnaStorage.getState();
+        const ms = st.mission;
+        if (!ms || !Array.isArray(ms.savedRoutines)) return;
+        const delBtn = ev.target && ev.target.closest ? ev.target.closest('[data-m-del-routine]') : null;
+        if (delBtn) {
+          const idx = Number(delBtn.dataset.mDelRoutine);
+          if (ms.savedRoutines[idx]) {
+            ms.savedRoutines.splice(idx, 1);
+            global.KlidnaStorage.save();
+            renderMissionBuilder();
+          }
+          return;
+        }
+        const loadBtn = ev.target && ev.target.closest ? ev.target.closest('[data-m-load-routine]') : null;
+        if (loadBtn) {
+          const idx = Number(loadBtn.dataset.mLoadRoutine);
+          const r = ms.savedRoutines[idx];
+          if (r) {
+            ms.steps = r.steps.map((s) => ({ ...s }));
+            ms.rewardId = r.rewardId || 'play';
+            ms.rewardLabel = r.rewardLabel || '';
+            global.KlidnaStorage.save();
+            setMissionMsg(`Načtena ${r.name} (${r.steps.length} kroků).`);
+            renderMissionBuilder();
+          }
+        }
+      });
+    }
+
+    const btnRewardPhoto = document.getElementById('btn-mission-reward-photo');
+    if (btnRewardPhoto) {
+      btnRewardPhoto.addEventListener('click', () => {
+        const st = global.KlidnaStorage.getState();
+        const ms = st.mission || { rewardId: 'play', rewardLabel: '' };
+        if (!global.KlidnaCardStudio || !global.KlidnaMedia || !global.KlidnaMissionPlan) return;
+        const meta = global.KlidnaMissionPlan.getRewardMeta(ms.rewardId, ms.rewardLabel);
+        const key = global.KlidnaMedia.makeRewardKey(meta.id);
+        global.KlidnaCardStudio.open({
+          key,
+          word: meta.displayLabel,
+          fallbackSvg: '',
+          aacRole: 'social',
+          hideVoice: true,
+          onSaved: () => {
+            setMissionMsg(`Fotka odměny „${meta.displayLabel}“ byla uložena.`);
+            renderMediaSummary();
+          }
+        });
+      });
+    }
+
+    bindSeg('seg-aac-default-mode', 'aac-mode', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.aac) st.aac = { density: 'classic', showSentenceBar: true, defaultDisplayMode: 'bridge', cardModes: {} };
+      st.aac.defaultDisplayMode = val;
+    });
+
+    bindSeg('seg-cal-banner', 'cal-banner', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.calendar) st.calendar = { showHomeBanner: true, showMonths: false, level: 'days', goalCount: 5 };
+      st.calendar.showHomeBanner = val === 'true';
+    });
+
+    const btnClearMedia = document.getElementById('btn-parent-clear-media');
+    if (btnClearMedia) {
+      btnClearMedia.addEventListener('click', async () => {
+        if (!global.KlidnaMedia) return;
+        if (btnClearMedia.dataset.armed !== 'true') {
+          btnClearMedia.dataset.armed = 'true';
+          btnClearMedia.textContent = 'Opravdu smazat fotky a nahrávky? Klepni znovu';
+          setTimeout(() => {
+            btnClearMedia.dataset.armed = 'false';
+            btnClearMedia.textContent = '🗑 Smazat jen vlastní fotky a hlasy';
+          }, 5000);
+          return;
+        }
+        btnClearMedia.dataset.armed = 'false';
+        btnClearMedia.textContent = '🗑 Smazat jen vlastní fotky a hlasy';
+        await global.KlidnaMedia.deleteAllMedia();
+        renderMediaSummary();
+        const msgEl = document.getElementById('parent-backup-msg');
+        if (msgEl) msgEl.textContent = 'Vlastní fotky a nahrávky byly z tohoto zařízení čistě smazány.';
+      });
+    }
+
+    const btnMissionStart = document.getElementById('btn-mission-start');
+    if (btnMissionStart) {
+      btnMissionStart.addEventListener('click', () => {
+        if (global.KlidnaMissionPlan) {
+          global.KlidnaMissionPlan.startPlan(null, true);
+        }
+      });
+    }
+
+    // --- Karta 5: Aktivní písmena, vlastní slabiky & přesýpací hvězdičky (Etapa 2.5) ---
+    const setActiveLetters = (list) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.learning || typeof st.learning !== 'object') st.learning = { activeLetters: [] };
+      const allAz = global.KlidnaI18n.getPack().alphabetAZ || [];
+      st.learning.activeLetters = (!list || list.length === 0 || list.length >= allAz.length) ? [] : list.slice();
+      global.KlidnaStorage.save();
+      renderLearningCard();
+    };
+
+    const btnPresetBeg = document.getElementById('btn-preset-beginner');
+    if (btnPresetBeg) btnPresetBeg.addEventListener('click', () => setActiveLetters(BEGINNER_LETTERS));
+
+    const btnPresetBasic = document.getElementById('btn-preset-basic');
+    if (btnPresetBasic) {
+      btnPresetBasic.addEventListener('click', () => {
+        const alpha = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
+        const basic = alpha.filter((it) => !it.diacritic).map((it) => it.upper);
+        setActiveLetters(basic);
+      });
+    }
+
+    const btnPresetAll = document.getElementById('btn-preset-all');
+    if (btnPresetAll) btnPresetAll.addEventListener('click', () => setActiveLetters([]));
+
+    const lettersGrid = document.getElementById('parent-active-letters-grid');
+    if (lettersGrid) {
+      lettersGrid.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-active-letter]') : null;
+        if (!btn) return;
+        const tok = btn.dataset.activeLetter;
+        const allAz = global.KlidnaI18n.getPack().alphabetAZ || [];
+        const curSet = new Set(getActiveLettersList());
+        if (curSet.has(tok)) {
+          if (curSet.size <= 1) return; // Pojistka: vždy min. 1 aktivní písmeno
+          curSet.delete(tok);
+        } else {
+          curSet.add(tok);
+        }
+        const ordered = allAz.filter((x) => curSet.has(x));
+        setActiveLetters(ordered);
+      });
+    }
+
+    const getMutableSyllables = () => {
+      const st = global.KlidnaStorage.getState();
+      const pack = global.KlidnaI18n.getPack();
+      if (!Array.isArray(st.sentences.customQuickSyllables)) {
+        st.sentences.customQuickSyllables = (pack.quickSyllables || []).slice();
+      }
+      return st.sentences.customQuickSyllables;
+    };
+
+    const sylListEl = document.getElementById('parent-quick-syls-list');
+    if (sylListEl) {
+      sylListEl.addEventListener('click', (ev) => {
+        const delBtn = ev.target && ev.target.closest ? ev.target.closest('[data-del-syl]') : null;
+        if (!delBtn) return;
+        const targetSyl = delBtn.dataset.delSyl;
+        const arr = getMutableSyllables();
+        const st = global.KlidnaStorage.getState();
+        st.sentences.customQuickSyllables = arr.filter((s) => s !== targetSyl);
+        global.KlidnaStorage.save();
+        renderLearningCard();
+      });
+    }
+
+    const addNewSyllable = () => {
+      const input = document.getElementById('input-new-syllable');
+      if (!input) return;
+      const clean = String(input.value || '').trim().toUpperCase().replace(/[^A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/g, '').slice(0, 6);
+      if (!clean) return;
+      const arr = getMutableSyllables();
+      if (!arr.includes(clean) && arr.length < 36) {
+        arr.push(clean);
+        global.KlidnaStorage.save();
+        renderLearningCard();
+      }
+      input.value = '';
+    };
+
+    const btnAddSyl = document.getElementById('btn-add-syllable');
+    if (btnAddSyl) btnAddSyl.addEventListener('click', addNewSyllable);
+    const inputNewSyl = document.getElementById('input-new-syllable');
+    if (inputNewSyl) {
+      inputNewSyl.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); addNewSyllable(); }
+      });
+    }
+
+    const btnResetSyl = document.getElementById('btn-reset-syllables');
+    if (btnResetSyl) {
+      btnResetSyl.addEventListener('click', () => {
+        global.KlidnaStorage.getState().sentences.customQuickSyllables = null;
+        global.KlidnaStorage.save();
+        renderLearningCard();
+      });
+    }
+
+    bindSeg('seg-tracing-target', 'target-stars', (val) => {
+      const st = global.KlidnaStorage.getState();
+      const target = [1, 2, 3, 5].includes(Number(val)) ? Number(val) : 3;
+      st.tracing.targetStars = target;
+      const counts = st.tracing.completedCounts || {};
+      st.tracing.completedIds = Object.keys(counts).filter((id) => counts[id] >= target);
+    });
+
+    bindSeg('seg-sentences-star-target', 'sent-stars', (val) => {
+      const st = global.KlidnaStorage.getState();
+      const target = [0, 3, 5].includes(Number(val)) ? Number(val) : 0;
+      st.sentences.starGoalTarget = target;
+      if (target === 0 || (st.sentences.starGoalCount || 0) > target) {
+        st.sentences.starGoalCount = 0;
+      }
+    });
+
+    bindSeg('seg-sentences-eraser', 'sent-eraser', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.sentences || typeof st.sentences !== 'object') st.sentences = {};
+      st.sentences.showChildEraser = (val === 'true');
+    });
+
+    bindSeg('seg-math-goal', 'math-goal', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.math || typeof st.math !== 'object') st.math = {};
+      st.math.goalCount = [3, 5, 10].includes(Number(val)) ? Number(val) : 5;
+    });
+
+    bindSeg('seg-math-dots', 'math-dots', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.math || typeof st.math !== 'object') st.math = {};
+      st.math.showDotsHint = (val === 'true');
+    });
+
+    const starsMsgEl = document.getElementById('parent-stars-msg');
+    const btnResetOne = document.getElementById('btn-reset-one-star');
+    if (btnResetOne) {
+      btnResetOne.addEventListener('click', () => {
+        const sel = document.getElementById('parent-reset-letter-select');
+        const id = sel ? sel.value : '';
+        if (!id) return;
+        const st = global.KlidnaStorage.getState();
+        if (st.tracing && st.tracing.completedCounts) delete st.tracing.completedCounts[id];
+        if (st.tracing && Array.isArray(st.tracing.completedIds)) {
+          st.tracing.completedIds = st.tracing.completedIds.filter((x) => x !== id);
+        }
+        global.KlidnaStorage.save();
+        renderLearningCard();
+        if (starsMsgEl) starsMsgEl.textContent = 'Hvězdičky u vybraného písmena byly vynulovány na opáčko.';
+      });
+    }
+
+    const btnResetAllStars = document.getElementById('btn-reset-all-stars');
+    if (btnResetAllStars) {
+      btnResetAllStars.addEventListener('click', () => {
+        if (btnResetAllStars.dataset.armed !== 'true') {
+          btnResetAllStars.dataset.armed = 'true';
+          btnResetAllStars.textContent = 'Opravdu vynulovat VŠECHNY hvězdičky? Klepni znovu';
+          if (resetStarsArmedTimer) clearTimeout(resetStarsArmedTimer);
+          resetStarsArmedTimer = setTimeout(() => {
+            btnResetAllStars.dataset.armed = 'false';
+            btnResetAllStars.textContent = '↺ Vynulovat všechny hvězdičky';
+          }, 5000);
+          return;
+        }
+        if (resetStarsArmedTimer) clearTimeout(resetStarsArmedTimer);
+        btnResetAllStars.dataset.armed = 'false';
+        btnResetAllStars.textContent = '↺ Vynulovat všechny hvězdičky';
+        const st = global.KlidnaStorage.getState();
+        st.tracing.completedCounts = {};
+        st.tracing.completedIds = [];
+        global.KlidnaStorage.save();
+        renderLearningCard();
+        if (starsMsgEl) starsMsgEl.textContent = 'Všechny hvězdičky v Opisování byly vynulovány (věty i hlasy zůstaly zachovány).';
+      });
+    }
+
+    // Export / Import JSON zálohy
+    const exportBtn = document.getElementById('btn-export-json');
+    const importBtn = document.getElementById('btn-import-json');
+    const importFile = document.getElementById('input-import-json');
+    const msgEl = document.getElementById('parent-backup-msg');
+
+    if (exportBtn) {
+      exportBtn.addEventListener('click', () => {
+        const json = global.KlidnaStorage.exportBackupJson();
+        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `klidna-abeceda-v2-zaloha-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        if (msgEl) msgEl.textContent = 'Záloha byla stažena do složky Stažené soubory.';
+      });
+    }
+
+    if (importBtn && importFile) {
+      importBtn.addEventListener('click', () => { importFile.value = ''; importFile.click(); });
+      importFile.addEventListener('change', async () => {
+        const f = importFile.files && importFile.files[0];
+        if (!f) return;
+        try {
+          const text = await f.text();
+          global.KlidnaStorage.importBackupJson(text);
+          syncSettingsUI();
+          renderVoiceSection();
+          if (msgEl) msgEl.textContent = 'Záloha byla bezpečně obnovena.';
+        } catch (err) {
+          if (msgEl) msgEl.textContent = 'Soubor zálohy není platný JSON.';
+        }
+      });
+    }
+
+    // Tovární reset (dvojité potvrzení)
+    const resetBtn = document.getElementById('btn-factory-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', async () => {
+        if (resetBtn.dataset.armed !== 'true') {
+          resetBtn.dataset.armed = 'true';
+          resetBtn.textContent = 'Opravdu SMAZAT VŠE? Klepni znovu';
+          if (resetArmedTimer) clearTimeout(resetArmedTimer);
+          resetArmedTimer = setTimeout(() => {
+            resetBtn.dataset.armed = 'false';
+            resetBtn.textContent = '⚠ Tovární reset (smazat všechna data ze zařízení)';
+          }, 5000);
+          return;
+        }
+        resetBtn.disabled = true;
+        resetBtn.textContent = 'Mažu všechna data…';
+        await global.KlidnaStorage.factoryResetAll();
+      });
+    }
+  }
+
+  function init() {
+    bindEvents();
+    global.KlidnaRouter.register('parent', {
+      onEnter: () => {
+        const homeBtn = document.getElementById('btn-nav-home');
+        const titleEl = document.getElementById('topbar-title');
+        if (homeBtn) {
+          homeBtn.classList.remove('hidden');
+          const prev = global.KlidnaRouter.getLastNonParentRoute();
+          homeBtn.textContent = prev && prev !== 'home' ? '← Zpět' : '← Domů';
+        }
+        if (titleEl) titleEl.textContent = '⚙ Rodičovská zóna';
+        syncSettingsUI();
+        renderVoiceSection();
+        if (global.KlidnaGuidePrintModule) global.KlidnaGuidePrintModule.onEnterParentZone();
+      },
+      onLeave: () => {
+        const homeBtn = document.getElementById('btn-nav-home');
+        if (homeBtn) homeBtn.textContent = '← Domů';
+      }
+    });
+  }
+
+  global.KlidnaParentModule = { init };
+})(window);

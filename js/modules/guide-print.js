@@ -1,0 +1,767 @@
+/* ==========================================================================
+   MODUL: 🧭 Průvodce první pomoci pro rodiče & 🖨 A4 Tiskové studio (Etapa 5)
+   - Správa 3 záložek Rodičovské zóny (Nastavení & Plán | Průvodce | A4 Tisk)
+   - 15s „Karty porozumění“ + vypínatelný „💡 Tip dne“ + tiché 💡 vysvětlivky
+   - A4 Tiskové studio (4 šablony s živým náhledem + 100 % offline window.print):
+     1) ✂️ Suchozipové AAK kartičky A4 (vč. fotek z CardStudia & Můstku)
+     2) ✏️ Pracovní list písmenka A4 (generovaný přímo z 84 tahů TRACING_SHAPES)
+     3) 📅 Týdenní rozvrh Po–Ne na lednici & aktuální Denní plán úkolů A4
+     4) 👵 1 list A4 pro babičku / školku / asistenta
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  let activeParentTab = 'settings'; // 'settings' | 'guide' | 'print'
+  let activeGuideCat = 'start';
+  let tipIndex = 0;
+
+  const printOpts = {
+    template: 'aac',      // 'aac' | 'letter' | 'schedule' | 'grandma'
+    aacSource: 'start6',  // 'start6' | 'core12' | 'Moje karty' | název složky
+    aacSize: 'lg',        // 'lg' (6×6 cm) | 'md' (4,5×4,5 cm)
+    aacRoleColors: true,
+    aacCutMarks: true,
+    letterId: 'a',
+    letterCase: 'both',   // 'both' | 'upper' | 'lower'
+    scheduleMode: 'week'  // 'week' | 'mission'
+  };
+
+  function esc(str) {
+    if (global.KlidnaI18n && typeof global.KlidnaI18n.escapeHtml === 'function') {
+      return global.KlidnaI18n.escapeHtml(str);
+    }
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function getRoleColors(role) {
+    const roles = global.AAC_ROLES || {};
+    const r = roles[role];
+    if (r) {
+      return {
+        border: r.borderColor || '#3c5a6e',
+        bg: r.bgTint || '#ffffff'
+      };
+    }
+    return { border: '#3c5a6e', bg: '#ffffff' };
+  }
+
+  /* ==========================================================================
+     1. ZÁLOŽKY RODIČOVSKÉ ZÓNY + TIP DNE + TICHÉ 💡 VYSVĚTLIVKY
+     ========================================================================== */
+
+  function syncParentTipsVisibility() {
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
+    const enabled = !(st && st.showParentTips === false);
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.toggle('hide-parent-tips', !enabled);
+    }
+    document.querySelectorAll('#seg-parent-tips [data-parent-tips]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(enabled) === b.dataset.parentTips ? 'true' : 'false');
+    });
+  }
+
+  function renderTipOfDay() {
+    const box = document.getElementById('parent-tip-of-day');
+    const data = global.PARENT_GUIDE_DATA;
+    if (!box || !data || !Array.isArray(data.CARDS) || data.CARDS.length === 0) return;
+
+    const card = data.CARDS[tipIndex % data.CARDS.length];
+    box.innerHTML = `
+      <div class="parent-tip-body">
+        <strong>💡 Tip dne — ${esc(card.title)}:</strong> ${esc(card.why)}
+      </div>
+      <div class="action-group">
+        <button type="button" class="btn btn-sm" data-tip-action="next">Další tip ↻</button>
+        <button type="button" class="btn btn-sm btn-sage" data-tip-action="open-guide">🧭 Celý průvodce</button>
+        <button type="button" class="btn btn-sm" data-tip-action="hide" title="Skrýt tipy a vysvětlivky pro rodiče" aria-label="Skrýt tipy">×</button>
+      </div>
+    `;
+  }
+
+  function setParentTab(tabId) {
+    const valid = ['settings', 'guide', 'print'];
+    activeParentTab = valid.includes(tabId) ? tabId : 'settings';
+
+    document.querySelectorAll('#parent-tabs-bar [data-parent-tab]').forEach((btn) => {
+      const active = btn.dataset.parentTab === activeParentTab;
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const pSettings = document.getElementById('parent-panel-settings');
+    const pGuide = document.getElementById('parent-panel-guide');
+    const pPrint = document.getElementById('parent-panel-print');
+    if (pSettings) pSettings.classList.toggle('hidden', activeParentTab !== 'settings');
+    if (pGuide) pGuide.classList.toggle('hidden', activeParentTab !== 'guide');
+    if (pPrint) pPrint.classList.toggle('hidden', activeParentTab !== 'print');
+
+    if (activeParentTab === 'guide') renderGuideView();
+    if (activeParentTab === 'print') renderPrintStudio();
+  }
+
+  function openPrintPreset(preset) {
+    if (preset === 'aac-start') {
+      printOpts.template = 'aac';
+      printOpts.aacSource = 'start6';
+    } else if (preset === 'letter-sheet') {
+      printOpts.template = 'letter';
+    } else if (preset === 'schedule-week') {
+      printOpts.template = 'schedule';
+      printOpts.scheduleMode = 'week';
+    } else if (preset === 'schedule-mission') {
+      printOpts.template = 'schedule';
+      printOpts.scheduleMode = 'mission';
+    } else if (preset === 'grandma') {
+      printOpts.template = 'grandma';
+    }
+    setParentTab('print');
+  }
+
+  /* ==========================================================================
+     2. PRŮVODCE PRO RODIČE (15s KARTY POROZUMĚNÍ)
+     ========================================================================== */
+
+  function renderGuideView() {
+    const data = global.PARENT_GUIDE_DATA;
+    if (!data) return;
+
+    const catBar = document.getElementById('guide-categories-bar');
+    if (catBar) {
+      catBar.innerHTML = data.CATEGORIES.map((c) => {
+        const active = c.id === activeGuideCat;
+        return `<button type="button" class="guide-cat-btn" data-guide-cat="${esc(c.id)}" aria-pressed="${active ? 'true' : 'false'}">${esc(c.icon)} ${esc(c.label)}</button>`;
+      }).join('');
+    }
+
+    const grid = document.getElementById('guide-cards-grid');
+    if (grid) {
+      const cards = data.CARDS.filter((c) => c.category === activeGuideCat);
+      grid.innerHTML = cards.map((card) => `
+        <article class="guide-card">
+          <div class="guide-card-head">
+            <span aria-hidden="true">${esc(card.icon)}</span>
+            <span>${esc(card.title)}</span>
+          </div>
+          <p class="guide-card-sit">„${esc(card.situation)}“</p>
+          <p class="guide-card-why">${esc(card.why)}</p>
+          <div>
+            <button type="button" class="btn btn-sm btn-sage" data-guide-act-type="${esc(card.actionType)}" data-guide-act-target="${esc(card.actionTarget)}">
+              → ${esc(card.actionLabel)}
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    const discEl = document.getElementById('guide-disclaimer-text');
+    if (discEl) discEl.textContent = data.DISCLAIMER;
+
+    syncParentTipsVisibility();
+  }
+
+  /* ==========================================================================
+     3. GENERÁTORY LISTŮ A4 (ČISTÉ FUNKCE — 100 % SHODA S TABLETEM)
+     ========================================================================== */
+
+  function getAacCardsForSource(source) {
+    const mod = global.KlidnaWordsAacModule;
+    if (!mod || typeof mod.getCatalog !== 'function') return [];
+    const cat = mod.getCatalog();
+    if (source === 'start6') {
+      return (cat.coreCards || []).filter((c) => c.start).slice(0, 6);
+    }
+    if (source === 'core12') {
+      return (cat.coreCards || []).slice(0, 12);
+    }
+    if (typeof mod.getCardsForFolder === 'function') {
+      return mod.getCardsForFolder(source) || [];
+    }
+    return [];
+  }
+
+  function renderCardVisual(key, fallbackSvg, label) {
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.renderVisualHtml === 'function') {
+      return global.KlidnaMedia.renderVisualHtml(key, fallbackSvg || '', label || '', { imgClass: 'card-custom-photo' });
+    }
+    return fallbackSvg || '';
+  }
+
+  function buildAacCardsSheetHtml(opts) {
+    const o = Object.assign({}, printOpts, opts || {});
+    const cards = getAacCardsForSource(o.aacSource);
+    const sourceLabels = {
+      start6: 'Start balíček (prvních 6 jádrových slov)',
+      core12: 'Jádrová komunikace (12 pevných slov)',
+      'Moje karty': 'Moje vlastní karty'
+    };
+    const titleLabel = sourceLabels[o.aacSource] || `Složka: ${o.aacSource}`;
+    const sizeCls = o.aacSize === 'md' ? 'size-md' : 'size-lg';
+    const sizeTxt = o.aacSize === 'md' ? '4,5 × 4,5 cm' : '6 × 6 cm';
+    const cutCls = o.aacCutMarks ? ' has-cut-marks' : '';
+
+    if (cards.length === 0) {
+      return `
+        <div class="ps-sheet">
+          <div class="ps-sheet-header">
+            <div>
+              <h3 class="ps-sheet-title">✂️ AAK komunikační kartičky — ${esc(titleLabel)}</h3>
+              <p class="ps-sheet-sub">V této složce zatím nejsou žádné karty. Přidejte vlastní fotku v modulu Slova & AAK nebo zvolte jinou složku.</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const cardsHtml = cards.map((card) => {
+      const col = getRoleColors(card.role);
+      const styleAttr = o.aacRoleColors
+        ? ` style="border-color: ${esc(col.border)}; background: ${esc(col.bg)};"`
+        : '';
+      const noColCls = o.aacRoleColors ? '' : ' no-role-border';
+      const visHtml = renderCardVisual(card.key, card.svg, card.slovo);
+      return `
+        <div class="ps-aac-cut-wrap${cutCls}">
+          <div class="ps-aac-card ${sizeCls}${noColCls}"${styleAttr}>
+            <div class="ps-aac-visual">${visHtml}</div>
+            <div class="ps-aac-label">${esc(card.slovo)}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="ps-sheet">
+        <div class="ps-sheet-header">
+          <div>
+            <h3 class="ps-sheet-title">✂️ Suchozipové AAK kartičky — ${esc(titleLabel)}</h3>
+            <p class="ps-sheet-sub">Velikost ${sizeTxt} · Počet karet: ${cards.length}${o.aacCutMarks ? ' · Přerušovaná linka = okraj na stříhání a laminaci' : ''}</p>
+          </div>
+          <span class="ps-sheet-badge">A4 · Klidná slova v2</span>
+        </div>
+        <div class="ps-aac-grid">${cardsHtml}</div>
+        <div class="ps-sheet-footer">Tip: Po vystřižení zalaminujte (nebo přelepte širokou průhlednou páskou) a na zadní stranu nalepte kolečko suchého zipu.</div>
+      </div>
+    `;
+  }
+
+  /* Převod přesných normalizovaných tahů (0..100) z data-tahy.js na ostré SVG k obtahování pastelkou */
+  function buildLetterSvgFromStrokes(charStr, opts) {
+    const o = opts || {};
+    const api = global.LETTER_STROKES_API;
+    const strokes = (api && typeof api.getNormalizedStrokes === 'function')
+      ? api.getNormalizedStrokes(charStr)
+      : [];
+
+    const strokeW = o.isHero ? 7.5 : 6.2;
+    const dashAttr = o.dashed ? ' stroke-dasharray="4.5 4"' : '';
+    const strokeCol = o.isHero ? '#aebec7' : '#c6d3da';
+
+    const guidesHtml = `
+      <line x1="6" y1="20" x2="94" y2="20" stroke="#dce5ea" stroke-width="0.9" stroke-dasharray="2.5 2.5"/>
+      <line x1="6" y1="48" x2="94" y2="48" stroke="#dce5ea" stroke-width="0.9" stroke-dasharray="2.5 2.5"/>
+      <line x1="6" y1="82" x2="94" y2="82" stroke="#b5c6cf" stroke-width="1.2"/>
+    `;
+
+    const pathsHtml = strokes.map((pts, idx) => {
+      if (!Array.isArray(pts) || pts.length === 0) return '';
+      if (pts.isDot || pts.length === 1) {
+        const [cx, cy] = pts[0];
+        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(strokeW * 0.55).toFixed(1)}" fill="${strokeCol}"/>`;
+      }
+      const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+      let out = `<path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"${dashAttr}/>`;
+      // Pro hlavní vzor přidáme jemný tenký středový vodič a zelený bod startu tahu
+      if (o.showStartDots) {
+        const [sx, sy] = pts[0];
+        out += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${o.isHero ? '4.2' : '3.2'}" fill="#4f8058"/>`;
+        if (o.isHero) {
+          out += `<text x="${sx.toFixed(1)}" y="${(sy + 1.8).toFixed(1)}" text-anchor="middle" font-size="5.2" font-weight="800" fill="#ffffff">${idx + 1}</text>`;
+        }
+      }
+      return out;
+    }).join('');
+
+    return `<svg viewBox="0 0 100 100" aria-hidden="true">${guidesHtml}${pathsHtml}</svg>`;
+  }
+
+  function highlightLetterInWord(word, letterChar) {
+    const raw = String(word || '');
+    const target = String(letterChar || '').toLowerCase();
+    if (!raw || !target) return esc(raw);
+    const low = raw.toLowerCase();
+    const idx = low.indexOf(target);
+    if (idx < 0) return esc(raw);
+    return esc(raw.slice(0, idx))
+      + `<strong>${esc(raw.slice(idx, idx + target.length))}</strong>`
+      + esc(raw.slice(idx + target.length));
+  }
+
+  function buildLetterWorksheetHtml(opts) {
+    const o = Object.assign({}, printOpts, opts || {});
+    const alpha = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
+    const item = alpha.find((x) => x.id === o.letterId) || alpha[0];
+    if (!item) return '<div class="ps-sheet"><p>Katalog písmen není dostupný.</p></div>';
+
+    const rawSvg = typeof global.getAlphabetWordSvg === 'function' ? global.getAlphabetWordSvg(item.id) : '';
+    const wordKey = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(item.word) : '';
+    const heroPicHtml = renderCardVisual(wordKey, rawSvg, item.word);
+
+    const caseMode = o.letterCase || 'both';
+    const leftChar = caseMode === 'lower' ? item.lower : item.upper;
+    const rightChar = caseMode === 'upper' ? item.upper : item.lower;
+    const leftCaption = caseMode === 'lower' ? `Malé „${item.lower}“ — obtáhni podle čísel` : `Velké „${item.upper}“ — obtáhni podle čísel`;
+    const rightCaption = caseMode === 'upper' ? `Velké „${item.upper}“ — zkus znovu pastelkou` : `Malé „${item.lower}“ — obtáhni podle čísel`;
+
+    const rowChars = caseMode === 'upper'
+      ? [item.upper, item.upper, item.upper]
+      : (caseMode === 'lower' ? [item.lower, item.lower, item.lower] : [item.upper, item.lower, item.upper]);
+
+    const rowsHtml = rowChars.map((ch, rIdx) => {
+      const cells = [];
+      for (let i = 0; i < 5; i++) {
+        // První políčko má zelenou tečku startu, další 3 přerušované, 5. velmi jemné k samostatnému psaní
+        const svg = buildLetterSvgFromStrokes(ch, {
+          isHero: false,
+          dashed: i >= 1,
+          showStartDots: i <= 1
+        });
+        cells.push(`<div class="ps-letter-cell">${svg}</div>`);
+      }
+      return `<div class="ps-letter-practice-row" data-row="${rIdx}">${cells.join('')}</div>`;
+    }).join('');
+
+    return `
+      <div class="ps-sheet">
+        <div class="ps-sheet-header">
+          <div>
+            <h3 class="ps-sheet-title">✏️ Pracovní list: písmenko ${esc(item.upper)} ${esc(item.lower)}</h3>
+            <p class="ps-sheet-sub">Stejný tvar jako v aplikaci — začni u zelené tečky a obtahuj pastelkou nebo tužkou</p>
+          </div>
+          <span class="ps-sheet-badge">A4 · Přenos na papír</span>
+        </div>
+
+        <div class="ps-letter-hero">
+          <div class="ps-letter-hero-pic">${heroPicHtml}</div>
+          <div>
+            <div class="ps-letter-hero-big">${esc(item.upper)} ${esc(item.lower)}</div>
+            <div class="ps-letter-hero-word">${highlightLetterInWord(item.word, item.lower)}</div>
+          </div>
+        </div>
+
+        <div class="ps-letter-big-row">
+          <div class="ps-letter-big-box">
+            <div class="ps-letter-big-caption">${esc(leftCaption)}</div>
+            ${buildLetterSvgFromStrokes(leftChar, { isHero: true, dashed: false, showStartDots: true })}
+          </div>
+          <div class="ps-letter-big-box">
+            <div class="ps-letter-big-caption">${esc(rightCaption)}</div>
+            ${buildLetterSvgFromStrokes(rightChar, { isHero: true, dashed: caseMode === 'upper', showStartDots: true })}
+          </div>
+        </div>
+
+        <div class="ps-letter-rows">${rowsHtml}</div>
+
+        <div class="ps-sheet-footer">Klidná slova a abeceda v2 · Bez stresu a bez červených škrtů — každý pokus se počítá.</div>
+      </div>
+    `;
+  }
+
+  function buildScheduleSheetHtml(opts) {
+    const o = Object.assign({}, printOpts, opts || {});
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
+    const childName = String(st.childName || '').trim();
+
+    if (o.scheduleMode === 'mission') {
+      const mp = global.KlidnaMissionPlan;
+      const mission = st.mission || { steps: [], rewardId: 'play', rewardLabel: '' };
+      const steps = Array.isArray(mission.steps) ? mission.steps : [];
+      const rewMeta = mp ? mp.getRewardMeta(mission.rewardId) : { label: 'Odměna', icon: '🏆' };
+      const rewTitle = String(mission.rewardLabel || '').trim() || rewMeta.label;
+      const rewPic = mp ? mp.getRewardSvg(mission.rewardId) : '';
+
+      const stepsHtml = steps.length === 0
+        ? '<p class="ps-sheet-sub">V Denním plánu zatím nejsou přidané žádné úkoly. Přidejte 1–5 kroků v záložce Nastavení & Plán.</p>'
+        : steps.map((step, idx) => {
+            const label = mp ? mp.formatStepFull(step) : `Krok ${idx + 1}`;
+            const starsCount = Math.max(1, Math.min(10, Number(step.count) || 3));
+            const stars = '☆'.repeat(starsCount);
+            return `
+              <div class="ps-mission-row">
+                <span class="ps-mission-num">${idx + 1}</span>
+                <span class="ps-mission-txt">${esc(label)}</span>
+                <span class="ps-mission-stars" aria-label="${starsCount} hvězdiček k vybarvení">${stars}</span>
+              </div>
+            `;
+          }).join('');
+
+      return `
+        <div class="ps-sheet">
+          <div class="ps-sheet-header">
+            <div>
+              <h3 class="ps-sheet-title">🧭 Denní plán úkolů${childName ? ` — ${esc(childName)}` : ''}</h3>
+              <p class="ps-sheet-sub">Po každém splněném kole vybarvi jednu hvězdičku ☆ — na konci čeká odměna!</p>
+            </div>
+            <span class="ps-sheet-badge">A4 · TEACCH plán</span>
+          </div>
+
+          <div class="ps-mission-steps">${stepsHtml}</div>
+
+          <div class="ps-mission-reward-box">
+            <div class="ps-mission-reward-pic">${rewPic}</div>
+            <div>
+              <div style="font-size: 9.5pt; font-weight: 800; color: #3c6a43;">🏆 POTOM (ODMĚNA PO SPLNĚNÍ):</div>
+              <div style="font-size: 18pt; font-weight: 900; color: #1f2d34;">${esc(rewTitle)}</div>
+            </div>
+          </div>
+
+          <div class="ps-sheet-footer">Klidná slova a abeceda v2 · Nejdřív úkol, potom odměna — jasný začátek i konec.</div>
+        </div>
+      `;
+    }
+
+    // Výchozí režim: Týdenní TEACCH rozvrh Po–Ne na lednici
+    const cal = global.CALENDAR_DATA;
+    const days = (cal && Array.isArray(cal.DAYS_OF_WEEK)) ? cal.DAYS_OF_WEEK : [];
+    const rowsHtml = days.map((day) => {
+      const key = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(day.name) : `word:${day.id}`;
+      const picHtml = renderCardVisual(key, day.svg, day.name);
+      const tag = day.isWeekend ? '🏠 Víkend (doma)' : '🎒 Všední den';
+      const rowBg = day.color || day.bg || '#f7fafb';
+      return `
+        <div class="ps-week-row" style="border-color: ${esc(day.border)}; background: ${esc(rowBg)};">
+          <div class="ps-week-day-head">
+            <div class="ps-week-day-pic">${picHtml}</div>
+            <div>
+              <div class="ps-week-day-name">${esc(day.name)}</div>
+              <div class="ps-week-day-tag">${tag}</div>
+            </div>
+          </div>
+          <div class="ps-week-slot">☀️ Ráno</div>
+          <div class="ps-week-slot">🌤 Odpoledne</div>
+          <div class="ps-week-slot">🌙 Večer</div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="ps-sheet">
+        <div class="ps-sheet-header">
+          <div>
+            <h3 class="ps-sheet-title">📅 Týdenní přehled Po–Ne na lednici${childName ? ` — ${esc(childName)}` : ''}</h3>
+            <p class="ps-sheet-sub">Stejné barvy dnů jako v aplikaci · Do okének nalepte suchý zip pro kartičky nebo napište fixou na fólii</p>
+          </div>
+          <span class="ps-sheet-badge">A4 · Týdenní pás</span>
+        </div>
+        <div class="ps-week-list">${rowsHtml}</div>
+        <div class="ps-sheet-footer">Klidná slova a abeceda v2 · Tip: Vložte list do euroobalu nebo zalaminujte — můžete pak denně psát stíratelným fixem.</div>
+      </div>
+    `;
+  }
+
+  function buildGrandmaSheetHtml() {
+    const data = global.PARENT_GUIDE_DATA && global.PARENT_GUIDE_DATA.GRANDMA_SHEET;
+    if (!data) return '<div class="ps-sheet"><p>Data listu nejsou dostupná.</p></div>';
+
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
+    const childName = String(st.childName || '').trim();
+    const title = childName ? data.titleWithName(childName) : data.titleDefault;
+
+    const rulesHtml = data.rules.map((r) => `
+      <div class="ps-grandma-rule">
+        <span class="ps-grandma-num">${esc(r.num)}</span>
+        <div>
+          <h4>${esc(r.title)}</h4>
+          <p>${esc(r.text)}</p>
+        </div>
+      </div>
+    `).join('');
+
+    return `
+      <div class="ps-sheet">
+        <div class="ps-sheet-header">
+          <div>
+            <h3 class="ps-sheet-title">💛 ${esc(title)}</h3>
+            <p class="ps-sheet-sub">${esc(data.subtitle)}</p>
+          </div>
+          <span class="ps-sheet-badge">${esc(data.badge)}</span>
+        </div>
+
+        <div class="ps-grandma-rules">${rulesHtml}</div>
+
+        <div class="ps-grandma-notes">
+          <p class="ps-grandma-notes-title">✏️ ${esc(data.notesTitle)}</p>
+          <div class="ps-grandma-line"></div>
+          <div class="ps-grandma-line"></div>
+          <div class="ps-grandma-line"></div>
+        </div>
+
+        <div class="ps-sheet-footer">${esc(data.footerDisclaimer)}</div>
+      </div>
+    `;
+  }
+
+  function buildCurrentSheetHtml() {
+    if (printOpts.template === 'letter') return buildLetterWorksheetHtml(printOpts);
+    if (printOpts.template === 'schedule') return buildScheduleSheetHtml(printOpts);
+    if (printOpts.template === 'grandma') return buildGrandmaSheetHtml();
+    return buildAacCardsSheetHtml(printOpts);
+  }
+
+  function populateLetterSelect() {
+    const sel = document.getElementById('print-letter-select');
+    if (!sel || sel.options.length > 0) return;
+    const alpha = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
+    sel.innerHTML = alpha.map((it) => (
+      `<option value="${esc(it.id)}">${esc(it.upper)} ${esc(it.lower)} — ${esc(it.word)}</option>`
+    )).join('');
+    sel.value = printOpts.letterId;
+  }
+
+  function renderPrintStudio() {
+    populateLetterSelect();
+
+    document.querySelectorAll('#seg-print-template [data-print-tpl]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.printTpl === printOpts.template ? 'true' : 'false');
+    });
+
+    const optAac = document.getElementById('print-opts-aac');
+    const optLetter = document.getElementById('print-opts-letter');
+    const optSched = document.getElementById('print-opts-schedule');
+    if (optAac) optAac.classList.toggle('hidden', printOpts.template !== 'aac');
+    if (optLetter) optLetter.classList.toggle('hidden', printOpts.template !== 'letter');
+    if (optSched) optSched.classList.toggle('hidden', printOpts.template !== 'schedule');
+
+    const aacSrcSel = document.getElementById('print-aac-source');
+    if (aacSrcSel) aacSrcSel.value = printOpts.aacSource;
+    document.querySelectorAll('#seg-print-aac-size [data-aac-size]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.aacSize === printOpts.aacSize ? 'true' : 'false');
+    });
+    const chkColors = document.getElementById('chk-print-role-colors');
+    if (chkColors) chkColors.checked = Boolean(printOpts.aacRoleColors);
+    const chkCuts = document.getElementById('chk-print-cut-marks');
+    if (chkCuts) chkCuts.checked = Boolean(printOpts.aacCutMarks);
+
+    const letSel = document.getElementById('print-letter-select');
+    if (letSel) letSel.value = printOpts.letterId;
+    document.querySelectorAll('#seg-print-letter-case [data-letter-case]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.letterCase === printOpts.letterCase ? 'true' : 'false');
+    });
+
+    document.querySelectorAll('#seg-print-schedule-mode [data-sched-mode]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.schedMode === printOpts.scheduleMode ? 'true' : 'false');
+    });
+
+    const previewEl = document.getElementById('print-preview-paper');
+    if (previewEl) {
+      previewEl.innerHTML = buildCurrentSheetHtml();
+    }
+  }
+
+  function triggerPrint() {
+    const html = buildCurrentSheetHtml();
+    const root = document.getElementById('print-sheet-root');
+    if (root) {
+      root.innerHTML = html;
+    }
+    if (typeof global.print === 'function') {
+      global.print();
+    }
+  }
+
+  /* ==========================================================================
+     4. UDÁLOSTI & INICIALIZACE
+     ========================================================================== */
+
+  function bindEvents() {
+    const tabsBar = document.getElementById('parent-tabs-bar');
+    if (tabsBar) {
+      tabsBar.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-parent-tab]') : null;
+        if (!btn) return;
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        setParentTab(btn.dataset.parentTab);
+      });
+    }
+
+    const tipBox = document.getElementById('parent-tip-of-day');
+    if (tipBox) {
+      tipBox.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-tip-action]') : null;
+        if (!btn) return;
+        const act = btn.dataset.tipAction;
+        if (act === 'next') {
+          tipIndex += 1;
+          renderTipOfDay();
+        } else if (act === 'open-guide') {
+          setParentTab('guide');
+        } else if (act === 'hide') {
+          const st = global.KlidnaStorage.getState();
+          st.showParentTips = false;
+          global.KlidnaStorage.save();
+          syncParentTipsVisibility();
+        }
+      });
+    }
+
+    const catBar = document.getElementById('guide-categories-bar');
+    if (catBar) {
+      catBar.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-guide-cat]') : null;
+        if (!btn) return;
+        activeGuideCat = btn.dataset.guideCat;
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        renderGuideView();
+      });
+    }
+
+    const cardsGrid = document.getElementById('guide-cards-grid');
+    if (cardsGrid) {
+      cardsGrid.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-guide-act-type]') : null;
+        if (!btn) return;
+        const type = btn.dataset.guideActType;
+        const target = btn.dataset.guideActTarget;
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        if (type === 'route' && global.KlidnaRouter) {
+          global.KlidnaRouter.navigate(target);
+        } else if (type === 'print') {
+          openPrintPreset(target);
+        } else if (type === 'parent-focus') {
+          setParentTab('settings');
+          const el = document.getElementById(target);
+          if (el && typeof el.scrollIntoView === 'function') {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      });
+    }
+
+    const btnGuideGrandma = document.getElementById('btn-guide-print-grandma');
+    if (btnGuideGrandma) {
+      btnGuideGrandma.addEventListener('click', () => openPrintPreset('grandma'));
+    }
+
+    const segTips = document.getElementById('seg-parent-tips');
+    if (segTips) {
+      segTips.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-parent-tips]') : null;
+        if (!btn) return;
+        const st = global.KlidnaStorage.getState();
+        st.showParentTips = (btn.dataset.parentTips === 'true');
+        global.KlidnaStorage.save();
+        syncParentTipsVisibility();
+      });
+    }
+
+    // Ovládací prvky Tiskového studia
+    const tplSeg = document.getElementById('seg-print-template');
+    if (tplSeg) {
+      tplSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-print-tpl]') : null;
+        if (!btn) return;
+        printOpts.template = btn.dataset.printTpl;
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        renderPrintStudio();
+      });
+    }
+
+    const aacSrcSel = document.getElementById('print-aac-source');
+    if (aacSrcSel) {
+      aacSrcSel.addEventListener('change', () => {
+        printOpts.aacSource = aacSrcSel.value;
+        renderPrintStudio();
+      });
+    }
+
+    const aacSizeSeg = document.getElementById('seg-print-aac-size');
+    if (aacSizeSeg) {
+      aacSizeSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-aac-size]') : null;
+        if (!btn) return;
+        printOpts.aacSize = btn.dataset.aacSize;
+        renderPrintStudio();
+      });
+    }
+
+    const chkColors = document.getElementById('chk-print-role-colors');
+    if (chkColors) {
+      chkColors.addEventListener('change', () => {
+        printOpts.aacRoleColors = chkColors.checked;
+        renderPrintStudio();
+      });
+    }
+
+    const chkCuts = document.getElementById('chk-print-cut-marks');
+    if (chkCuts) {
+      chkCuts.addEventListener('change', () => {
+        printOpts.aacCutMarks = chkCuts.checked;
+        renderPrintStudio();
+      });
+    }
+
+    const letSel = document.getElementById('print-letter-select');
+    if (letSel) {
+      letSel.addEventListener('change', () => {
+        printOpts.letterId = letSel.value;
+        renderPrintStudio();
+      });
+    }
+
+    const letCaseSeg = document.getElementById('seg-print-letter-case');
+    if (letCaseSeg) {
+      letCaseSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-letter-case]') : null;
+        if (!btn) return;
+        printOpts.letterCase = btn.dataset.letterCase;
+        renderPrintStudio();
+      });
+    }
+
+    const schedModeSeg = document.getElementById('seg-print-schedule-mode');
+    if (schedModeSeg) {
+      schedModeSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-sched-mode]') : null;
+        if (!btn) return;
+        printOpts.scheduleMode = btn.dataset.schedMode;
+        renderPrintStudio();
+      });
+    }
+
+    const btnDoPrint = document.getElementById('btn-print-execute');
+    if (btnDoPrint) {
+      btnDoPrint.addEventListener('click', triggerPrint);
+    }
+  }
+
+  function onEnterParentZone() {
+    // Denní výběr Tipu dne podle data (stabilní celý den, lze přepnout tlačítkem Další)
+    const data = global.PARENT_GUIDE_DATA;
+    if (data && Array.isArray(data.CARDS) && data.CARDS.length > 0 && tipIndex === 0) {
+      tipIndex = new Date().getDate() % data.CARDS.length;
+    }
+    syncParentTipsVisibility();
+    renderTipOfDay();
+    setParentTab(activeParentTab);
+  }
+
+  function init() {
+    bindEvents();
+    syncParentTipsVisibility();
+  }
+
+  global.KlidnaGuidePrintModule = {
+    init,
+    onEnterParentZone,
+    setParentTab,
+    openPrintPreset,
+    syncParentTipsVisibility,
+    buildAacCardsSheetHtml,
+    buildLetterSvgFromStrokes,
+    buildLetterWorksheetHtml,
+    buildScheduleSheetHtml,
+    buildGrandmaSheetHtml,
+    triggerPrint
+  };
+})(window);

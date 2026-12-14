@@ -1,0 +1,401 @@
+/* ==========================================================================
+   JÁDRO: 🧭 Denní plán úkolů / TEACCH „Nejdřív → Pak“ (Etapa 3.5)
+   - Sdílený plánovač 1–5 kroků napříč všemi 3 cvičebními moduly:
+     1) 🧩 Skládání slov a vět (dril slabiky/slova X×)
+     2) ✏️ Abeceda a opisování (konkrétní písmeno X× bez mazání starých ★)
+     3) ➕ Matematika + a - (zvolená úroveň, rozsah a počet příkladů)
+   - Dvě jasně odlišená vizuální patra:
+     * Nahoře: očíslované „vagónky mise“ [1 ✓] → [2] → [3] → [🏆 Odměna]
+     * Uvnitř úkolu: přesýpací hvězdičky (KlidnaStarGoal)
+   - Klidný mezikrok mezi úkoly (mapa postupu + 1 velké tlačítko „Další úkol ▶“)
+     a závěrečná karta „🏆 Vše splněno!“ s vybranou odměnou.
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  const REWARDS = [
+    { id: 'play',    icon: '🚗', label: 'Hraní',    alphaId: 'a',  wordMatch: 'auto' },
+    { id: 'story',   icon: '⭐', label: 'Pohádka',  alphaId: 'h',  wordMatch: '' },
+    { id: 'snack',   icon: '🍎', label: 'Svačina',  alphaId: 'j',  wordMatch: 'jablko' },
+    { id: 'outside', icon: '⚽', label: 'Ven',      alphaId: 'ii', wordMatch: 'míč' },
+    { id: 'book',    icon: '📖', label: 'Knížka',   alphaId: 'h',  wordMatch: 'kniha' },
+    { id: 'rest',    icon: '🛋', label: 'Pauza',    alphaId: 'm',  wordMatch: 'pauza' }
+  ];
+
+  let activePlan = null; // { steps: [], rewardId, rewardLabel, currentIdx: 0, phase: 'running' | 'between' | 'done' }
+
+  function getMissionState() {
+    const st = global.KlidnaStorage.getState();
+    if (!st.mission || typeof st.mission !== 'object') {
+      st.mission = { steps: [], rewardId: 'play', rewardLabel: '', savedRoutines: [] };
+    }
+    if (!Array.isArray(st.mission.steps)) st.mission.steps = [];
+    if (!Array.isArray(st.mission.savedRoutines)) st.mission.savedRoutines = [];
+    return st.mission;
+  }
+
+  function getRewardMeta(rewardId, customLabel) {
+    const found = REWARDS.find((r) => r.id === rewardId) || REWARDS[0];
+    return {
+      ...found,
+      displayLabel: (customLabel && customLabel.trim()) ? customLabel.trim() : found.label
+    };
+  }
+
+  function getRewardSvg(rewardId) {
+    const meta = getRewardMeta(rewardId, '');
+    let fallbackSvg = '';
+    if (meta.wordMatch && Array.isArray(global.WORDS_DATA)) {
+      const w = global.WORDS_DATA.find((item) => String(item.slovo || '').toLowerCase() === meta.wordMatch);
+      if (w && w.fallbackSvg) fallbackSvg = w.fallbackSvg;
+    }
+    if (!fallbackSvg && typeof global.getAlphabetWordSvg === 'function') {
+      fallbackSvg = global.getAlphabetWordSvg(meta.alphaId);
+    }
+    if (global.KlidnaMedia) {
+      const rewardKey = global.KlidnaMedia.makeRewardKey(meta.id);
+      if (global.KlidnaMedia.hasImage(rewardKey)) {
+        return global.KlidnaMedia.renderVisualHtml(rewardKey, fallbackSvg);
+      }
+      if (meta.wordMatch) {
+        const wordKey = global.KlidnaMedia.makeWordKey(meta.wordMatch);
+        if (global.KlidnaMedia.hasImage(wordKey)) {
+          return global.KlidnaMedia.renderVisualHtml(wordKey, fallbackSvg);
+        }
+      }
+    }
+    return fallbackSvg;
+  }
+
+  function getLetterDisplayById(letterId, letterCase) {
+    const list = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
+    const found = list.find((it) => it.id === letterId);
+    if (!found) return String(letterId || 'A').toUpperCase();
+    return letterCase === 'lower' ? found.lower : found.upper;
+  }
+
+  function formatStepShort(step) {
+    if (!step) return '';
+    if (step.module === 'tracing') {
+      const ch = getLetterDisplayById(step.letterId, step.letterCase);
+      return `✏️ ${ch}`;
+    }
+    if (step.module === 'math') {
+      return '➕ Počty';
+    }
+    if (step.module === 'calendar') {
+      return '📅 Čas';
+    }
+    return step.prompt ? `🧩 ${step.prompt}` : '🧩 Slova';
+  }
+
+  function formatStepFull(step) {
+    if (!step) return '';
+    if (step.module === 'tracing') {
+      const ch = getLetterDisplayById(step.letterId, step.letterCase);
+      const caseLbl = step.letterCase === 'lower' ? 'malé' : 'velké';
+      return `✏️ Obtáhnout ${caseLbl} „${ch}“ (${step.count}×)`;
+    }
+    if (step.module === 'math') {
+      const lvlMap = { count: 'Počítání obrázků', visual: 'Obrázkové', numbers: 'Čísla' };
+      const opMap = { add: '+', sub: '−', mix: '+ / −' };
+      const opPart = step.level === 'count' ? '' : ` ${opMap[step.op] || '+'}`;
+      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×)`;
+    }
+    if (step.module === 'calendar') {
+      const lvlMap = { days: 'Dny v týdnu', seasons: 'Roční období', months: 'Měsíce v roce' };
+      return `📅 Čas: ${lvlMap[step.level] || 'Dny v týdnu'} (${step.count}×)`;
+    }
+    const targetTxt = step.prompt ? ` „${step.prompt}“` : '';
+    return `🧩 Skládání slov${targetTxt} (${step.count}×)`;
+  }
+
+  /* ---------- Vykreslování lišty vagónků (horní patro nad úkolem) ---------- */
+
+  function buildWagonsHtml(steps, currentIdx, phase, rewardMeta) {
+    const { escapeHtml } = global.KlidnaI18n;
+    const items = steps.map((step, idx) => {
+      const isDone = phase === 'done' || idx < currentIdx || (phase === 'between' && idx <= currentIdx);
+      const isActive = phase === 'running' && idx === currentIdx;
+      const isNext = phase === 'between' && idx === currentIdx + 1;
+      const cls = `mission-wagon${isDone ? ' is-done' : ''}${isActive ? ' is-active' : ''}${isNext ? ' is-next' : ''}`;
+      const statusIcon = isDone ? '✓' : String(idx + 1);
+      return `
+        <div class="${cls}" aria-label="Úkol ${idx + 1}: ${escapeHtml(formatStepShort(step))}">
+          <span class="mission-wagon-num">${statusIcon}</span>
+          <span class="mission-wagon-lbl">${escapeHtml(formatStepShort(step))}</span>
+        </div>
+      `;
+    });
+
+    const rewardDone = phase === 'done';
+    items.push(`
+      <div class="mission-wagon is-reward${rewardDone ? ' is-done' : ''}">
+        <span class="mission-wagon-num">🏆</span>
+        <span class="mission-wagon-lbl">${escapeHtml(rewardMeta.displayLabel)}</span>
+      </div>
+    `);
+
+    return items.join('<span class="mission-arrow" aria-hidden="true">→</span>');
+  }
+
+  function renderProgressBar() {
+    const bar = document.getElementById('mission-progress-bar');
+    if (!bar) return;
+
+    if (!activePlan) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.remove('is-mission-active');
+      }
+      return;
+    }
+
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('is-mission-active');
+    }
+
+    const rewardMeta = getRewardMeta(activePlan.rewardId, activePlan.rewardLabel);
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+      <div class="mission-wagons-track">
+        ${buildWagonsHtml(activePlan.steps, activePlan.currentIdx, activePlan.phase, rewardMeta)}
+      </div>
+      <button type="button" class="btn btn-sm parent-only-ui" id="btn-mission-abort" title="Ukončit aktivní plán úkolů">
+        ✕ Ukončit plán
+      </button>
+    `;
+  }
+
+  /* ---------- Obrazovka mezikroku (klidná mapa) & závěrečné oslavy 🏆 ---------- */
+
+  function renderStepOverlay() {
+    const box = document.getElementById('mission-step-card');
+    if (!box || !activePlan) return;
+    const { escapeHtml } = global.KlidnaI18n;
+    const rewardMeta = getRewardMeta(activePlan.rewardId, activePlan.rewardLabel);
+    const wagonsHtml = buildWagonsHtml(activePlan.steps, activePlan.currentIdx, activePlan.phase, rewardMeta);
+
+    if (activePlan.phase === 'done') {
+      const rewardSvg = getRewardSvg(rewardMeta.id);
+      box.innerHTML = `
+        <div class="mission-wagons-track is-large">${wagonsHtml}</div>
+        <div class="mission-trophy-badge" aria-hidden="true">🏆</div>
+        <h2 class="mission-stage-title">Výborně! Všechny úkoly jsou hotové!</h2>
+        <div class="mission-reward-showcase">
+          <div class="mission-reward-pic" aria-hidden="true">${rewardSvg}</div>
+          <div class="mission-reward-text">
+            <span class="mission-reward-kicker">Teď nás čeká:</span>
+            <strong>${escapeHtml(rewardMeta.icon)} ${escapeHtml(rewardMeta.displayLabel)}</strong>
+          </div>
+        </div>
+        <div class="mission-stage-actions">
+          <button type="button" class="btn btn-primary btn-lg" data-mission-ui="finish">✓ Hotovo — zpět na rozcestník</button>
+        </div>
+      `;
+      return;
+    }
+
+    const nextIdx = activePlan.currentIdx + 1;
+    const nextStep = activePlan.steps[nextIdx];
+    const doneNum = activePlan.currentIdx + 1;
+    const totalNum = activePlan.steps.length;
+
+    box.innerHTML = `
+      <div class="mission-wagons-track is-large">${wagonsHtml}</div>
+      <h2 class="mission-stage-title">⭐ Skvělé! Úkol ${doneNum} z ${totalNum} je splněný!</h2>
+      <p class="mission-next-preview">
+        Další úkol (${nextIdx + 1}/${totalNum}): <strong>${escapeHtml(formatStepFull(nextStep))}</strong>
+      </p>
+      <div class="mission-stage-actions">
+        <button type="button" class="btn btn-primary btn-lg" data-mission-ui="launch-next">Další úkol ▶</button>
+      </div>
+    `;
+  }
+
+  /* ---------- Řízení běhu plánu (start → krok → mapa → další krok → 🏆) ---------- */
+
+  function clearModuleSessions() {
+    if (global.KlidnaTracingModule && typeof global.KlidnaTracingModule.endSession === 'function') {
+      global.KlidnaTracingModule.endSession();
+    }
+    if (global.KlidnaSentencesModule && typeof global.KlidnaSentencesModule.endSession === 'function') {
+      global.KlidnaSentencesModule.endSession();
+    }
+    if (global.KlidnaCalendarModule && typeof global.KlidnaCalendarModule.endSession === 'function') {
+      global.KlidnaCalendarModule.endSession();
+    }
+  }
+
+  function launchStepAt(idx) {
+    if (!activePlan || !activePlan.steps[idx]) return;
+    activePlan.currentIdx = idx;
+    activePlan.phase = 'running';
+    renderProgressBar();
+
+    const step = activePlan.steps[idx];
+    const onDone = () => handleCurrentStepCompleted(idx);
+
+    if (step.module === 'tracing') {
+      global.KlidnaRouter.navigate('tracing');
+      if (global.KlidnaTracingModule && typeof global.KlidnaTracingModule.startSession === 'function') {
+        global.KlidnaTracingModule.startSession({
+          letterId: step.letterId,
+          letterCase: step.letterCase,
+          targetStars: step.count,
+          onComplete: onDone
+        });
+      }
+    } else if (step.module === 'math') {
+      global.KlidnaRouter.navigate('math');
+      if (global.KlidnaMathModule && typeof global.KlidnaMathModule.startSession === 'function') {
+        global.KlidnaMathModule.startSession({
+          level: step.level,
+          range: step.range,
+          op: step.op,
+          goalCount: step.count,
+          speak: true,
+          onComplete: onDone
+        });
+      }
+    } else if (step.module === 'calendar') {
+      global.KlidnaRouter.navigate('calendar');
+      if (global.KlidnaCalendarModule && typeof global.KlidnaCalendarModule.startSession === 'function') {
+        global.KlidnaCalendarModule.startSession({
+          level: step.level,
+          goalCount: step.count,
+          speak: true,
+          onComplete: onDone
+        });
+      }
+    } else if (step.module === 'sentences') {
+      global.KlidnaRouter.navigate('sentences');
+      if (global.KlidnaSentencesModule && typeof global.KlidnaSentencesModule.startSession === 'function') {
+        global.KlidnaSentencesModule.startSession({
+          prompt: step.prompt,
+          goalCount: step.count,
+          onComplete: onDone
+        });
+      }
+    }
+  }
+
+  function handleCurrentStepCompleted(stepIdx) {
+    if (!activePlan || activePlan.currentIdx !== stepIdx) return;
+    clearModuleSessions();
+
+    const isLast = stepIdx >= activePlan.steps.length - 1;
+    activePlan.phase = isLast ? 'done' : 'between';
+    renderProgressBar();
+    global.KlidnaRouter.navigate('mission-step');
+    renderStepOverlay();
+
+    if (isLast) {
+      if (global.KlidnaAudio) {
+        global.KlidnaAudio.playGentleChime();
+        const rewardMeta = getRewardMeta(activePlan.rewardId, activePlan.rewardLabel);
+        setTimeout(() => {
+          if (activePlan && activePlan.phase === 'done' && global.KlidnaAudio) {
+            global.KlidnaAudio.speak(`Výborně! Všechny úkoly jsou hotové. Teď nás čeká ${rewardMeta.displayLabel.toLowerCase()}.`, {
+              kind: 'sentence',
+              rate: 0.94
+            });
+          }
+        }, 420);
+      }
+    } else if (global.KlidnaAudio) {
+      global.KlidnaAudio.playGentleChime();
+    }
+  }
+
+  function startPlan(customConfig, lockChildFocus) {
+    const ms = getMissionState();
+    const src = customConfig || ms;
+    const steps = Array.isArray(src.steps) ? src.steps.slice(0, 5) : [];
+    if (steps.length === 0) return false;
+
+    clearModuleSessions();
+    activePlan = {
+      steps: steps.map((s) => ({ ...s })),
+      rewardId: src.rewardId || 'play',
+      rewardLabel: src.rewardLabel || '',
+      currentIdx: 0,
+      phase: 'running'
+    };
+
+    if (lockChildFocus !== false && global.KlidnaApp && typeof global.KlidnaApp.setChildFocus === 'function') {
+      global.KlidnaApp.setChildFocus(true);
+    }
+
+    launchStepAt(0);
+    return true;
+  }
+
+  function stopPlan(goHome) {
+    clearModuleSessions();
+    activePlan = null;
+    renderProgressBar();
+    if (global.KlidnaApp && typeof global.KlidnaApp.setChildFocus === 'function') {
+      global.KlidnaApp.setChildFocus(false);
+    }
+    if (goHome !== false && global.KlidnaRouter) {
+      global.KlidnaRouter.navigate('home');
+    }
+  }
+
+  function bindEvents() {
+    const bar = document.getElementById('mission-progress-bar');
+    if (bar) {
+      bar.addEventListener('click', (ev) => {
+        const abortBtn = ev.target && ev.target.closest ? ev.target.closest('#btn-mission-abort') : null;
+        if (abortBtn) {
+          stopPlan(true);
+        }
+      });
+    }
+
+    const card = document.getElementById('mission-step-card');
+    if (card) {
+      card.addEventListener('click', (ev) => {
+        const actBtn = ev.target && ev.target.closest ? ev.target.closest('[data-mission-ui]') : null;
+        if (!actBtn || !activePlan) return;
+        const act = actBtn.dataset.missionUi;
+        if (act === 'launch-next') {
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          launchStepAt(activePlan.currentIdx + 1);
+        } else if (act === 'finish') {
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          stopPlan(true);
+        }
+      });
+    }
+  }
+
+  function init() {
+    bindEvents();
+    global.KlidnaRouter.register('mission-step', {
+      onEnter: () => {
+        const homeBtn = document.getElementById('btn-nav-home');
+        const titleEl = document.getElementById('topbar-title');
+        if (homeBtn) homeBtn.classList.remove('hidden');
+        if (titleEl) titleEl.textContent = '🧭 Denní plán úkolů';
+        renderStepOverlay();
+      }
+    });
+  }
+
+  global.KlidnaMissionPlan = {
+    REWARDS,
+    init,
+    startPlan,
+    stopPlan,
+    isActive: () => Boolean(activePlan),
+    getActivePlan: () => activePlan,
+    formatStepShort,
+    formatStepFull,
+    getRewardMeta,
+    getRewardSvg
+  };
+})(window);

@@ -1,0 +1,82 @@
+/* ==========================================================================
+   BAREVNÝ KABÁT: Haven PAS (nízkosenzorická klidná paleta pro děti s PAS)
+   Odděleno od layoutu — budoucí hravý kabát pro běžné děti se jen přepne zde!
+   ========================================================================== */
+
+:root,
+[data-theme="haven-pas"] {
+  --bg: #f4f6f4;
+  --surface: #ffffff;
+  --surface-soft: #eef2ef;
+  --surface-raised: #f8faf8;
+  --text: #22303a;
+  --text-muted: #5a6c78;
+  --on-surface: #23272a;
+  --on-surface-variant: #5c6468;
+  --outline: #b4c5bc;
+  --border: #d5dfd9;
+  --border-strong: #b4c5bc;
+
+  /* Pastelová paleta Haven pro 160+ autorských SVG ilustrací */
+  --illus-sky: #7da3b8;
+  --illus-leaf: #7aa181;
+  --illus-amber: #dcb56c;
+  --illus-coral: #cf8a7c;
+  --illus-plum: #9c8db3;
+  --illus-sand: #d8c8ae;
+  --illus-cream: #fbfaf7;
+  --illus-brown: #8b745f;
+  --illus-slate: #5c7587;
+  --pastel-sky: #e1eef5;
+  --pastel-sage: #e4f0e6;
+  --pastel-butter: #f7eed6;
+
+  --primary: #3c5a6e;
+  --primary-soft: #e6eff4;
+  --secondary: #4e7a5d;
+  --secondary-soft: #e8f2eb;
+  --accent-warm: #c9886b;
+  --accent-warm-soft: #f8ece6;
+  --vowel-bg: #fceee6;
+  --vowel-border: #d89b7c;
+  --vowel-text: #8c4527;
+
+  /* 4 klidné pastelové odstíny pro spojené slabiky [M Á] [M A] */
+  --syl-0-bg: #e7f0f6; --syl-0-border: #6d98b5;
+  --syl-1-bg: #eaf3ec; --syl-1-border: #769f74;
+  --syl-2-bg: #faf0e4; --syl-2-border: #d49a6a;
+  --syl-3-bg: #f1edf7; --syl-3-border: #9886b2;
+
+  /* 6 gramatických rolí AAK (Modified Fitzgerald Key v Haven tónech) */
+  --role-who: #d9b562;
+  --role-action: #769f74;
+  --role-noun: #d49a6a;
+  --role-desc: #9886b2;
+  --role-social: #c9886b;
+  --role-place: #6d98b5;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --shadow-sm: 0 2px 6px rgba(34, 48, 58, 0.06);
+  --shadow-md: 0 6px 18px rgba(34, 48, 58, 0.08);
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Noto Sans", Roboto, Arial, sans-serif;
+}
+
+[data-theme="warm-paper"] {
+  --bg: #f6f2e8;
+  --surface: #fffdf8;
+  --surface-soft: #efe9db;
+  --surface-raised: #faf6ec;
+  --text: #2e2a23;
+  --text-muted: #6c6457;
+  --on-surface: #2d2923;
+  --on-surface-variant: #615b50;
+  --outline: #c2b69f;
+  --border: #ddd4c2;
+  --border-strong: #c2b69f;
+  --primary: #466270;
+  --primary-soft: #eaeef0;
+  --secondary: #53785c;
+  --secondary-soft: #e9f0e8;
+}

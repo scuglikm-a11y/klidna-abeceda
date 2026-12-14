@@ -1,0 +1,3020 @@
+/* ==========================================================================
+   MODULY v2.0: Dětský rozcestník, Skládání slov a vět, Rodičovská zóna
+   ========================================================================== */
+
+/* ---------- 1. DĚTSKÝ ROZCESTNÍK (4 velké klidné karty) ---------- */
+.home-hero {
+  text-align: center;
+  padding: 6px 0 2px;
+}
+
+.home-greeting {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.home-subtitle {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 0.98rem;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  min-height: 190px;
+  padding: 24px 18px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  font-family: inherit;
+}
+
+.home-card:hover {
+  border-color: var(--primary);
+  background: var(--surface-raised);
+}
+
+.home-card.is-primary-star {
+  border-color: var(--secondary);
+  background: linear-gradient(180deg, #ffffff 0%, var(--secondary-soft) 100%);
+}
+
+.home-card.is-planned {
+  opacity: 0.82;
+  border-style: dashed;
+}
+
+.home-card-icon {
+  font-size: 3rem;
+  line-height: 1;
+}
+
+.home-card-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.home-card-desc {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  max-width: 30ch;
+}
+
+.home-card-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--secondary);
+  color: #fff;
+}
+
+.home-card.is-planned .home-card-badge {
+  background: var(--surface-soft);
+  color: var(--text-muted);
+}
+
+/* ---------- 2. SKLÁDÁNÍ SLOV A VĚT (Hlavní hvězda) ---------- */
+.sentences-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.edit-mode-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-warm-soft);
+  border: 1.5px solid var(--accent-warm);
+  color: #6b331d;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.sentence-canvas {
+  min-height: 146px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  contain: layout style;
+}
+
+.word-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  min-width: 96px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+
+.word-block.is-active {
+  border-color: var(--primary);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.word-block.is-reading {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  box-shadow: 0 0 0 4px rgba(78, 122, 93, 0.22);
+}
+
+.word-block[data-role="who"] { border-top: 6px solid var(--role-who); }
+.word-block[data-role="action"] { border-top: 6px solid var(--role-action); }
+.word-block[data-role="noun"] { border-top: 6px solid var(--role-noun); }
+.word-block[data-role="desc"] { border-top: 6px solid var(--role-desc); }
+.word-block[data-role="social"] { border-top: 6px solid var(--role-social); }
+.word-block[data-role="place"] { border-top: 6px solid var(--role-place); }
+
+.word-block-pic {
+  width: 66px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  padding: 4px;
+}
+
+.word-block-pic svg,
+.word-block-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.word-letters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 60px;
+}
+
+.word-empty-hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 0 8px;
+}
+
+/* Jednotlivé písmenko v bloku */
+.letter-tile {
+  min-width: 52px;
+  height: 58px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 2px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1.75rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.letter-tile.is-vowel {
+  background: var(--vowel-bg);
+  border-color: var(--vowel-border);
+  color: var(--vowel-text);
+}
+
+.letter-tile.is-speaking {
+  background: var(--secondary);
+  border-color: var(--secondary);
+  color: #ffffff;
+}
+
+.letter-tile.is-selected-for-group {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 3px rgba(60, 90, 110, 0.25);
+}
+
+/* Spojená slabika [M Á] — hraje dohromady 1 klepnutím! */
+.syllable-chunk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 14px;
+  border: 2.5px solid var(--syl-0-border);
+  background: var(--syl-0-bg);
+  cursor: pointer;
+}
+
+.syllable-chunk[data-hue="1"] { border-color: var(--syl-1-border); background: var(--syl-1-bg); }
+.syllable-chunk[data-hue="2"] { border-color: var(--syl-2-border); background: var(--syl-2-bg); }
+.syllable-chunk[data-hue="3"] { border-color: var(--syl-3-border); background: var(--syl-3-bg); }
+
+.syllable-chunk.is-speaking {
+  background: var(--secondary) !important;
+  border-color: var(--secondary) !important;
+}
+
+.syllable-chunk.is-speaking .letter-tile {
+  background: #ffffff;
+  color: var(--secondary);
+}
+
+.syllable-chunk.is-edit {
+  position: relative;
+  padding-right: 12px;
+}
+
+.syl-split-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid var(--border-strong);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* 1klikový magnet mezi písmenky v režimu úprav slabik */
+.syl-join-btn {
+  min-width: 36px;
+  height: 44px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 2px dashed var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.syl-join-btn:hover {
+  background: var(--primary);
+  color: #ffffff;
+  border-style: solid;
+}
+
+.syllable-chunk .letter-tile {
+  height: 50px;
+  min-width: 44px;
+  font-size: 1.65rem;
+  border-width: 1.5px;
+}
+
+.block-edit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  width: 100%;
+}
+
+.mini-btn {
+  min-height: 34px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini-btn:hover { background: var(--surface-soft); }
+
+/* Akční lišta pod větným polem */
+.sentences-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Rychlé slabiky */
+.quick-syllables-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  contain: content;
+}
+
+.syl-chip {
+  min-width: 54px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--syl-0-border);
+  background: var(--syl-0-bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.syl-chip:hover { filter: brightness(0.96); }
+
+/* Tabletová klávesnice písmenek */
+.keyboard-card {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  contain: content;
+}
+
+.kbd-grid-az {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 7px;
+}
+
+.kbd-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.kbd-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.kbd-key {
+  min-width: 52px;
+  height: 56px;
+  padding: 0 8px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kbd-key:hover { background: var(--surface-soft); }
+.kbd-key:active { transform: scale(0.95); }
+
+.kbd-key.is-vowel {
+  background: var(--vowel-bg);
+  border-color: var(--vowel-border);
+  color: var(--vowel-text);
+}
+
+.kbd-key.is-space {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+  color: var(--secondary);
+  flex: 1 1 220px;
+  max-width: 340px;
+  padding: 0 18px;
+  font-size: 1rem;
+}
+
+.kbd-key.is-backspace {
+  background: var(--accent-warm-soft);
+  border-color: var(--accent-warm);
+  color: #874025;
+  flex: 0 1 160px;
+  min-width: 128px;
+  padding: 0 16px;
+  font-size: 1rem;
+}
+
+/* Uložené věty */
+.saved-sentences-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  contain: content;
+}
+
+.saved-sentence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  font-size: 0.92rem;
+}
+
+.saved-sentence-open {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+/* ---------- 4. ABECEDA A OPISOVÁNÍ PÍSMENEK (Etapa 2) ---------- */
+.tracing-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tracing-stage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tracing-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tracing-nav-arrow {
+  min-width: 56px;
+  min-height: 64px;
+  font-size: 1.4rem;
+}
+
+.tracing-word-card {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 8px 18px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.tracing-word-card:hover {
+  border-color: var(--primary);
+  background: #ffffff;
+}
+
+.tracing-word-pic {
+  width: 64px;
+  height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tracing-word-pic svg {
+  width: 64px;
+  height: 64px;
+}
+
+.tracing-word-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+.tracing-letter-label {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.tracing-word-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tracing-word-label {
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.word-hl {
+  background: var(--vowel-bg);
+  color: var(--vowel-text);
+  padding: 0 4px;
+  border-radius: 6px;
+  font-weight: 800;
+}
+
+.tracing-match-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.tracing-match-tag.is-contains {
+  background: var(--accent-warm-soft);
+  color: #7c4223;
+}
+
+.tracing-speak-badge {
+  font-size: 1.3rem;
+  opacity: 0.75;
+}
+
+.tracing-status-slot {
+  min-height: 44px;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.tracing-success-inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: var(--radius-md);
+  background: var(--secondary-soft);
+  border: 1.5px solid var(--secondary);
+  color: var(--secondary);
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.tracing-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.tracing-canvas {
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 460 / 340;
+  border-radius: var(--radius-lg);
+  border: 2.5px solid var(--border-strong);
+  background: #fcfbfa;
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+}
+
+.tracing-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.tracing-progress-track {
+  flex: 1 1 auto;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.tracing-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--secondary);
+}
+
+.tracing-progress-text {
+  min-width: 66px;
+  text-align: right;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.tracing-feedback-msg {
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  min-height: 1.2em;
+}
+
+.tracing-pen-colors {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pen-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  cursor: pointer;
+}
+
+.pen-dot.is-selected {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px #ffffff inset;
+}
+
+.pen-picker-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 2px dashed var(--border-strong);
+  background: var(--surface-raised);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.pen-picker-btn:hover {
+  border-color: var(--primary);
+  background: #ffffff;
+}
+
+.pen-picker-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+}
+
+.tracing-stars-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--accent-warm-soft);
+  color: #7c4223;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.tracing-alphabet-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 6px;
+  contain: content;
+}
+
+.trace-alpha-btn {
+  position: relative;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trace-alpha-btn:hover {
+  background: var(--surface-soft);
+}
+
+.trace-alpha-btn.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.trace-alpha-btn.is-partial {
+  border-color: #d6b676;
+  background: #fdf8ec;
+  color: var(--primary);
+}
+
+.trace-alpha-btn.is-done {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.trace-alpha-btn.is-active.is-done,
+.trace-alpha-btn.is-active.is-partial {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.trace-done-star {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 0.68rem;
+  color: #c88a2e;
+}
+
+.trace-done-star.is-partial-star {
+  color: #b48a3e;
+  opacity: 0.78;
+}
+
+.trace-alpha-btn.is-active .trace-done-star {
+  color: #fde68a;
+}
+
+/* ---------- 5. SDÍLENÉ PŘESÝPACÍ HVĚZDIČKY & ETAPA 2.5 ---------- */
+.star-goal-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.star-goal-item {
+  font-size: 1.25rem;
+  line-height: 1;
+  color: #c5b699;
+  user-select: none;
+}
+
+.star-goal-item.is-filled {
+  color: #d89b2b;
+}
+
+.star-goal-item.is-clickable {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface-raised);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  padding: 0;
+}
+
+.star-goal-item.is-clickable.is-filled {
+  border-color: #d89b2b;
+  background: #fdf6e3;
+}
+
+.star-goal-counter {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.star-goal-row.is-complete .star-goal-counter {
+  color: var(--secondary);
+}
+
+.tracing-mastery-row {
+  margin-top: 4px;
+}
+
+.sentences-star-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 2px solid var(--border);
+}
+
+.sentences-star-bar.is-complete {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+}
+
+.sentences-star-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.kbd-grid-az.is-narrow {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 10px;
+}
+
+.kbd-grid-az.is-narrow .kbd-key {
+  min-height: 68px;
+  font-size: 1.65rem;
+}
+
+.parent-card-wide {
+  grid-column: 1 / -1;
+}
+
+.parent-letters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 6px;
+  contain: content;
+}
+
+.parent-letter-chip {
+  min-height: 46px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.parent-letter-chip.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.parent-syl-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  contain: content;
+}
+
+.parent-syl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--primary);
+}
+
+.parent-syl-del {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}
+
+.parent-syl-del:hover {
+  color: #b45309;
+}
+
+/* ---------- 6. JEDNODUCHÁ MATEMATIKA (+ A -) — ETAPA 3 ---------- */
+.math-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.math-stage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+}
+
+.math-top-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.math-visual-area {
+  width: 100%;
+  min-height: 150px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 14px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  border: 2px solid var(--border);
+  contain: content;
+}
+
+.math-visual-area.is-compact {
+  min-height: 76px;
+  padding: 10px 12px;
+}
+
+.math-group-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+}
+
+.math-ten-frame {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(48px, 60px));
+  gap: 8px;
+  justify-content: center;
+}
+
+.math-ten-frame.is-small-count {
+  grid-template-columns: repeat(auto-fit, minmax(52px, 64px));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.math-item-btn {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: var(--surface-soft);
+  padding: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-item-btn svg {
+  width: 48px;
+  height: 48px;
+}
+
+.math-item-btn.is-counted {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+}
+
+.math-item-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--secondary);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-item-btn.is-removed {
+  opacity: 0.28;
+  filter: grayscale(0.55);
+  cursor: default;
+}
+
+.math-item-btn.is-removed::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--text-muted);
+  transform: rotate(-22deg);
+}
+
+.math-group-caption {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.math-op-symbol {
+  font-size: 2.3rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1;
+  user-select: none;
+}
+
+.math-dots-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 170px;
+  justify-content: center;
+}
+
+.math-dot-pip {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--primary);
+  display: inline-block;
+}
+
+.math-dot-pip.is-second {
+  background: var(--secondary);
+}
+
+.math-dot-pip.is-removed {
+  background: var(--border-strong);
+  opacity: 0.45;
+}
+
+.math-equation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: clamp(1.8rem, 4.4vw, 2.6rem);
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.1;
+}
+
+.math-prompt-text {
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.math-answer-slot {
+  min-width: 72px;
+  min-height: 62px;
+  padding: 4px 16px;
+  border-radius: var(--radius-md);
+  border: 3px dashed var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-answer-slot.is-solved {
+  border-style: solid;
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.math-choices-grid {
+  width: 100%;
+  max-width: 560px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.math-choice-btn {
+  min-height: 82px;
+  border-radius: var(--radius-lg);
+  border: 2.5px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: clamp(1.8rem, 4vw, 2.3rem);
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-choice-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.math-choice-btn.is-faded {
+  opacity: 0.25;
+  border-style: dashed;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.math-choice-btn.is-correct {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.math-status-slot {
+  width: 100%;
+  max-width: 560px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-status-inner {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.math-status-inner.is-success {
+  background: var(--secondary-soft);
+  border: 1.5px solid var(--secondary);
+  color: var(--secondary);
+}
+
+@media (max-width: 560px) {
+  .math-choices-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .math-ten-frame {
+    grid-template-columns: repeat(5, minmax(44px, 52px));
+    gap: 6px;
+  }
+  .math-item-btn {
+    width: 50px;
+    height: 50px;
+  }
+  .math-item-btn svg {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* ---------- 7. DENNÍ PLÁN ÚKOLŮ / TEACCH VAGÓNKY (ETAPA 3.5) ---------- */
+.mission-progress-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  border: 2px solid var(--border-strong);
+}
+
+.mission-wagons-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.mission-wagon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: #ffffff;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.mission-wagon.is-active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.mission-wagon.is-next {
+  border-style: dashed;
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.mission-wagon.is-done {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.mission-wagon.is-reward {
+  border-color: #d6b676;
+  background: #fdf8ec;
+  color: #8a5a18;
+}
+
+.mission-wagon.is-reward.is-done {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.mission-wagon-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.mission-wagon.is-active .mission-wagon-num {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.mission-wagon.is-done .mission-wagon-num {
+  background: var(--secondary);
+  color: #ffffff;
+}
+
+.mission-arrow {
+  color: var(--text-muted);
+  font-weight: 800;
+  user-select: none;
+}
+
+.mission-wagons-track.is-large .mission-wagon {
+  padding: 10px 16px;
+  font-size: 1.04rem;
+}
+
+.mission-step-card {
+  max-width: 720px;
+  margin: 10px auto;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 18px;
+}
+
+.mission-trophy-badge {
+  font-size: 4rem;
+  line-height: 1;
+}
+
+.mission-stage-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 3.2vw, 1.85rem);
+  color: var(--primary);
+}
+
+.mission-next-preview {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.mission-reward-showcase {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--secondary-soft);
+  border: 2px solid var(--secondary);
+}
+
+.mission-reward-pic {
+  width: 82px;
+  height: 82px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mission-reward-pic svg {
+  width: 82px;
+  height: 82px;
+}
+
+.mission-reward-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: 1.35rem;
+  color: var(--primary);
+}
+
+.mission-reward-kicker {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--secondary);
+}
+
+.mission-stage-actions .btn-lg {
+  min-height: 64px;
+  padding: 14px 28px;
+  font-size: 1.18rem;
+}
+
+.mission-prompt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.mission-prompt-svg {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+}
+
+.mission-prompt-svg svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Během aktivního Denního plánu skryjeme v Opisování šipky a abecední lištu proti útěku od úkolu */
+body.is-mission-active .tracing-nav-arrow,
+body.is-mission-active .mission-hide-during-plan {
+  display: none !important;
+}
+
+/* Rodičovský tvůrce plánu */
+.mission-builder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mission-builder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface-raised);
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.mission-builder-row.is-editing {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.select-compact,
+.input-compact {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.88rem;
+}
+
+.mission-adder-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1px dashed var(--border-strong);
+}
+
+.mission-adder-fields {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- 3. RODIČOVSKÁ ZÓNA ---------- */
+.parent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.voice-slot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.voice-slot-row + .voice-slot-row {
+  margin-top: 8px;
+}
+
+.badge-ok {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.badge-muted {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+}
+
+.license-note {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* Zástupná obrazovka pro budoucí etapy (2, 3, 4) */
+.placeholder-stage {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.placeholder-stage h2 {
+  margin: 8px 0;
+  color: var(--primary);
+}
+
+/* ---------- 4. SLOVA & AAK KOMUNIKÁTOR + SDÍLENÉ CARDSTUDIO (ETAPA 4) ---------- */
+
+/* Sdílené vizuály (vlastní fotka + Fading můstek 📸+🎨 napříč všemi moduly) */
+.card-visual-photo-wrap,
+.card-visual-bridge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.card-custom-photo {
+  width: 100%;
+  height: 100%;
+  max-width: 78px;
+  max-height: 78px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  display: block;
+}
+
+.card-bridge-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 2px 5px rgba(34, 48, 56, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.card-bridge-badge svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Kontextové 📷 tlačítko na kartě slova ve Skládání vět a Opisování (skryje se v 🔒 Jen pro dítě) */
+.word-block-pic-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.word-block-pic-wrap.is-cam-only {
+  margin-bottom: 2px;
+}
+
+.word-block-cam-btn {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--primary);
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(34, 48, 56, 0.1);
+}
+
+.word-block-pic-wrap.is-cam-only .word-block-cam-btn {
+  position: static;
+  width: auto;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+.word-block-pic-wrap .card-custom-photo {
+  max-width: 68px;
+  max-height: 68px;
+}
+
+.tracing-word-pic .card-custom-photo {
+  max-width: 64px;
+  max-height: 64px;
+}
+
+.mission-reward-pic .card-custom-photo {
+  max-width: 84px;
+  max-height: 84px;
+}
+
+.tracing-photo-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 1.05rem;
+}
+
+/* Hlavní rozložení AAK komunikátoru */
+.aac-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aac-sentence-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 86px;
+  padding: 10px 14px;
+  background: var(--surface-raised);
+  border: 2px solid var(--border-strong);
+}
+
+.aac-sentence-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  min-height: 64px;
+  cursor: pointer;
+}
+
+.aac-strip-chip {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 68px;
+  padding: 6px 10px 5px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  cursor: grab;
+  color: var(--on-surface);
+  user-select: none;
+  touch-action: none;
+}
+
+.aac-strip-remove-btn {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.aac-strip-remove-btn:hover {
+  background: #f5e2dd;
+  color: #7d3e34;
+  border-color: #c9886b;
+}
+
+.aac-icon-action {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aac-strip-pic {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aac-strip-pic svg,
+.aac-strip-pic .card-custom-photo {
+  width: 36px;
+  height: 36px;
+  max-width: 36px;
+  max-height: 36px;
+  border-radius: 7px;
+}
+
+.aac-strip-word {
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.aac-zeigarnik-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 2px dashed var(--border-strong);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: var(--surface-soft);
+}
+
+.aac-sentence-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Pevné jádro + Mřížka kategorií (contain: content pro plynulost na tabletu) */
+.aac-core-panel,
+.aac-fringe-panel {
+  padding: 12px;
+}
+
+.aac-core-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  contain: content;
+}
+
+.aac-core-grid.is-start-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.aac-core-grid.is-start-grid .aac-tile {
+  min-height: 124px;
+}
+
+.aac-folder-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.aac-folder-tab {
+  min-height: 44px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--on-surface);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aac-folder-tab.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.aac-fringe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+  contain: content;
+}
+
+/* Kartička AAK (klidná Haven varianta Fitzgeraldova klíče — horní barevný pásek) */
+.aac-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 104px;
+  padding: 10px 6px 8px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  border-top-width: 6px;
+  background: var(--surface-raised);
+  color: var(--on-surface);
+  cursor: pointer;
+  text-align: center;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.aac-tile:active {
+  transform: scale(0.97);
+}
+
+.aac-tile[data-role="who"],
+.aac-strip-chip[data-role="who"] {
+  border-top-color: #d9b562;
+  background: #fdfaf0;
+}
+
+.aac-tile[data-role="action"],
+.aac-strip-chip[data-role="action"] {
+  border-top-color: #769f74;
+  background: #f4faf3;
+}
+
+.aac-tile[data-role="noun"],
+.aac-strip-chip[data-role="noun"] {
+  border-top-color: #d49a6a;
+  background: #fdf8f3;
+}
+
+.aac-tile[data-role="place"],
+.aac-strip-chip[data-role="place"] {
+  border-top-color: #6d98b5;
+  background: #f3f8fc;
+}
+
+.aac-tile[data-role="desc"],
+.aac-strip-chip[data-role="desc"] {
+  border-top-color: #9886b2;
+  background: #f8f5fc;
+}
+
+.aac-tile[data-role="social"],
+.aac-strip-chip[data-role="social"] {
+  border-top-color: #c9886b;
+  background: #fcf5f2;
+}
+
+.aac-tile.is-editing {
+  border-style: dashed;
+  border-color: var(--primary);
+}
+
+.aac-card-edit-badge {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--primary);
+  color: #ffffff;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.aac-tile-visual {
+  width: 64px;
+  height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aac-tile-visual svg {
+  width: 62px;
+  height: 62px;
+}
+
+.aac-tile-visual .card-custom-photo {
+  max-width: 62px;
+  max-height: 62px;
+}
+
+.aac-tile-label {
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.15;
+  word-break: break-word;
+}
+
+.aac-tile-add {
+  border: 2px dashed var(--primary);
+  border-top-width: 2px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.aac-add-plus {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.aac-empty-folder {
+  grid-column: 1 / -1;
+  padding: 20px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1.5px dashed var(--border-strong);
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* ---------- SDÍLENÝ MODAL: 📷 CARDSTUDIO (bez backdrop-filter!) ---------- */
+.cs-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(34, 48, 56, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.cs-modal-backdrop.hidden {
+  display: none !important;
+}
+
+.cs-modal-card {
+  width: 100%;
+  max-width: 720px;
+  background: var(--surface);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 14px 36px rgba(24, 38, 46, 0.24);
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
+  overflow: hidden;
+}
+
+.cs-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.cs-modal-title {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--primary);
+}
+
+.cs-modal-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cs-meta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.cs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cs-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.cs-editor-grid {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.cs-preview-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.cs-crop-box {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  border-radius: 16px;
+  border: 2px dashed var(--border-strong);
+  background: var(--surface-raised);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cs-crop-box.is-dragover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.cs-crop-canvas {
+  width: 220px;
+  height: 220px;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.cs-crop-canvas:active {
+  cursor: grabbing;
+}
+
+.cs-svg-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cs-svg-fallback svg {
+  width: 120px;
+  height: 120px;
+}
+
+.cs-empty-pic {
+  font-size: 3rem;
+  opacity: 0.45;
+}
+
+.cs-bridge-preview {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid var(--border-strong);
+  box-shadow: 0 3px 8px rgba(34, 48, 56, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cs-bridge-preview svg {
+  width: 44px;
+  height: 44px;
+}
+
+.cs-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.cs-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cs-section {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.cs-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.cs-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cs-zoom-row input[type="range"] {
+  flex: 1;
+}
+
+.cs-voice-status {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+#cs-btn-record.is-recording {
+  background: #c85c5c;
+  border-color: #a64444;
+  color: #ffffff;
+}
+
+.cs-modal-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.cs-status-msg {
+  font-size: 0.84rem;
+  color: var(--primary);
+  font-weight: 600;
+  flex: 1 1 160px;
+}
+
+@media (max-width: 820px) {
+  .home-grid,
+  .parent-grid {
+    grid-template-columns: 1fr;
+  }
+  .home-card { min-height: 140px; }
+  .aac-core-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cs-editor-grid,
+  .cs-meta-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .aac-core-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- SDÍLENÉ PŘETAHOVÁNÍ „SUCHÝ ZIP“ + DĚTSKÉ SVG KLÁVESY ---------- */
+.kbd-key.is-icon-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  min-height: 54px;
+}
+
+.kbd-child-svg {
+  display: block;
+  pointer-events: none;
+}
+
+body.is-dragging-card {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.is-drag-source {
+  opacity: 0.42;
+}
+
+.klidna-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1400;
+  pointer-events: none;
+  opacity: 0.96;
+  filter: drop-shadow(0 10px 18px rgba(34, 48, 56, 0.22));
+  will-change: transform;
+}
+
+.klidna-drag-ghost > * {
+  width: 100%;
+  margin: 0 !important;
+  box-shadow: 0 0 0 2.5px var(--primary);
+}
+
+.klidna-drag-ghost.is-ready-drop > * {
+  box-shadow: 0 0 0 3px #5f8b67;
+}
+
+.klidna-drag-ghost.is-ready-remove {
+  opacity: 0.65;
+}
+
+.klidna-drag-ghost.is-ready-remove > * {
+  box-shadow: 0 0 0 3px #c9886b;
+}
+
+/* Zvýraznění cílové zóny při přetahování (AAK proužek, plátno vět, okénko [?] v Matematice) */
+.is-drag-target-ready {
+  border-color: #769f74 !important;
+  box-shadow: 0 0 0 3px rgba(118, 159, 116, 0.18);
+}
+
+.is-drag-target-hover {
+  border-color: #4f7c58 !important;
+  background: #edf6ec !important;
+  box-shadow: 0 0 0 4px rgba(95, 139, 103, 0.28);
+}
+
+.is-drag-remove-hover {
+  border-color: #c9886b !important;
+  background: #fbf1ed !important;
+  box-shadow: 0 0 0 3px rgba(201, 136, 107, 0.22);
+}
+
+.aac-core-grid .aac-tile,
+.math-choices-grid .math-choice-btn,
+.quick-syllables-bar .syl-chip,
+.keyboard-card .kbd-key[data-key-letter],
+.sentence-canvas .letter-tile[data-action="click-letter"],
+.sentence-canvas .syllable-chunk[data-action="click-group"] {
+  touch-action: none;
+}
+
+/* Přímá dětská SVG guma na konci aktivního slova (12px bezpečná mezera proti překliku!) */
+.word-inline-eraser {
+  margin-left: 12px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 4px 7px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.word-inline-eraser:hover {
+  background: #f5ebe8;
+  border-color: #c9886b;
+}
+
+.word-inline-eraser:active {
+  transform: scale(0.95);
+}
+
+/* Přímý přerušovaný slot [ ＋ ] pro nové slovo hned vedle posledního slova ve větě */
+.word-add-slot {
+  min-width: 60px;
+  min-height: 76px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 2.5px dashed var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  align-self: stretch;
+  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.word-add-slot:hover,
+.word-add-slot.is-slot-hover {
+  border-color: #5f8b67;
+  background: #eaf4ea;
+  color: #3f6a47;
+  transform: scale(1.03);
+}
+
+.word-add-slot-plus {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---------- 5. RANNÍ KALENDÁŘ & 📅 ČAS, DNY A ROK (ETAPA 4.5) ---------- */
+.home-morning-banner {
+  max-width: 780px;
+  margin: 0 auto 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: var(--surface-raised);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-morning-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--on-surface);
+  flex: 1 1 260px;
+}
+
+.home-morning-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: var(--on-surface);
+}
+
+.home-morning-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-morning-meta strong {
+  font-size: 1rem;
+  color: var(--primary);
+}
+
+.home-morning-meta span {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.home-morning-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-layout,
+.cal-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-trio-row {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.cal-trio-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--on-surface);
+  cursor: pointer;
+  text-align: center;
+}
+
+.cal-trio-card.is-today {
+  border-width: 3px;
+  box-shadow: 0 6px 18px rgba(34, 48, 56, 0.08);
+}
+
+.cal-trio-kicker {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.cal-today-name {
+  font-size: 1.4rem;
+  color: var(--primary);
+}
+
+.cal-trio-sub {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.cal-trio-pic svg,
+.cal-trio-pic .card-custom-photo {
+  width: 58px;
+  height: 58px;
+  max-width: 58px;
+  max-height: 58px;
+}
+
+.cal-trio-pic.is-big svg,
+.cal-trio-pic.is-big .card-custom-photo {
+  width: 74px;
+  height: 74px;
+  max-width: 74px;
+  max-height: 74px;
+}
+
+.cal-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  contain: content;
+}
+
+.cal-day-wrap,
+.cal-season-wrap {
+  position: relative;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  overflow: visible;
+}
+
+.cal-day-wrap.is-today,
+.cal-season-wrap.is-current {
+  border-width: 3px;
+  box-shadow: 0 0 0 3px rgba(60, 90, 110, 0.14);
+}
+
+.cal-day-btn,
+.cal-season-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 112px;
+  padding: 10px 6px;
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--on-surface);
+  text-align: center;
+}
+
+.cal-day-pic svg,
+.cal-day-pic .card-custom-photo {
+  width: 52px;
+  height: 52px;
+  max-width: 52px;
+  max-height: 52px;
+}
+
+.cal-day-name {
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.cal-day-tag,
+.cal-season-now {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.cal-cam-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.cal-seasons-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  contain: content;
+}
+
+.cal-season-pic svg,
+.cal-season-pic .card-custom-photo {
+  width: 64px;
+  height: 64px;
+  max-width: 64px;
+  max-height: 64px;
+}
+
+.cal-months-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  contain: content;
+}
+
+.cal-month-chip {
+  min-height: 46px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--on-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.cal-month-chip.is-now {
+  box-shadow: 0 0 0 2.5px var(--primary);
+}
+
+.cal-month-num {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* Režim 2: Procvičování (Suchý zip + Přesýpací hvězdičky) */
+.cal-practice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.cal-practice-prompt {
+  margin: 0;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--primary);
+}
+
+.cal-practice-axis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.cal-q-card,
+.cal-q-slot {
+  min-width: 146px;
+  min-height: 132px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.cal-q-card strong {
+  font-size: 1.12rem;
+  color: var(--on-surface);
+}
+
+.cal-q-card small,
+.cal-q-slot small {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.cal-q-pic svg,
+.cal-q-pic .card-custom-photo {
+  width: 64px;
+  height: 64px;
+  max-width: 64px;
+  max-height: 64px;
+}
+
+.cal-q-month-num {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1;
+}
+
+.cal-q-arrow {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.cal-q-slot {
+  border-style: dashed;
+  background: var(--surface-soft);
+}
+
+.cal-q-slot > span {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.cal-q-slot.is-solved {
+  border-style: solid;
+  border-color: #5f8b67;
+  background: #eaf4ea;
+}
+
+.cal-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cal-choice-btn {
+  min-height: 118px;
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--on-surface);
+  user-select: none;
+  touch-action: none;
+}
+
+.cal-choice-btn.is-faded {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.cal-choice-btn.is-correct {
+  box-shadow: 0 0 0 3px #5f8b67;
+}
+
+.cal-choice-pic svg,
+.cal-choice-pic .card-custom-photo {
+  width: 58px;
+  height: 58px;
+  max-width: 58px;
+  max-height: 58px;
+}
+
+.cal-choice-lbl {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+@media (max-width: 820px) {
+  .cal-trio-row {
+    grid-template-columns: 1fr;
+  }
+  .cal-week-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cal-seasons-grid,
+  .cal-choices-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cal-months-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5: 🧭 PRŮVODCE PRO RODIČE, ZÁLOŽKY RODIČOVSKÉ ZÓNY & 🖨 A4 TISK
+   ========================================================================== */
+
+.parent-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.parent-tab-btn {
+  flex: 1 1 180px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--on-surface);
+  font-size: 0.96rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.parent-tab-btn[aria-selected="true"] {
+  background: var(--surface);
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: 0 2px 8px rgba(34, 48, 56, 0.08);
+}
+
+.parent-tip-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: #f5f9f4;
+  border: 1.5px solid #b9d1b6;
+  border-radius: var(--radius-md);
+}
+
+.parent-tip-body {
+  flex: 1 1 280px;
+  font-size: 0.92rem;
+  color: var(--on-surface);
+  line-height: 1.4;
+}
+
+.parent-tip-body strong {
+  color: #2d5533;
+}
+
+.parent-setting-hint {
+  margin: 6px 0 0;
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+body.hide-parent-tips .parent-setting-hint,
+body.hide-parent-tips #parent-tip-of-day {
+  display: none !important;
+}
+
+/* Průvodce (15s Karty porozumění) */
+.guide-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guide-cat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.guide-cat-btn {
+  min-height: 46px;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--on-surface);
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.guide-cat-btn[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.guide-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  contain: content;
+}
+
+.guide-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.guide-card-sit {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.guide-card-why {
+  margin: 0;
+  font-size: 0.93rem;
+  color: var(--on-surface);
+  line-height: 1.45;
+  flex: 1 1 auto;
+}
+
+.guide-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.guide-disclaimer {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* A4 Tiskové studio */
+.print-studio-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.print-controls-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.print-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.print-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--on-surface);
+  cursor: pointer;
+  min-height: 40px;
+}
+
+.print-check-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+.print-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.print-preview-wrap {
+  background: #e6ecef;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  overflow-x: auto;
+}
+
+.print-preview-paper {
+  width: 794px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 26px 28px;
+  background: #ffffff;
+  border: 1px solid #c5d2d9;
+  border-radius: 6px;
+  box-shadow: 0 6px 22px rgba(34, 48, 56, 0.12);
+}
+
+.print-preview-meta {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin: 0 0 10px;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .print-preview-paper {
+    padding: 14px;
+  }
+  .ps-week-row {
+    grid-template-columns: 1fr;
+  }
+  .ps-letter-big-row {
+    grid-template-columns: 1fr;
+  }
+}

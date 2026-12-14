@@ -1,0 +1,1210 @@
+/* ==========================================================================
+   MODUL: 🧩 Skládání slov a vět (Hlavní hvězda v2.0)
+   - Jasné viditelné tlačítko „✏️ Upravit slabiky“ (spojování M + A → [MA])
+   - Žádné neviditelné tajné dvojkliky
+   - Kouzelný obrázek ze všech 160+ autorských SVG (WORDS_DATA, WORD_PACKS, AAC)
+   - Opravené async čtení (Přečíst pomalu / Přečíst běžně / Po slabikách)
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  const undoStack = [];
+  let readingMode = null; // 'slow' | 'normal' | 'syllables' | null
+  let wordLookupMap = null;
+  let missionSession = null; // { prompt, goalCount, count, onComplete } (Etapa 3.5)
+
+  /* Sestavení vyhledávací mapy kouzelných obrázků ze všech autorských SVG dat */
+  function getWordLookup() {
+    if (wordLookupMap) return wordLookupMap;
+    wordLookupMap = new Map();
+    const { stripDiacritics } = global.KlidnaI18n;
+
+    const addEntry = (word, svg, role) => {
+      if (!word || !svg) return;
+      const exact = String(word).trim().toLowerCase();
+      const nodia = stripDiacritics(exact);
+      if (exact && !wordLookupMap.has(exact)) wordLookupMap.set(exact, { label: word, svg, role: role || '' });
+      if (nodia && !wordLookupMap.has(nodia)) wordLookupMap.set(nodia, { label: word, svg, role: role || '' });
+    };
+
+    if (Array.isArray(global.WORDS_DATA)) {
+      global.WORDS_DATA.forEach((w) => addEntry(w.slovo, w.fallbackSvg, w.aacRole));
+    }
+    if (Array.isArray(global.WORD_PACKS) && typeof global.getPackWordSvg === 'function') {
+      global.WORD_PACKS.forEach((pack) => {
+        (pack.words || []).forEach((w) => {
+          addEntry(w.slovo, global.getPackWordSvg(w.id), w.aacRole);
+        });
+      });
+    }
+    if (Array.isArray(global.AAC_PACKS)) {
+      global.AAC_PACKS.forEach((pack) => {
+        (pack.words || []).forEach((c) => {
+          const svg = c.svg || (typeof global.buildAacCardSvg === 'function' ? global.buildAacCardSvg(c.aacTemplate, c.aacRole) : '');
+          addEntry(c.slovo, svg, c.aacRole);
+        });
+      });
+    }
+    if (Array.isArray(global.ALPHABET_DATA) && typeof global.getAlphabetWordSvg === 'function') {
+      global.ALPHABET_DATA.forEach((a) => {
+        addEntry(a.word, global.getAlphabetWordSvg(a.id), 'noun');
+      });
+    }
+    if (global.CALENDAR_DATA) {
+      (global.CALENDAR_DATA.TIME_RELATIONS || []).forEach((tr) => addEntry(tr.slovo, tr.svg, 'place'));
+      (global.CALENDAR_DATA.DAYS_OF_WEEK || []).forEach((d) => addEntry(d.name, d.svg, 'place'));
+      (global.CALENDAR_DATA.SEASONS || []).forEach((s) => addEntry(s.name, s.svg, 'place'));
+      (global.CALENDAR_DATA.MONTHS || []).forEach((m) => {
+        const sea = global.CALENDAR_DATA.getSeasonById(m.seasonId);
+        addEntry(m.name, sea ? sea.svg : '', 'place');
+      });
+    }
+
+    return wordLookupMap;
+  }
+
+  function findPictureForWord(word) {
+    const clean = String(word || '').trim().toLowerCase();
+    if (!clean) return null;
+    const map = getWordLookup();
+    const base = map.get(clean) || map.get(global.KlidnaI18n.stripDiacritics(clean)) || null;
+    const mediaKey = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(clean) : '';
+    const hasCustomPhoto = Boolean(mediaKey && global.KlidnaMedia && global.KlidnaMedia.hasImage(mediaKey));
+
+    if (base) {
+      const visual = (global.KlidnaMedia && mediaKey)
+        ? global.KlidnaMedia.renderVisualHtml(mediaKey, base.svg)
+        : base.svg;
+      return { ...base, svg: visual, rawSvg: base.svg, mediaKey };
+    }
+    if (hasCustomPhoto) {
+      return {
+        label: word,
+        svg: global.KlidnaMedia.renderVisualHtml(mediaKey, ''),
+        rawSvg: '',
+        role: 'noun',
+        mediaKey
+      };
+    }
+    return null;
+  }
+
+  function getSentState() {
+    const st = global.KlidnaStorage.getState();
+    if (!st.sentences || !Array.isArray(st.sentences.blocks) || st.sentences.blocks.length === 0) {
+      st.sentences.blocks = [{ id: 'blk-1', letters: [], groups: [], color: '', locked: false }];
+      st.sentences.activeBlockIndex = 0;
+    }
+    return st.sentences;
+  }
+
+  function pushUndo() {
+    const s = getSentState();
+    undoStack.push(JSON.stringify({ blocks: s.blocks, activeBlockIndex: s.activeBlockIndex }));
+    if (undoStack.length > 30) undoStack.shift();
+  }
+
+  function performUndo() {
+    if (undoStack.length === 0) return;
+    const prev = JSON.parse(undoStack.pop());
+    const s = getSentState();
+    s.blocks = prev.blocks;
+    s.activeBlockIndex = Math.max(0, Math.min(s.blocks.length - 1, prev.activeBlockIndex || 0));
+    global.KlidnaStorage.save();
+    renderCanvas();
+  }
+
+  function formatLetterDisplay(tok) {
+    const s = getSentState();
+    return s.letterCase === 'lower' ? String(tok).toLowerCase() : String(tok).toUpperCase();
+  }
+
+  /* Sanitizace skupin (slabik) bloku — seřazené, bez překryvů */
+  function normalizeGroups(block) {
+    const len = block.letters.length;
+    const used = new Set();
+    const valid = [];
+    (block.groups || []).forEach((g) => {
+      const sorted = Array.from(new Set(g))
+        .filter((idx) => Number.isInteger(idx) && idx >= 0 && idx < len && !used.has(idx))
+        .sort((a, b) => a - b);
+      // Musí tvořit souvislý úsek alespoň 2 písmen
+      if (sorted.length >= 2) {
+        let contiguous = true;
+        for (let i = 1; i < sorted.length; i++) {
+          if (sorted[i] !== sorted[i - 1] + 1) contiguous = false;
+        }
+        if (contiguous) {
+          sorted.forEach((n) => used.add(n));
+          valid.push(sorted);
+        }
+      }
+    });
+    valid.sort((a, b) => a[0] - b[0]);
+    block.groups = valid;
+    return valid;
+  }
+
+  /* Rozdělení bloku na vykreslovací segmenty (samostatné písmeno vs. spojená slabika [M A]) */
+  function buildBlockSegments(block) {
+    const groups = normalizeGroups(block);
+    const startMap = new Map();
+    groups.forEach((g, gIdx) => startMap.set(g[0], { group: g, hue: gIdx % 4, groupIdx: gIdx }));
+
+    const segments = [];
+    let i = 0;
+    while (i < block.letters.length) {
+      if (startMap.has(i)) {
+        const entry = startMap.get(i);
+        const indices = entry.group;
+        segments.push({
+          type: 'group',
+          indices,
+          hue: entry.hue,
+          groupIdx: entry.groupIdx,
+          text: indices.map((idx) => block.letters[idx]).join('')
+        });
+        i = indices[indices.length - 1] + 1;
+      } else {
+        segments.push({
+          type: 'single',
+          index: i,
+          text: block.letters[i]
+        });
+        i += 1;
+      }
+    }
+    return segments;
+  }
+
+  /* ---------- Akce úprav písmen a spojování slabik ---------- */
+
+  function addLetterToActiveBlock(tok) {
+    const s = getSentState();
+    const block = s.blocks[s.activeBlockIndex] || s.blocks[0];
+    if (!block || block.letters.length >= 20) return;
+    pushUndo();
+    block.letters.push(String(tok).toUpperCase());
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.speakLetter(tok);
+  }
+
+  function addQuickSyllableToActiveBlock(sylText) {
+    const s = getSentState();
+    const block = s.blocks[s.activeBlockIndex] || s.blocks[0];
+    const pack = global.KlidnaI18n.getPack();
+    const toks = pack.tokenizeWord(sylText);
+    if (!block || toks.length === 0 || block.letters.length + toks.length > 20) return;
+    pushUndo();
+    const startIdx = block.letters.length;
+    const indices = [];
+    toks.forEach((t, offset) => {
+      block.letters.push(t);
+      indices.push(startIdx + offset);
+    });
+    if (indices.length >= 2) {
+      block.groups.push(indices);
+      normalizeGroups(block);
+    }
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.speak(sylText.toLowerCase(), { kind: 'syllable' });
+  }
+
+  function addNewWordBlock() {
+    const s = getSentState();
+    if (s.blocks.length >= 12) return;
+    const current = s.blocks[s.activeBlockIndex];
+    if (current && current.letters.length === 0) return;
+    pushUndo();
+    s.blocks.push({ id: `blk-${Date.now()}`, letters: [], groups: [], color: '', locked: false });
+    s.activeBlockIndex = s.blocks.length - 1;
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.playSoftTap();
+  }
+
+  function removeIndicesFromBlock(bIdx, indicesToRemove) {
+    const s = getSentState();
+    const block = s.blocks[bIdx];
+    if (!block || !Array.isArray(indicesToRemove) || indicesToRemove.length === 0) return;
+    const dropSet = new Set(indicesToRemove);
+    pushUndo();
+
+    const indexMap = new Map();
+    const nextLetters = [];
+    block.letters.forEach((ch, oldIdx) => {
+      if (!dropSet.has(oldIdx)) {
+        indexMap.set(oldIdx, nextLetters.length);
+        nextLetters.push(ch);
+      }
+    });
+
+    const nextGroups = [];
+    (block.groups || []).forEach((g) => {
+      if (g.some((i) => dropSet.has(i))) return;
+      const mapped = g.map((i) => indexMap.get(i)).filter((i) => Number.isInteger(i));
+      if (mapped.length >= 2) nextGroups.push(mapped);
+    });
+
+    block.letters = nextLetters;
+    block.groups = nextGroups;
+    normalizeGroups(block);
+
+    if (block.letters.length === 0 && s.blocks.length > 1) {
+      s.blocks.splice(bIdx, 1);
+      s.activeBlockIndex = Math.max(0, Math.min(s.blocks.length - 1, bIdx - 1));
+    }
+    if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+    global.KlidnaStorage.save();
+    renderCanvas();
+  }
+
+  function backspaceActiveBlock() {
+    const s = getSentState();
+    const block = s.blocks[s.activeBlockIndex];
+    if (!block) return;
+    pushUndo();
+    if (block.letters.length > 0) {
+      block.letters.pop();
+      normalizeGroups(block);
+    } else if (s.blocks.length > 1) {
+      s.blocks.splice(s.activeBlockIndex, 1);
+      s.activeBlockIndex = Math.max(0, s.activeBlockIndex - 1);
+    }
+    global.KlidnaStorage.save();
+    renderCanvas();
+  }
+
+  function clearWholeSentence() {
+    pushUndo();
+    const s = getSentState();
+    s.blocks = [{ id: `blk-${Date.now()}`, letters: [], groups: [], color: '', locked: false }];
+    s.activeBlockIndex = 0;
+    stopReading();
+    global.KlidnaStorage.save();
+    renderCanvas();
+  }
+
+  /* 1klikové spojení dvou sousedních písmen/slabik (klepnutím na magnet 🔗 mezi nimi) */
+  function joinAdjacentSegments(blockIdx, leftEndIdx, rightStartIdx) {
+    const s = getSentState();
+    const block = s.blocks[blockIdx];
+    if (!block) return;
+    if (rightStartIdx !== leftEndIdx + 1) return;
+    if (leftEndIdx < 0 || rightStartIdx >= block.letters.length) return;
+
+    const groups = normalizeGroups(block);
+    const leftGroup = groups.find((g) => g.includes(leftEndIdx));
+    const rightGroup = groups.find((g) => g.includes(rightStartIdx));
+    const leftIndices = leftGroup ? leftGroup : [leftEndIdx];
+    const rightIndices = rightGroup ? rightGroup : [rightStartIdx];
+
+    const merged = Array.from(new Set(leftIndices.concat(rightIndices))).sort((a, b) => a - b);
+    if (merged.length < 2) return;
+
+    pushUndo();
+    const mergedSet = new Set(merged);
+    block.groups = groups.filter((g) => !g.some((i) => mergedSet.has(i)));
+    block.groups.push(merged);
+    normalizeGroups(block);
+
+    const preview = merged.map((i) => block.letters[i]).join('');
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.speak(preview.toLowerCase(), { kind: 'syllable' });
+  }
+
+  function ungroupSyllable(blockIdx, groupIdx) {
+    const s = getSentState();
+    const block = s.blocks[blockIdx];
+    if (!block || !block.groups || !block.groups[groupIdx]) return;
+    pushUndo();
+    block.groups.splice(groupIdx, 1);
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.playSoftTap();
+  }
+
+  function autoSplitActiveBlockToSyllables() {
+    const s = getSentState();
+    const block = s.blocks[s.activeBlockIndex];
+    if (!block || block.letters.length < 2) return;
+    const pack = global.KlidnaI18n.getPack();
+    const syls = pack.splitToSyllables(block.letters);
+    pushUndo();
+    block.groups = syls
+      .map((sy) => {
+        const arr = [];
+        for (let i = sy.start; i < sy.end; i++) arr.push(i);
+        return arr;
+      })
+      .filter((arr) => arr.length >= 2);
+    normalizeGroups(block);
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.playGentleChime();
+  }
+
+  function clearGroupsInActiveBlock() {
+    const s = getSentState();
+    const block = s.blocks[s.activeBlockIndex];
+    if (!block) return;
+    pushUndo();
+    block.groups = [];
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.playSoftTap();
+  }
+
+  /* ---------- Čtení věty (opravené, plynulé, bez 2,6s zabíjejícího timeoutu) ---------- */
+
+  function clearReadingHighlights() {
+    document.querySelectorAll('#sentence-canvas .is-reading, #sentence-canvas .is-speaking').forEach((el) => {
+      el.classList.remove('is-reading', 'is-speaking');
+    });
+  }
+
+  function updateReadingButtons() {
+    const bSlow = document.getElementById('btn-read-slow');
+    const bNorm = document.getElementById('btn-read-normal');
+    const bSyl = document.getElementById('btn-read-syllables');
+    if (bSlow) bSlow.textContent = readingMode === 'slow' ? '⏹ Zastavit' : '▶ Přečíst pomalu';
+    if (bNorm) bNorm.textContent = readingMode === 'normal' ? '⏹ Zastavit' : '▶▶ Přečíst běžně';
+    if (bSyl) bSyl.textContent = readingMode === 'syllables' ? '⏹ Zastavit' : 'Po slabikách';
+  }
+
+  function stopReading() {
+    readingMode = null;
+    global.KlidnaAudio.stopAll();
+    clearReadingHighlights();
+    updateReadingButtons();
+  }
+
+  async function readSentenceSlow() {
+    if (readingMode === 'slow') { stopReading(); return; }
+    const s = getSentState();
+    const items = [];
+    s.blocks.forEach((b, idx) => {
+      if (b.letters.length > 0) {
+        items.push({ blockIdx: idx, text: b.letters.join('').toLowerCase(), kind: 'word', rate: 0.84 });
+      }
+    });
+    if (items.length === 0) return;
+
+    readingMode = 'slow';
+    updateReadingButtons();
+
+    await global.KlidnaAudio.speakSequence(items, {
+      pauseMs: 260,
+      onStep: (item) => {
+        clearReadingHighlights();
+        const el = document.querySelector(`#sentence-canvas .word-block[data-block-idx="${item.blockIdx}"]`);
+        if (el) el.classList.add('is-reading');
+      },
+      onDone: () => {
+        readingMode = null;
+        clearReadingHighlights();
+        updateReadingButtons();
+      }
+    });
+  }
+
+  async function readSentenceNormal() {
+    if (readingMode === 'normal') { stopReading(); return; }
+    const s = getSentState();
+    const words = s.blocks.filter((b) => b.letters.length > 0).map((b) => b.letters.join(''));
+    if (words.length === 0) return;
+
+    readingMode = 'normal';
+    updateReadingButtons();
+    clearReadingHighlights();
+    document.querySelectorAll('#sentence-canvas .word-block').forEach((el) => el.classList.add('is-reading'));
+
+    await global.KlidnaAudio.speak(words.join(' '), { kind: 'sentence' });
+    if (readingMode === 'normal') {
+      readingMode = null;
+      clearReadingHighlights();
+      updateReadingButtons();
+    }
+  }
+
+  async function readSentenceBySyllables() {
+    if (readingMode === 'syllables') { stopReading(); return; }
+    const s = getSentState();
+    const pack = global.KlidnaI18n.getPack();
+    const items = [];
+
+    s.blocks.forEach((b, bIdx) => {
+      if (b.letters.length === 0) return;
+      const groups = normalizeGroups(b);
+      if (groups.length > 0) {
+        const segs = buildBlockSegments(b);
+        segs.forEach((seg, sIdx) => {
+          items.push({
+            blockIdx: bIdx,
+            segIdx: sIdx,
+            text: seg.text.toLowerCase(),
+            kind: seg.type === 'group' ? 'syllable' : 'letter'
+          });
+        });
+      } else {
+        const syls = pack.splitToSyllables(b.letters);
+        syls.forEach((sy) => {
+          items.push({
+            blockIdx: bIdx,
+            letterRange: [sy.start, sy.end],
+            text: sy.text.toLowerCase(),
+            kind: sy.text.length > 1 ? 'syllable' : 'letter'
+          });
+        });
+      }
+    });
+
+    if (items.length === 0) return;
+    readingMode = 'syllables';
+    updateReadingButtons();
+
+    await global.KlidnaAudio.speakSequence(items, {
+      pauseMs: 280,
+      onStep: (item) => {
+        clearReadingHighlights();
+        if (typeof item.segIdx === 'number') {
+          const el = document.querySelector(`#sentence-canvas [data-block-idx="${item.blockIdx}"][data-seg-idx="${item.segIdx}"]`);
+          if (el) el.classList.add('is-speaking');
+        } else if (item.letterRange) {
+          for (let i = item.letterRange[0]; i < item.letterRange[1]; i++) {
+            const el = document.querySelector(`#sentence-canvas .letter-tile[data-block-idx="${item.blockIdx}"][data-letter-idx="${i}"]`);
+            if (el) el.classList.add('is-speaking');
+          }
+        }
+      },
+      onDone: () => {
+        readingMode = null;
+        clearReadingHighlights();
+        updateReadingButtons();
+      }
+    });
+  }
+
+  /* ---------- Ukládání vět ---------- */
+
+  function saveCurrentSentence() {
+    const s = getSentState();
+    const nonEmpty = s.blocks.filter((b) => b.letters.length > 0);
+    if (nonEmpty.length === 0) return;
+    const copy = nonEmpty.map((b) => ({
+      letters: b.letters.slice(),
+      groups: normalizeGroups(b).map((g) => g.slice()),
+      color: b.color || ''
+    }));
+    s.savedSentences.unshift({ id: `sv-${Date.now()}`, blocks: copy });
+    if (s.savedSentences.length > 30) s.savedSentences.pop();
+    global.KlidnaStorage.save();
+    renderSavedSentences();
+    global.KlidnaAudio.playGentleChime();
+  }
+
+  function loadSavedSentence(savedId) {
+    const s = getSentState();
+    const found = s.savedSentences.find((item) => item.id === savedId);
+    if (!found) return;
+    pushUndo();
+    s.blocks = found.blocks.map((b, idx) => ({
+      id: `blk-${Date.now()}-${idx}`,
+      letters: b.letters.slice(),
+      groups: (b.groups || []).map((g) => g.slice()),
+      color: b.color || '',
+      locked: false
+    }));
+    s.activeBlockIndex = s.blocks.length - 1;
+    global.KlidnaStorage.save();
+    renderCanvas();
+    global.KlidnaAudio.playSoftTap();
+  }
+
+  /* ---------- Vykreslování ---------- */
+
+  function renderCanvas() {
+    const canvas = document.getElementById('sentence-canvas');
+    if (!canvas) return;
+    const s = getSentState();
+    const pack = global.KlidnaI18n.getPack();
+    const { escapeHtml } = global.KlidnaI18n;
+    const isEdit = Boolean(s.editSyllablesMode);
+
+    canvas.innerHTML = s.blocks.map((block, bIdx) => {
+      const wordStr = block.letters.join('');
+      const pic = (s.showPictures && wordStr.length > 0) ? findPictureForWord(wordStr) : null;
+      const role = block.color || (pic && pic.role) || '';
+      const activeCls = bIdx === s.activeBlockIndex ? ' is-active' : '';
+      const segments = buildBlockSegments(block);
+
+      let lettersHtml = '';
+      if (segments.length === 0) {
+        lettersHtml = '<span class="word-empty-hint">Klepni na písmenka dole…</span>';
+      } else {
+        lettersHtml = segments.map((seg, segIdx) => {
+          let segHtml = '';
+          if (seg.type === 'group') {
+            const inner = seg.indices.map((lIdx) => {
+              const tok = block.letters[lIdx];
+              const vowelCls = (s.colorVowels && pack.vowels.has(tok)) ? ' is-vowel' : '';
+              return `<span class="letter-tile${vowelCls}" data-block-idx="${bIdx}" data-letter-idx="${lIdx}">${escapeHtml(formatLetterDisplay(tok))}</span>`;
+            }).join('');
+            const splitBadge = isEdit ? '<span class="syl-split-badge" aria-hidden="true">✂</span>' : '';
+            const title = isEdit
+              ? `Klepnutím rozdělíš slabiku „${seg.text}“`
+              : `Klepnutím přečteš slabiku „${seg.text}“ dohromady`;
+            segHtml = `<button type="button" class="syllable-chunk${isEdit ? ' is-edit' : ''}" data-hue="${seg.hue}" data-action="click-group" data-block-idx="${bIdx}" data-group-idx="${seg.groupIdx}" data-seg-idx="${segIdx}" title="${escapeHtml(title)}">${inner}${splitBadge}</button>`;
+          } else {
+            const tok = seg.text;
+            const vowelCls = (s.colorVowels && pack.vowels.has(tok)) ? ' is-vowel' : '';
+            segHtml = `<button type="button" class="letter-tile${vowelCls}" data-action="click-letter" data-block-idx="${bIdx}" data-letter-idx="${seg.index}" data-seg-idx="${segIdx}">${escapeHtml(formatLetterDisplay(tok))}</button>`;
+          }
+
+          if (isEdit && segIdx < segments.length - 1) {
+            const nextSeg = segments[segIdx + 1];
+            const leftEnd = seg.type === 'group' ? seg.indices[seg.indices.length - 1] : seg.index;
+            const rightStart = nextSeg.type === 'group' ? nextSeg.indices[0] : nextSeg.index;
+            segHtml += `<button type="button" class="syl-join-btn" data-action="join-adjacent" data-block-idx="${bIdx}" data-left-end="${leftEnd}" data-right-start="${rightStart}" title="Spojit ${escapeHtml(seg.text)} + ${escapeHtml(nextSeg.text)} do jedné slabiky">🔗</button>`;
+          }
+          return segHtml;
+        }).join('');
+      }
+
+      const camBtnHtml = (s.showPictures && wordStr.length >= 2 && global.KlidnaCardStudio)
+        ? `<button type="button" class="word-block-cam-btn parent-only-ui" data-action="edit-word-photo" data-block-idx="${bIdx}" title="Přidat nebo upravit vlastní fotku ke slovu „${escapeHtml(wordStr)}“">📷</button>`
+        : '';
+
+      const picHtml = pic
+        ? `<div class="word-block-pic-wrap">
+             <button type="button" class="word-block-pic" data-action="speak-block" data-block-idx="${bIdx}" title="Přečíst slovo ${escapeHtml(pic.label)}">${pic.svg}</button>
+             ${camBtnHtml}
+           </div>`
+        : (camBtnHtml ? `<div class="word-block-pic-wrap is-cam-only">${camBtnHtml}</div>` : '');
+
+      const editBarHtml = (isEdit && block.letters.length > 0)
+        ? `<div class="block-edit-bar">
+            <button type="button" class="mini-btn" data-action="speak-block" data-block-idx="${bIdx}">🔊 Slovo</button>
+            <button type="button" class="mini-btn" data-action="move-left" data-block-idx="${bIdx}" ${bIdx === 0 ? 'disabled' : ''}>←</button>
+            <button type="button" class="mini-btn" data-action="move-right" data-block-idx="${bIdx}" ${bIdx === s.blocks.length - 1 ? 'disabled' : ''}>→</button>
+            <button type="button" class="mini-btn" data-action="delete-block" data-block-idx="${bIdx}" title="Smazat slovo">×</button>
+          </div>`
+        : '';
+
+      const showInlineEraser = Boolean(s.showChildEraser) && (bIdx === s.activeBlockIndex) && (block.letters.length > 0 || s.blocks.length > 1);
+      const inlineEraserHtml = showInlineEraser
+        ? `<button type="button" class="word-inline-eraser" data-action="backspace-block" data-block-idx="${bIdx}" aria-label="Vygumovat poslední písmenko" title="Vygumovat poslední písmenko">${SVG_ERASER}</button>`
+        : '';
+
+      return `
+        <div class="word-block${activeCls}" data-block-idx="${bIdx}"${role ? ` data-role="${escapeHtml(role)}"` : ''}>
+          ${picHtml}
+          <div class="word-letters-row">${lettersHtml}${inlineEraserHtml}</div>
+          ${editBarHtml}
+        </div>
+      `;
+    }).join('');
+
+    // Přímý přerušovaný slot [ ＋ ] za posledním slovem (klepni nebo sem rovnou přetáhni písmenko!)
+    const lastBlock = s.blocks[s.blocks.length - 1];
+    const canAddNewWord = Boolean(lastBlock && lastBlock.letters.length > 0 && s.blocks.length < 12);
+    if (canAddNewWord) {
+      canvas.innerHTML += `
+        <button type="button" class="word-add-slot" id="btn-canvas-new-word" data-action="add-word-block" aria-label="Nové další slovo" title="Klepni nebo sem přetáhni písmenko pro nové slovo">
+          <span class="word-add-slot-plus" aria-hidden="true">＋</span>
+        </button>
+      `;
+    }
+  }
+
+  function renderStarGoalBar() {
+    const bar = document.getElementById('sentences-star-bar');
+    if (!bar) return;
+    const s = getSentState();
+    const { escapeHtml } = global.KlidnaI18n;
+    const inMission = Boolean(missionSession);
+    const target = inMission
+      ? missionSession.goalCount
+      : ([0, 3, 5].includes(Number(s.starGoalTarget)) ? Number(s.starGoalTarget) : 0);
+
+    if (target <= 0 || !global.KlidnaStarGoal) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+
+    const rawCount = inMission ? missionSession.count : s.starGoalCount;
+    const count = Math.min(target, global.KlidnaStarGoal.clampCount(rawCount));
+    const isComplete = count >= target;
+    bar.classList.remove('hidden');
+    bar.classList.toggle('is-complete', isComplete);
+
+    const starsHtml = global.KlidnaStarGoal.renderStarsHtml(count, target, {
+      interactive: true,
+      label: isComplete ? `${count}/${target} Hotovo!` : `${count}/${target}`
+    });
+
+    let promptHtml = '';
+    if (inMission && missionSession.prompt) {
+      const pic = findPictureForWord(missionSession.prompt);
+      const miniPic = pic ? `<span class="mission-prompt-svg" aria-hidden="true">${pic.svg}</span>` : '';
+      promptHtml = `<span class="mission-prompt-pill">${miniPic}🎯 Úkol: <strong>${escapeHtml(missionSession.prompt)}</strong></span>`;
+    }
+
+    const labelTxt = isComplete
+      ? '⭐ Výborně! Úkol splněn'
+      : `🎯 Ještě ${target - count}× pro splnění`;
+
+    const actionHtml = isComplete
+      ? (inMission ? '' : '<button type="button" class="btn btn-sm btn-sage" data-sent-star-action="reset">↺ Nová série</button>')
+      : `<div class="action-group">
+           <button type="button" class="btn btn-sm btn-primary" data-sent-star-action="add">⭐ +1 splněno</button>
+           ${inMission ? '' : '<button type="button" class="btn btn-sm parent-only-ui" data-sent-star-action="reset" title="Vynulovat sérii">↺</button>'}
+         </div>`;
+
+    bar.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+        ${promptHtml}
+        <span class="sentences-star-label">${labelTxt}</span>
+      </div>
+      ${starsHtml}
+      ${actionHtml}
+    `;
+  }
+
+  function renderQuickSyllables() {
+    const bar = document.getElementById('quick-syllables-bar');
+    const toggleBtn = document.getElementById('btn-toggle-quick-syl');
+    const s = getSentState();
+    const pack = global.KlidnaI18n.getPack();
+    const { escapeHtml } = global.KlidnaI18n;
+
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-pressed', s.showQuickSyllables ? 'true' : 'false');
+      toggleBtn.textContent = s.showQuickSyllables ? 'Slabiky: Zap' : 'Slabiky: Vyp';
+    }
+    if (!bar) return;
+    bar.classList.toggle('hidden', !s.showQuickSyllables);
+    if (!s.showQuickSyllables) return;
+
+    const syls = Array.isArray(s.customQuickSyllables) ? s.customQuickSyllables : (pack.quickSyllables || []);
+    bar.innerHTML = syls.map((sy) => (
+      `<button type="button" class="syl-chip" data-syl="${escapeHtml(sy)}">${escapeHtml(formatLetterDisplay(sy))}</button>`
+    )).join('');
+  }
+
+  // Čistá autorská dětská SVG guma pro přímé vygumování v poli slova (bez nápisů!)
+  const SVG_ERASER = `<svg class="kbd-child-svg" viewBox="0 0 54 34" width="36" height="24" aria-hidden="true">`
+    + `<path d="M13 17 L5 17 M9 12 L4 17 L9 22" fill="none" stroke="#3c5a6e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`
+    + `<g transform="translate(17, 4) rotate(-14 16 12)">`
+    + `<rect x="1" y="4" width="30" height="17" rx="5" fill="#f3c5c0" stroke="#2c3e44" stroke-width="2"/>`
+    + `<path d="M17 4 L26 4 C28.8 4 31 6.2 31 9 L31 16 C31 18.8 28.8 21 26 21 L17 21 Z" fill="#8fb8d4" stroke="#2c3e44" stroke-width="2"/>`
+    + `</g>`
+    + `</svg>`;
+
+  function renderKeyboard() {
+    const card = document.getElementById('keyboard-card');
+    if (!card) return;
+    const st = global.KlidnaStorage.getState();
+    const s = getSentState();
+    const pack = global.KlidnaI18n.getPack();
+    const { escapeHtml } = global.KlidnaI18n;
+
+    const customActive = (st.learning && Array.isArray(st.learning.activeLetters) && st.learning.activeLetters.length > 0)
+      ? st.learning.activeLetters
+      : null;
+
+    const makeKey = (tok) => {
+      const vowelCls = (s.colorVowels && pack.vowels.has(tok)) ? ' is-vowel' : '';
+      return `<button type="button" class="kbd-key${vowelCls}" data-key-letter="${escapeHtml(tok)}">${escapeHtml(formatLetterDisplay(tok))}</button>`;
+    };
+
+    // Při zúžené začátečnické sadě (< 42 písmen) vždy čistá mřížka bez děr (i pro QWERTY!)
+    if (customActive) {
+      const narrowCls = customActive.length <= 14 ? ' is-narrow' : '';
+      card.innerHTML = `<div class="kbd-grid-az${narrowCls}">${customActive.map(makeKey).join('')}</div>`;
+      return;
+    }
+
+    if (s.keyboardLayout === 'qwerty') {
+      card.innerHTML = pack.alphabetQWERTY.map((row) => (
+        `<div class="kbd-row">${row.map(makeKey).join('')}</div>`
+      )).join('');
+    } else {
+      card.innerHTML = `<div class="kbd-grid-az">${pack.alphabetAZ.map(makeKey).join('')}</div>`;
+    }
+  }
+
+  function renderSavedSentences() {
+    const listEl = document.getElementById('saved-sentences-list');
+    if (!listEl) return;
+    const s = getSentState();
+    const { escapeHtml } = global.KlidnaI18n;
+
+    if (!s.savedSentences || s.savedSentences.length === 0) {
+      listEl.innerHTML = '<span style="color: var(--text-muted); font-size: 0.9rem;">Zatím tu nejsou uložené věty — slož větu a klepni na „★ Uložit větu“.</span>';
+      return;
+    }
+
+    listEl.innerHTML = s.savedSentences.map((entry) => {
+      const txt = entry.blocks.map((b) => b.letters.join('')).join(' ');
+      return `
+        <div class="saved-sentence-pill">
+          <button type="button" class="saved-sentence-open" data-open-saved="${escapeHtml(entry.id)}">${escapeHtml(txt)}</button>
+          <button type="button" class="mini-btn" data-del-saved="${escapeHtml(entry.id)}" title="Smazat uloženou větu">×</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function syncEditModeUI() {
+    const s = getSentState();
+    const btn = document.getElementById('btn-toggle-edit-syllables');
+    const banner = document.getElementById('edit-syllables-banner');
+    const isEdit = Boolean(s.editSyllablesMode);
+    if (btn) {
+      btn.setAttribute('aria-pressed', isEdit ? 'true' : 'false');
+      btn.classList.toggle('btn-active', isEdit);
+      btn.textContent = isEdit ? '✓ Ukončit úpravy slabik' : '✏️ Upravit slabiky';
+    }
+    if (banner) banner.classList.toggle('hidden', !isEdit);
+  }
+
+  function renderAll() {
+    syncEditModeUI();
+    renderStarGoalBar();
+    renderCanvas();
+    renderQuickSyllables();
+    renderKeyboard();
+    renderSavedSentences();
+    updateReadingButtons();
+  }
+
+  /* ---------- Eventy ---------- */
+
+  function bindEvents() {
+    const canvas = document.getElementById('sentence-canvas');
+    if (canvas) {
+      canvas.addEventListener('click', (ev) => {
+        const s = getSentState();
+        if (global.KlidnaDrag && global.KlidnaDrag.wasJustDragging()) return;
+        const actEl = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;
+        if (actEl) {
+          const action = actEl.dataset.action;
+          const bIdx = Number(actEl.dataset.blockIdx);
+          if (Number.isInteger(bIdx) && s.blocks[bIdx]) {
+            s.activeBlockIndex = bIdx;
+          }
+
+          if (action === 'join-adjacent') {
+            const leftEnd = Number(actEl.dataset.leftEnd);
+            const rightStart = Number(actEl.dataset.rightStart);
+            joinAdjacentSegments(bIdx, leftEnd, rightStart);
+            return;
+          }
+
+          if (action === 'click-letter') {
+            const lIdx = Number(actEl.dataset.letterIdx);
+            const tok = s.blocks[bIdx] && s.blocks[bIdx].letters[lIdx];
+            if (tok) {
+              actEl.classList.add('is-speaking');
+              global.KlidnaAudio.speakLetter(tok).then(() => actEl.classList.remove('is-speaking'));
+            }
+            renderCanvas();
+            return;
+          }
+
+          if (action === 'click-group') {
+            const gIdx = Number(actEl.dataset.groupIdx);
+            if (s.editSyllablesMode) {
+              ungroupSyllable(bIdx, gIdx);
+            } else {
+              const grp = s.blocks[bIdx] && s.blocks[bIdx].groups && s.blocks[bIdx].groups[gIdx];
+              if (grp) {
+                const syl = grp.map((i) => s.blocks[bIdx].letters[i]).join('');
+                actEl.classList.add('is-speaking');
+                global.KlidnaAudio.speak(syl.toLowerCase(), { kind: 'syllable' }).then(() => actEl.classList.remove('is-speaking'));
+              }
+            }
+            return;
+          }
+
+          if (action === 'speak-block') {
+            const word = s.blocks[bIdx] ? s.blocks[bIdx].letters.join('').toLowerCase() : '';
+            if (word) {
+              if (global.KlidnaMedia) {
+                global.KlidnaMedia.playCardVoice(global.KlidnaMedia.makeWordKey(word), word, { kind: 'word' });
+              } else {
+                global.KlidnaAudio.speak(word, { kind: 'word' });
+              }
+            }
+            return;
+          }
+
+          if (action === 'edit-word-photo') {
+            const word = s.blocks[bIdx] ? s.blocks[bIdx].letters.join('') : '';
+            if (word && global.KlidnaCardStudio && global.KlidnaMedia) {
+              const pretty = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+              const existingPic = findPictureForWord(word);
+              global.KlidnaCardStudio.open({
+                key: global.KlidnaMedia.makeWordKey(word),
+                word: existingPic ? existingPic.label : pretty,
+                fallbackSvg: existingPic ? (existingPic.rawSvg || '') : '',
+                aacRole: (existingPic && existingPic.role) || 'noun',
+                onSaved: () => renderCanvas()
+              });
+            }
+            return;
+          }
+
+          if (action === 'move-left' && bIdx > 0) {
+            pushUndo();
+            const tmp = s.blocks[bIdx - 1];
+            s.blocks[bIdx - 1] = s.blocks[bIdx];
+            s.blocks[bIdx] = tmp;
+            s.activeBlockIndex = bIdx - 1;
+            global.KlidnaStorage.save();
+            renderCanvas();
+            return;
+          }
+
+          if (action === 'move-right' && bIdx < s.blocks.length - 1) {
+            pushUndo();
+            const tmp = s.blocks[bIdx + 1];
+            s.blocks[bIdx + 1] = s.blocks[bIdx];
+            s.blocks[bIdx] = tmp;
+            s.activeBlockIndex = bIdx + 1;
+            global.KlidnaStorage.save();
+            renderCanvas();
+            return;
+          }
+
+          if (action === 'add-word-block') {
+            addNewWordBlock();
+            return;
+          }
+
+          if (action === 'backspace-block') {
+            s.activeBlockIndex = bIdx;
+            backspaceActiveBlock();
+            return;
+          }
+
+          if (action === 'delete-block') {
+            pushUndo();
+            if (s.blocks.length === 1) {
+              s.blocks[0].letters = [];
+              s.blocks[0].groups = [];
+            } else {
+              s.blocks.splice(bIdx, 1);
+              s.activeBlockIndex = Math.max(0, Math.min(s.blocks.length - 1, bIdx));
+            }
+            global.KlidnaStorage.save();
+            renderCanvas();
+            return;
+          }
+        }
+
+        const blockEl = ev.target && ev.target.closest ? ev.target.closest('.word-block[data-block-idx]') : null;
+        if (blockEl) {
+          const bIdx = Number(blockEl.dataset.blockIdx);
+          if (Number.isInteger(bIdx) && s.blocks[bIdx] && s.activeBlockIndex !== bIdx) {
+            s.activeBlockIndex = bIdx;
+            renderCanvas();
+          }
+        }
+      });
+    }
+
+    const kbd = document.getElementById('keyboard-card');
+    if (kbd) {
+      kbd.addEventListener('click', (ev) => {
+        if (global.KlidnaDrag && global.KlidnaDrag.wasJustDragging()) return;
+        const keyBtn = ev.target && ev.target.closest ? ev.target.closest('.kbd-key') : null;
+        if (!keyBtn) return;
+        if (keyBtn.dataset.keyLetter) {
+          addLetterToActiveBlock(keyBtn.dataset.keyLetter);
+        } else if (keyBtn.dataset.keyAction === 'space') {
+          addNewWordBlock();
+        } else if (keyBtn.dataset.keyAction === 'backspace') {
+          backspaceActiveBlock();
+        }
+      });
+    }
+
+    const sylBar = document.getElementById('quick-syllables-bar');
+    if (sylBar) {
+      sylBar.addEventListener('click', (ev) => {
+        if (global.KlidnaDrag && global.KlidnaDrag.wasJustDragging()) return;
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-syl]') : null;
+        if (!btn) return;
+        addQuickSyllableToActiveBlock(btn.dataset.syl);
+      });
+    }
+
+    // Sdílené přetahování písmenek a rychlých slabik nahoru do větného plátna (vč. puštění přímo na slot [ ＋ ]!)
+    // + odlepení písmenka/slabiky stažením dolů ven z plátna
+    if (global.KlidnaDrag) {
+      const targetCanvas = document.getElementById('sentence-canvas');
+      const isOverNewWordSlot = (clientX, clientY) => {
+        const slot = document.getElementById('btn-canvas-new-word');
+        if (!slot || typeof slot.getBoundingClientRect !== 'function') return false;
+        return global.KlidnaDrag.isPointInRect(clientX, clientY, slot.getBoundingClientRect(), 18);
+      };
+      const highlightNewWordSlot = (_el, meta) => {
+        const slot = document.getElementById('btn-canvas-new-word');
+        if (!slot) return;
+        const hit = Boolean(meta && meta.isOver && isOverNewWordSlot(meta.clientX, meta.clientY));
+        slot.classList.toggle('is-slot-hover', hit);
+      };
+
+      if (kbd) {
+        global.KlidnaDrag.attach(kbd, {
+          selector: '.kbd-key[data-key-letter]',
+          holdMs: 0,
+          getDropTarget: () => targetCanvas,
+          onMove: highlightNewWordSlot,
+          onDrop: (keyEl, meta) => {
+            if (!keyEl || !keyEl.dataset || !keyEl.dataset.keyLetter) return;
+            if (meta && isOverNewWordSlot(meta.clientX, meta.clientY)) {
+              addNewWordBlock();
+            }
+            addLetterToActiveBlock(keyEl.dataset.keyLetter);
+          }
+        });
+      }
+      if (sylBar) {
+        global.KlidnaDrag.attach(sylBar, {
+          selector: '.syl-chip[data-syl]',
+          holdMs: 0,
+          getDropTarget: () => targetCanvas,
+          onMove: highlightNewWordSlot,
+          onDrop: (chipEl, meta) => {
+            if (!chipEl || !chipEl.dataset || !chipEl.dataset.syl) return;
+            if (meta && isOverNewWordSlot(meta.clientX, meta.clientY)) {
+              addNewWordBlock();
+            }
+            addQuickSyllableToActiveBlock(chipEl.dataset.syl);
+          }
+        });
+      }
+      if (targetCanvas) {
+        global.KlidnaDrag.attach(targetCanvas, {
+          selector: '.letter-tile[data-action="click-letter"], .syllable-chunk[data-action="click-group"]',
+          mode: 'drag-out',
+          holdMs: 0,
+          canDrag: () => Boolean(getSentState().showChildEraser) && !getSentState().editSyllablesMode,
+          getDropTarget: () => targetCanvas,
+          onDrop: (tileEl) => {
+            if (!tileEl || !tileEl.dataset) return;
+            const bIdx = Number(tileEl.dataset.blockIdx);
+            if (!Number.isInteger(bIdx)) return;
+            if (tileEl.dataset.action === 'click-letter') {
+              const lIdx = Number(tileEl.dataset.letterIdx);
+              if (Number.isInteger(lIdx)) removeIndicesFromBlock(bIdx, [lIdx]);
+            } else if (tileEl.dataset.action === 'click-group') {
+              const gIdx = Number(tileEl.dataset.groupIdx);
+              const s = getSentState();
+              const grp = s.blocks[bIdx] && s.blocks[bIdx].groups && s.blocks[bIdx].groups[gIdx];
+              if (Array.isArray(grp) && grp.length > 0) removeIndicesFromBlock(bIdx, grp);
+            }
+          }
+        });
+      }
+    }
+
+    const savedList = document.getElementById('saved-sentences-list');
+    if (savedList) {
+      savedList.addEventListener('click', (ev) => {
+        const openBtn = ev.target && ev.target.closest ? ev.target.closest('[data-open-saved]') : null;
+        if (openBtn) { loadSavedSentence(openBtn.dataset.openSaved); return; }
+        const delBtn = ev.target && ev.target.closest ? ev.target.closest('[data-del-saved]') : null;
+        if (delBtn) {
+          const s = getSentState();
+          s.savedSentences = s.savedSentences.filter((x) => x.id !== delBtn.dataset.delSaved);
+          global.KlidnaStorage.save();
+          renderSavedSentences();
+        }
+      });
+    }
+
+    const on = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', fn);
+    };
+
+    on('btn-toggle-edit-syllables', () => {
+      const s = getSentState();
+      s.editSyllablesMode = !s.editSyllablesMode;
+      syncEditModeUI();
+      renderCanvas();
+    });
+
+    on('btn-done-edit-syllables', () => {
+      const s = getSentState();
+      s.editSyllablesMode = false;
+      syncEditModeUI();
+      renderCanvas();
+    });
+
+    on('btn-auto-syllables', autoSplitActiveBlockToSyllables);
+    on('btn-clear-groups', clearGroupsInActiveBlock);
+
+    on('btn-toggle-quick-syl', () => {
+      const s = getSentState();
+      s.showQuickSyllables = !s.showQuickSyllables;
+      global.KlidnaStorage.save();
+      renderQuickSyllables();
+    });
+
+    on('btn-toggle-case', () => {
+      const s = getSentState();
+      s.letterCase = s.letterCase === 'upper' ? 'lower' : 'upper';
+      global.KlidnaStorage.save();
+      renderCanvas();
+      renderQuickSyllables();
+      renderKeyboard();
+    });
+
+    on('btn-sent-backspace', backspaceActiveBlock);
+    on('btn-sent-undo', performUndo);
+    on('btn-sent-save', saveCurrentSentence);
+    on('btn-sent-clear', clearWholeSentence);
+    on('btn-add-word-block', addNewWordBlock);
+
+    on('btn-read-slow', readSentenceSlow);
+    on('btn-read-normal', readSentenceNormal);
+    on('btn-read-syllables', readSentenceBySyllables);
+
+    const starBar = document.getElementById('sentences-star-bar');
+    if (starBar) {
+      starBar.addEventListener('click', (ev) => {
+        const s = getSentState();
+        const inMission = Boolean(missionSession);
+        const target = inMission
+          ? missionSession.goalCount
+          : ([0, 3, 5].includes(Number(s.starGoalTarget)) ? Number(s.starGoalTarget) : 0);
+        if (target <= 0) return;
+
+        const addOneStar = () => {
+          if (inMission) {
+            if (missionSession.count >= target) return;
+            missionSession.count += 1;
+            const curCount = missionSession.count;
+            renderStarGoalBar();
+            if (global.KlidnaStarGoal) global.KlidnaStarGoal.playProgressSound(curCount, target);
+            if (curCount >= target && typeof missionSession.onComplete === 'function') {
+              const cb = missionSession.onComplete;
+              missionSession.onComplete = null;
+              setTimeout(() => cb({ count: curCount, target }), 1100);
+            }
+          } else {
+            if ((s.starGoalCount || 0) >= target) return;
+            s.starGoalCount = (s.starGoalCount || 0) + 1;
+            global.KlidnaStorage.save();
+            renderStarGoalBar();
+            if (global.KlidnaStarGoal) global.KlidnaStarGoal.playProgressSound(s.starGoalCount, target);
+          }
+        };
+
+        const actBtn = ev.target && ev.target.closest ? ev.target.closest('[data-sent-star-action]') : null;
+        if (actBtn) {
+          const action = actBtn.dataset.sentStarAction;
+          if (action === 'add') {
+            addOneStar();
+          } else if (action === 'reset' && !inMission) {
+            s.starGoalCount = 0;
+            global.KlidnaStorage.save();
+            renderStarGoalBar();
+            global.KlidnaAudio.playSoftTap();
+          }
+          return;
+        }
+
+        const slotBtn = ev.target && ev.target.closest ? ev.target.closest('[data-star-slot]') : null;
+        if (slotBtn) addOneStar();
+      });
+    }
+
+    // Podpora fyzické klávesnice při práci v modulu Skládání
+    document.addEventListener('keydown', (ev) => {
+      if (global.KlidnaRouter.getCurrent() !== 'sentences') return;
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      const tag = ev.target && ev.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (ev.key === 'Backspace') {
+        ev.preventDefault();
+        backspaceActiveBlock();
+      } else if (ev.key === ' ') {
+        ev.preventDefault();
+        addNewWordBlock();
+      } else if (ev.key.length === 1) {
+        const up = ev.key.toUpperCase();
+        const pack = global.KlidnaI18n.getPack();
+        if (pack.alphabetAZ.includes(up)) {
+          ev.preventDefault();
+          addLetterToActiveBlock(up);
+        }
+      }
+    });
+  }
+
+  function init() {
+    bindEvents();
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.onChange === 'function') {
+      global.KlidnaMedia.onChange(() => {
+        if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'sentences') {
+          renderCanvas();
+        }
+      });
+    }
+    global.KlidnaRouter.register('sentences', {
+      onEnter: () => {
+        const homeBtn = document.getElementById('btn-nav-home');
+        const titleEl = document.getElementById('topbar-title');
+        if (homeBtn) homeBtn.classList.remove('hidden');
+        if (titleEl) titleEl.textContent = `🧩 ${global.KlidnaI18n.t('modSentencesTitle')}`;
+        renderAll();
+      },
+      onLeave: () => {
+        stopReading();
+      }
+    });
+  }
+
+  function exitEditMode() {
+    const s = getSentState();
+    if (!s.editSyllablesMode) return;
+    s.editSyllablesMode = false;
+    syncEditModeUI();
+    renderCanvas();
+  }
+
+  function startSession(opts) {
+    const cfg = opts || {};
+    const goal = [3, 5].includes(Number(cfg.goalCount)) ? Number(cfg.goalCount) : 3;
+    missionSession = {
+      prompt: typeof cfg.prompt === 'string' ? cfg.prompt.trim().slice(0, 24) : '',
+      goalCount: goal,
+      count: 0,
+      onComplete: typeof cfg.onComplete === 'function' ? cfg.onComplete : null
+    };
+    const s = getSentState();
+    s.editSyllablesMode = false;
+    s.blocks = [{ id: `blk-${Date.now()}`, letters: [], groups: [], color: '', locked: false }];
+    s.activeBlockIndex = 0;
+    renderAll();
+  }
+
+  function endSession() {
+    missionSession = null;
+    renderStarGoalBar();
+  }
+
+  global.KlidnaSentencesModule = { init, renderAll, exitEditMode, startSession, endSession };
+})(window);
