@@ -275,7 +275,8 @@
       });
       ctx.restore();
 
-      // 5) Jezdec a cílová kotva na konci rozdělaného tahu
+      // 5) Jezdec a cílová kotva na konci rozdělaného tahu (vždy max. 1 aktivní tah na obrazovce)
+      const hasPartial = activeStrokes.some((s) => !s.done && s.railDir !== 0 && s.railProgress > 0);
       const firstOpenIdx = activeStrokes.findIndex((s) => !s.done);
       activeStrokes.forEach((st, idx) => {
         if (st.done) return;
@@ -294,7 +295,7 @@
             ctx.restore();
           }
           drawRiderDot(ctx, head, '#4e7a5d', riderRadius, 'rgba(78, 122, 93, 0.20)');
-        } else if (idx === firstOpenIdx && st.points.length > 0) {
+        } else if (!hasPartial && idx === firstOpenIdx && st.points.length > 0) {
           drawRiderDot(ctx, st.points[0], '#4e7a5d', riderRadius, 'rgba(78, 122, 93, 0.18)');
         }
       });
@@ -357,15 +358,17 @@
     function acquireStroke(pt) {
       if (charDone) return;
 
-      // 1) Nejdřív zkontrolujeme už rozpracované tahy (navázání po zvednutí prstu)
-      for (let i = 0; i < activeStrokes.length; i++) {
-        const st = activeStrokes[i];
-        if (st.done || st.railDir === 0) continue;
+      // 1) Active Stroke Lock (PAS): pokud už je jeden tah rozdělaný, nejprve ho dokončíme do cíle
+      const activePartialIdx = activeStrokes.findIndex((st) => !st.done && st.railDir !== 0 && st.railProgress > 0);
+      if (activePartialIdx >= 0) {
+        const st = activeStrokes[activePartialIdx];
         const head = getRailHead(st);
-        if (head && Math.hypot(pt.x - head.x, pt.y - head.y) <= grabDist) {
-          lockedStrokeIdx = i;
+        if (head && Math.hypot(pt.x - head.x, pt.y - head.y) <= grabDist + 6) {
+          lockedStrokeIdx = activePartialIdx;
           return;
         }
+        if (head) triggerHintPulse(head.x, head.y);
+        return;
       }
 
       // 2) Kandidáti ze startu / konce / uzavřené smyčky nezačatých tahů
@@ -554,6 +557,14 @@
 
     function onPointerUp(ev) {
       if (destroyed || !isDrawing) return;
+      // Pojistka proti letmému ťuknutí: nepatrný posun (<= 2 kroky) nic nezamkne
+      if (lockedStrokeIdx >= 0 && activeStrokes[lockedStrokeIdx]) {
+        const st = activeStrokes[lockedStrokeIdx];
+        if (!st.done && st.railProgress <= 2) {
+          st.railDir = 0;
+          st.railProgress = 0;
+        }
+      }
       isDrawing = false;
       lastPt = null;
       lockedStrokeIdx = -1;

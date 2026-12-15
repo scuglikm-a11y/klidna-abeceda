@@ -712,6 +712,22 @@
     lockedStrokeIdx = -1;
     pendingCandidates = null;
     pendingOrigin = null;
+
+    // Active Stroke Lock (PAS): jakmile je jeden tah rozdělaný, nejprve ho dokončíme do cíle
+    // (žádná 2–3 rozdělaná kolečka najednou; po jeho dokončení jsou zbývající tahy zas 100 % volné!)
+    const activePartialIdx = activeStrokes.findIndex((st) => !st.done && st.railDir !== 0 && st.railProgress > 0);
+    if (activePartialIdx >= 0) {
+      const st = activeStrokes[activePartialIdx];
+      const head = getRailHead(st);
+      const resumeR = st.isDiacritic ? 34 : 46;
+      if (head && Math.hypot(pt.x - head.x, pt.y - head.y) <= resumeR) {
+        lockedStrokeIdx = activePartialIdx;
+        return true;
+      }
+      if (head) triggerHintPulse(head.x, head.y);
+      return false;
+    }
+
     const candidates = [];
     let nearestHint = null;
 
@@ -1710,6 +1726,14 @@
 
       const finishPointer = (ev) => {
         if (!isDrawing) return;
+        // Pojistka proti letmému ťuknutí: nepatrný posun (<= 2 kroky) nic nezamkne, tah se tiše uvolní
+        if (lockedStrokeIdx >= 0 && activeStrokes[lockedStrokeIdx]) {
+          const st = activeStrokes[lockedStrokeIdx];
+          if (!st.done && st.railProgress <= 2) {
+            st.railDir = 0;
+            st.railProgress = 0;
+          }
+        }
         isDrawing = false;
         lastPt = null;
         currentFreePath = null;

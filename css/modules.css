@@ -532,8 +532,9 @@
 }
 
 .tracing-word-pic {
-  width: 64px;
-  height: 64px;
+  min-width: 64px;
+  width: auto;
+  min-height: 64px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
