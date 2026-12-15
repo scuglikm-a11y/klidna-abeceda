@@ -198,6 +198,54 @@
     });
   }
 
+  let deferredInstallPrompt = null;
+
+  function updatePwaInstallUI() {
+    const btn = document.getElementById('btn-install-pwa');
+    const statusEl = document.getElementById('parent-pwa-status');
+    const isStandalone = Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true
+    );
+    if (isStandalone) {
+      if (btn) btn.classList.add('hidden');
+      if (statusEl) statusEl.textContent = '✓ Běží jako samostatná nainstalovaná aplikace na ploše (bez lišty prohlížeče).';
+      return;
+    }
+    if (deferredInstallPrompt) {
+      if (btn) btn.classList.remove('hidden');
+      if (statusEl) statusEl.textContent = 'Připraveno k instalaci! Klepni na tlačítko vpravo a na ploše se vytvoří ikona bez lišty prohlížeče.';
+    } else {
+      if (btn) btn.classList.add('hidden');
+      if (statusEl) statusEl.textContent = 'V Google Chrome na Androidu otevři menu ⋮ → „Nainstalovat aplikaci“ (na iPadu v Safari: Sdílet → Přidat na plochu).';
+    }
+  }
+
+  function bindPwaInstallPrompt() {
+    window.addEventListener('beforeinstallprompt', (ev) => {
+      ev.preventDefault();
+      deferredInstallPrompt = ev;
+      updatePwaInstallUI();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      updatePwaInstallUI();
+    });
+
+    const btn = document.getElementById('btn-install-pwa');
+    if (btn) {
+      btn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        try { await deferredInstallPrompt.userChoice; } catch (e) { /* ignore */ }
+        deferredInstallPrompt = null;
+        updatePwaInstallUI();
+      });
+    }
+    updatePwaInstallUI();
+  }
+
   function registerServiceWorker() {
     if ('serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -225,6 +273,7 @@
 
     bindGlobalControls();
     bindParentGateButton();
+    bindPwaInstallPrompt();
     registerServiceWorker();
 
     global.KlidnaRouter.navigate('home');
