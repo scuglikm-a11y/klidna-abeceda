@@ -282,9 +282,50 @@
     updatePwaInstallUI();
   }
 
+  const APP_VERSION = 'e5-13';
+  let swRegistration = null;
+
   function registerServiceWorker() {
+    const verEl = document.getElementById('parent-app-version');
+    if (verEl) verEl.textContent = `Verze aplikace: ${APP_VERSION}`;
+
+    const checkBtn = document.getElementById('btn-check-pwa-update');
+    if (checkBtn) {
+      checkBtn.addEventListener('click', async () => {
+        const msgEl = document.getElementById('parent-backup-msg');
+        if (!swRegistration) {
+          if (msgEl) msgEl.textContent = `Běží lokální režim (${APP_VERSION}).`;
+          return;
+        }
+        if (msgEl) msgEl.textContent = 'Kontroluji novou verzi…';
+        try {
+          await swRegistration.update();
+          if (swRegistration.waiting) {
+            if (msgEl) msgEl.textContent = 'Nová verze je připravená — obnovuji aplikaci…';
+            window.location.reload();
+          } else {
+            if (msgEl) msgEl.textContent = `Máš nejnovější verzi (${APP_VERSION}) ✓`;
+          }
+        } catch (_e) {
+          if (msgEl) msgEl.textContent = `Bez připojení — běží offline verze (${APP_VERSION}).`;
+        }
+      });
+    }
+
     if ('serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let swReloading = false;
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || swReloading) return;
+        swReloading = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        swRegistration = reg;
+        if (reg && typeof reg.update === 'function') {
+          reg.update().catch(() => {});
+        }
+      }).catch(() => {});
     }
   }
 

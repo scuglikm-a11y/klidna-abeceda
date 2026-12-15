@@ -494,20 +494,26 @@
       if (st.done || st.railDir === 0) return;
 
       const n = st.points.length;
-      const maxLook = Math.min(n - 1, st.railProgress + 16);
-      let bestStep = st.railProgress;
-      let bestDist = Infinity;
+      const cur = st.railProgress;
+      const maxLook = Math.min(n - 1, cur + 5);
+      const curPt = getRailPoint(st, cur);
+      const curDist = curPt ? Math.hypot(toPt.x - curPt.x, toPt.y - curPt.y) : Infinity;
 
-      for (let step = st.railProgress; step <= maxLook; step++) {
+      let bestStep = cur;
+      let bestDist = curDist;
+
+      for (let step = cur + 1; step <= maxLook; step++) {
         const rp = getRailPoint(st, step);
         const d = Math.hypot(toPt.x - rp.x, toPt.y - rp.y);
-        if (d < bestDist) {
+        if (d <= corridorDist && d + 0.5 < bestDist) {
           bestDist = d;
           bestStep = step;
+        } else if (d > bestDist + 4) {
+          break;
         }
       }
 
-      if (bestDist <= corridorDist && bestStep > st.railProgress) {
+      if (bestStep > cur) {
         st.railProgress = bestStep;
         if (st.railProgress >= n - 2) {
           markStrokeDone(st);
@@ -557,10 +563,10 @@
 
     function onPointerUp(ev) {
       if (destroyed || !isDrawing) return;
-      // Pojistka proti letmému ťuknutí: nepatrný posun (<= 2 kroky) nic nezamkne
+      // Pojistka proti letmému ťuknutí: nepatrný posun (<= 1 krok) nic nezamkne
       if (lockedStrokeIdx >= 0 && activeStrokes[lockedStrokeIdx]) {
         const st = activeStrokes[lockedStrokeIdx];
-        if (!st.done && st.railProgress <= 2) {
+        if (!st.done && st.railProgress <= 1) {
           st.railDir = 0;
           st.railProgress = 0;
         }

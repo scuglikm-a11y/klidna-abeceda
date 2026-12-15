@@ -920,27 +920,33 @@
 
     if (st.railDir === 0) return;
 
-    // Postupujeme výhradně VPŘED v malém okně po kolejnici (nelze skákat ani čmárat)
-    const corridorR = st.isDiacritic ? 20 : 36;
-    const corridorRSq = corridorR * corridorR;
-    const maxJump = st.isDiacritic ? 2 : 6;
+    // Postupujeme výhradně VPŘED k nejbližšímu bodu pod špičkou prstu (0 px předbíhání, žádné uskakování přes rohy M/N/V/W/Z!)
+    const corridorR = st.isDiacritic ? 22 : 38;
+    const maxJump = st.isDiacritic ? 2 : 5;
     const cur = st.railProgress;
     const maxStep = Math.min(n - 1, cur + maxJump);
 
-    let newProgress = cur;
+    const curPt = getRailPoint(st, cur);
+    const curDist = Math.hypot(toPt.x - curPt.x, toPt.y - curPt.y);
+
+    let bestStep = cur;
+    let bestDist = curDist;
+
     for (let k = cur + 1; k <= maxStep; k++) {
       const targetPt = getRailPoint(st, k);
-      const dSq = distToSegmentSq(targetPt.x, targetPt.y, fromPt.x, fromPt.y, toPt.x, toPt.y);
-      if (dSq <= corridorRSq) {
-        newProgress = k;
-      } else if (newProgress > cur) {
+      const d = Math.hypot(toPt.x - targetPt.x, toPt.y - targetPt.y);
+      if (d <= corridorR && d + 0.5 < bestDist) {
+        bestDist = d;
+        bestStep = k;
+      } else if (d > bestDist + 4) {
+        // Prošli jsme nejbližší bod na aktuálním rameni — nedíváme se přes ostrý roh na další čáru
         break;
       }
     }
 
-    if (newProgress > cur) {
-      st.railProgress = newProgress;
-      // Dokončení až po projetí téměř celé kolejnice (u dlouhých tahů docvakne posledních ~14 px)
+    if (bestStep > cur) {
+      st.railProgress = bestStep;
+      // Dokončení až po projetí téměř celé kolejnice (u dlouhých tahů docvakne posledních ~10 px)
       const finishMargin = st.isDiacritic ? 1 : (n > 14 ? 2 : 1);
       if (st.railProgress >= Math.max(1, n - 1 - finishMargin)) {
         finishSingleStroke(st);
@@ -1726,10 +1732,10 @@
 
       const finishPointer = (ev) => {
         if (!isDrawing) return;
-        // Pojistka proti letmému ťuknutí: nepatrný posun (<= 2 kroky) nic nezamkne, tah se tiše uvolní
+        // Pojistka proti letmému ťuknutí: nepatrný posun (<= 1 krok / ~7 px) nic nezamkne, tah se tiše uvolní
         if (lockedStrokeIdx >= 0 && activeStrokes[lockedStrokeIdx]) {
           const st = activeStrokes[lockedStrokeIdx];
-          if (!st.done && st.railProgress <= 2) {
+          if (!st.done && st.railProgress <= 1) {
             st.railDir = 0;
             st.railProgress = 0;
           }
