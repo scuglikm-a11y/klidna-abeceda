@@ -95,6 +95,28 @@
     const exitFocusFill = document.getElementById('focus-exit-fill');
     const exitFocusLabel = document.getElementById('focus-exit-label');
 
+    const toggleDeviceFullscreen = (enter) => {
+      try {
+        const docEl = document.documentElement;
+        if (enter) {
+          if (document.fullscreenElement || document.webkitFullscreenElement) return;
+          if (docEl && typeof docEl.requestFullscreen === 'function') {
+            const p = docEl.requestFullscreen({ navigationUI: 'hide' });
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } else if (docEl && typeof docEl.webkitRequestFullscreen === 'function') {
+            docEl.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            const p = document.exitFullscreen();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
+            document.webkitExitFullscreen();
+          }
+        }
+      } catch (_e) { /* prohlížeč bez podpory Fullscreen API — tichý fallback */ }
+    };
+
     const setChildFocus = (enabled) => {
       const on = Boolean(enabled);
       if (on && global.KlidnaRouter.getCurrent() === 'parent') {
@@ -113,6 +135,7 @@
       }
       document.body.classList.toggle('is-child-focus', on);
       if (exitFocusBtn) exitFocusBtn.classList.toggle('hidden', !on);
+      toggleDeviceFullscreen(on);
       if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
     };
 
