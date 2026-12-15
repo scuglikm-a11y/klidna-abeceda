@@ -3126,3 +3126,112 @@ body.hide-parent-tips #parent-tip-of-day {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   ETAPA 5.2 (VLNA 2): ▤ 2–3 OBTAHOVACÍ PÍSMENKA VEDLE SEBE NA JEDNÉ PLOŠE
+   ========================================================================== */
+
+.tracing-canvas-wrap.is-row-mode {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  align-items: stretch;
+}
+
+.tracing-canvas-wrap.is-row-mode[data-row-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 760px;
+}
+
+.tracing-row-slot {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 2.5px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 460 / 340;
+}
+
+.tracing-row-slot.is-active {
+  border: 3px solid var(--primary);
+  box-shadow: 0 0 0 4px rgba(60, 90, 110, 0.16);
+}
+
+.tracing-row-slot.is-active .tracing-canvas {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.tracing-row-slot.is-done {
+  border-color: #6b9169;
+  background: #f4faf3;
+}
+
+.tracing-row-slot.is-waiting {
+  border-style: dashed;
+  background: var(--surface-soft);
+}
+
+.tracing-row-card-btn {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.tracing-row-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.tracing-row-badge {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid var(--border);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.tracing-row-badge.is-active-badge {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.tracing-row-badge.is-done-badge {
+  border-color: #6b9169;
+  background: #eef7ed;
+  color: #2f6134;
+}
+
+@media (max-width: 680px) {
+  .tracing-canvas-wrap.is-row-mode {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

@@ -110,6 +110,10 @@
     document.querySelectorAll('#seg-end-goal-cue [data-end-goal]').forEach((b) => {
       b.setAttribute('aria-pressed', String(endGoalOn) === b.dataset.endGoal ? 'true' : 'false');
     });
+    const traceLayout = (st.tracing && st.tracing.layoutMode === 'row') ? 'row' : 'single';
+    document.querySelectorAll('#seg-tracing-layout [data-tracing-layout]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.tracingLayout === traceLayout ? 'true' : 'false');
+    });
     document.querySelectorAll('#seg-parent-gate [data-gate]').forEach((b) => {
       b.setAttribute('aria-pressed', String(st.parentGateEnabled) === b.dataset.gate ? 'true' : 'false');
     });
@@ -201,6 +205,7 @@
               const letterOpts = alphaList.map((it) => (
                 `<option value="${escapeHtml(it.id)}"${it.id === step.letterId ? ' selected' : ''}>${escapeHtml(it.upper)} ${escapeHtml(it.lower)} (${escapeHtml(it.word)})</option>`
               )).join('');
+              const curLay = step.layoutMode === 'row' ? 'row' : 'single';
               fieldsHtml = `
                 <select class="select-field select-compact" data-m-edit-field="letterId" data-m-idx="${idx}" aria-label="Písmeno">${letterOpts}</select>
                 <select class="select-field select-compact" data-m-edit-field="letterCase" data-m-idx="${idx}" aria-label="Velikost">
@@ -208,6 +213,10 @@
                   <option value="lower"${step.letterCase === 'lower' ? ' selected' : ''}>Malé</option>
                 </select>
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet opakování">${buildCountOpts('tracing', step.count)}</select>
+                <select class="select-field select-compact" data-m-edit-field="layoutMode" data-m-idx="${idx}" aria-label="Rozložení">
+                  <option value="single"${curLay === 'single' ? ' selected' : ''}>1 velké</option>
+                  <option value="row"${curLay === 'row' ? ' selected' : ''}>▤ Vedle sebe</option>
+                </select>
               `;
             } else if (step.module === 'math') {
               const curCh = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
@@ -526,6 +535,11 @@
       if (!st.tracing || typeof st.tracing !== 'object') st.tracing = {};
       st.tracing.endGoalCue = (val === 'true');
     });
+    bindSeg('seg-tracing-layout', 'tracing-layout', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.tracing || typeof st.tracing !== 'object') st.tracing = {};
+      st.tracing.layoutMode = val === 'row' ? 'row' : 'single';
+    });
     bindSeg('seg-parent-gate', 'gate', (val) => {
       global.KlidnaStorage.getState().parentGateEnabled = (val === 'true');
     });
@@ -578,7 +592,8 @@
           const letterId = (document.getElementById('mission-add-letter') || {}).value || 'a';
           const letterCase = (document.getElementById('mission-add-case') || {}).value === 'lower' ? 'lower' : 'upper';
           const count = Number((document.getElementById('mission-add-trace-count') || {}).value) || 3;
-          step = { id, module: 'tracing', letterId, letterCase, count };
+          const layoutMode = (document.getElementById('mission-add-trace-layout') || {}).value === 'row' ? 'row' : 'single';
+          step = { id, module: 'tracing', letterId, letterCase, count, layoutMode };
         } else if (missionAddModule === 'math') {
           const level = (document.getElementById('mission-add-math-level') || {}).value || 'visual';
           const op = (document.getElementById('mission-add-math-op') || {}).value || 'add';

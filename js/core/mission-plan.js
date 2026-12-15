@@ -95,7 +95,8 @@
     if (step.module === 'tracing') {
       const ch = getLetterDisplayById(step.letterId, step.letterCase);
       const caseLbl = step.letterCase === 'lower' ? 'malé' : 'velké';
-      return `✏️ Obtáhnout ${caseLbl} „${ch}“ (${step.count}×)`;
+      const layoutTxt = step.layoutMode === 'row' && Number(step.count) > 1 ? ', vedle sebe' : '';
+      return `✏️ Obtáhnout ${caseLbl} „${ch}“ (${step.count}×${layoutTxt})`;
     }
     if (step.module === 'math') {
       const lvlMap = { count: 'Počítání obrázků', visual: 'Obrázkové', numbers: 'Čísla' };
@@ -247,6 +248,7 @@
           letterId: step.letterId,
           letterCase: step.letterCase,
           targetStars: step.count,
+          layoutMode: step.layoutMode === 'row' ? 'row' : 'single',
           onComplete: onDone
         });
       }

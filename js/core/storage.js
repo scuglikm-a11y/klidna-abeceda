@@ -77,6 +77,7 @@
         penColor: '#3c5a6e',
         customPenColor: '#b85662',
         endGoalCue: true,
+        layoutMode: 'single',     // 'single' (1 velké + hvězdičky) | 'row' (2–3 písmenka vedle sebe)
         targetStars: 3,           // 1 | 2 | 3 | 5 (TEACCH přesýpací hvězdičky)
         completedCounts: {},      // { id: počet obtažení }
         completedIds: []          // udržováno pro zpětnou kompatibilitu

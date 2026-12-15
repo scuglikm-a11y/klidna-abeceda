@@ -8,7 +8,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'klidna-v2-e5-1';
+const CACHE_VERSION = 'klidna-v2-e5-2';
 const CORE_CACHE = `${CACHE_VERSION}-core`;
 const MEDIA_CACHE = `${CACHE_VERSION}-media`;
 const TTS_CACHE = 'klidna-v2-tts-v1';

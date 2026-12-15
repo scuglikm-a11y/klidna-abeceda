@@ -86,7 +86,10 @@
   let readyForRepeat = false;       // 2A okamžité zopakování po 1,2 s ochraně radosti
   let repeatReadyTimer = null;
   let hadPreviousCompletion = false;// jemný 16% stín předchozího úspěšného kola během 2A opakování
-  let missionSession = null;        // { letterId, letterCase, targetStars, count, onComplete } (Etapa 3.5)
+  let missionSession = null;        // { letterId, letterCase, targetStars, layoutMode, count, onComplete } (Etapa 3.5 + 5.2)
+  let rowSlots = [];                // [{ char, done, penColor }] pro režim „2–3 písmenka vedle sebe“ (Etapa 5.2)
+  let activeRowSlotIdx = 0;         // index políčka, ve kterém právě sedí živé <canvas> (-1 když vše hotovo)
+  let rowAdvanceTimer = null;
 
   // Jemné pulzující upozornění na startovací tečku při klepnutí mimo konce (0 červených chyb)
   let hintPulse = null;           // { x, y, until }
@@ -106,6 +109,7 @@
         penColor: '#3c5a6e',
         customPenColor: '#b85662',
         endGoalCue: true,
+        layoutMode: 'single',     // 'single' | 'row' (Etapa 5.2)
         targetStars: 3,
         completedCounts: {},
         completedIds: []
@@ -115,6 +119,7 @@
       st.tracing.customPenColor = '#b85662';
     }
     if (typeof st.tracing.endGoalCue !== 'boolean') st.tracing.endGoalCue = true;
+    if (st.tracing.layoutMode !== 'row' && st.tracing.layoutMode !== 'single') st.tracing.layoutMode = 'single';
     if (![1, 2, 3, 5].includes(Number(st.tracing.targetStars))) st.tracing.targetStars = 3;
     if (!st.tracing.completedCounts || typeof st.tracing.completedCounts !== 'object') {
       st.tracing.completedCounts = {};
@@ -982,7 +987,13 @@
     const item = getCurrentLetterItem();
     const ts = getTracingState();
     const target = getTargetStars();
+    const inRowMode = isRowModeActive() && rowSlots.length > 0;
     let newCount = 1;
+
+    if (inRowMode && activeRowSlotIdx >= 0 && rowSlots[activeRowSlotIdx]) {
+      rowSlots[activeRowSlotIdx].done = true;
+      rowSlots[activeRowSlotIdx].penColor = ts.penColor || '#3c5a6e';
+    }
 
     if (item) {
       const lifetimeTarget = [1, 2, 3, 5].includes(Number(ts.targetStars)) ? Number(ts.targetStars) : 3;
@@ -991,12 +1002,26 @@
       ts.completedIds = Object.keys(ts.completedCounts).filter((id) => ts.completedCounts[id] >= lifetimeTarget);
       global.KlidnaStorage.save();
 
-      if (missionSession && item.id === missionSession.letterId) {
+      if (inRowMode) {
+        const doneInRow = rowSlots.filter((s) => s.done).length;
+        if (missionSession && item.id === missionSession.letterId) {
+          missionSession.count = doneInRow;
+        }
+        newCount = doneInRow;
+      } else if (missionSession && item.id === missionSession.letterId) {
         missionSession.count += 1;
         newCount = missionSession.count;
       } else {
         newCount = lifetimeNext;
       }
+    }
+
+    const nextRowIdx = inRowMode ? rowSlots.findIndex((s) => !s.done) : -1;
+    const isFullComplete = inRowMode ? (nextRowIdx === -1) : (newCount >= target);
+
+    if (inRowMode && isFullComplete) {
+      activeRowSlotIdx = -1;
+      renderRowLayout();
     }
 
     updateProgressUI(100, activeStrokes.length, activeStrokes.length);
@@ -1009,8 +1034,10 @@
     if (item) {
       setStatusBannerVisible(true);
       if (bannerTxt) {
-        if (newCount < target) {
-          bannerTxt.textContent = `⭐ ${newCount}/${target} — Skvělé! Chyť 🟢 pro další (${target - newCount}×)`;
+        if (!isFullComplete) {
+          bannerTxt.textContent = inRowMode
+            ? `⭐ ${newCount}/${rowSlots.length} — Skvělé! Jdeme na další políčko`
+            : `⭐ ${newCount}/${target} — Skvělé! Chyť 🟢 pro další (${target - newCount}×)`;
         } else {
           bannerTxt.textContent = `⭐ Hotovo! ${getDisplayChar(item)} zvládnuto (${Math.min(newCount, target)}/${target})`;
         }
@@ -1023,7 +1050,7 @@
       global.KlidnaAudio.playGentleChime();
     }
 
-    if (newCount >= target && global.KlidnaReward) {
+    if (isFullComplete && global.KlidnaReward) {
       global.KlidnaReward.celebrate({
         playChime: false,
         speak: !missionSession,
@@ -1039,15 +1066,24 @@
       }, 340);
     }
 
-    // 1,2 s ochranná pauza radosti → buď ukončení kroku v Denním plánu, nebo 2A zopakování
+    // Režim „Vedle sebe“: automatický klidný posun na další nedokončené políčko
+    if (rowAdvanceTimer) { clearTimeout(rowAdvanceTimer); rowAdvanceTimer = null; }
     if (repeatReadyTimer) clearTimeout(repeatReadyTimer);
-    if (missionSession && newCount >= target) {
+
+    if (inRowMode && !isFullComplete && nextRowIdx >= 0) {
+      rowAdvanceTimer = setTimeout(() => {
+        rowAdvanceTimer = null;
+        if (global.KlidnaRouter.getCurrent() === 'tracing') {
+          selectRowSlot(nextRowIdx);
+        }
+      }, 850);
+    } else if (missionSession && isFullComplete) {
       const cb = missionSession.onComplete;
       repeatReadyTimer = setTimeout(() => {
         repeatReadyTimer = null;
         if (typeof cb === 'function') cb({ count: newCount, target });
       }, 1350);
-    } else {
+    } else if (!inRowMode) {
       repeatReadyTimer = setTimeout(() => {
         repeatReadyTimer = null;
         if (letterDone && global.KlidnaRouter.getCurrent() === 'tracing') {
@@ -1226,9 +1262,160 @@
     selectLetter(list[nextIdx].id, true);
   }
 
+  /* ---------- Režim „2–3 písmenka vedle sebe“ (Single Active Canvas — Etapa 5.2) ---------- */
+
+  function getEffectiveLayoutMode() {
+    if (missionSession && missionSession.layoutMode) {
+      return missionSession.layoutMode === 'row' ? 'row' : 'single';
+    }
+    return getTracingState().layoutMode === 'row' ? 'row' : 'single';
+  }
+
+  function isRowModeActive() {
+    return getEffectiveLayoutMode() === 'row' && getTargetStars() > 1;
+  }
+
+  function initRowSlots(charStr, count) {
+    const n = Math.max(2, Math.min(5, Number(count) || 3));
+    rowSlots = [];
+    for (let i = 0; i < n; i++) {
+      rowSlots.push({ char: charStr, done: false, penColor: '' });
+    }
+    activeRowSlotIdx = 0;
+  }
+
+  function buildRowSlotSvg(charStr, done, penColor) {
+    const api = global.LETTER_STROKES_API;
+    const strokes = (api && typeof api.getNormalizedStrokes === 'function')
+      ? api.getNormalizedStrokes(charStr)
+      : [];
+    const col = done ? (penColor || '#3c5a6e') : '#d5dfe5';
+    const guides = `
+      <line x1="8" y1="20" x2="92" y2="20" stroke="#e4ecef" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="8" y1="48" x2="92" y2="48" stroke="#e4ecef" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="8" y1="82" x2="92" y2="82" stroke="#c8d6de" stroke-width="1.3"/>
+    `;
+    const paths = strokes.map((pts, idx) => {
+      if (!Array.isArray(pts) || pts.length === 0) return '';
+      if (pts.isDot || pts.length === 1) {
+        const [cx, cy] = pts[0];
+        return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${col}"/>`;
+      }
+      const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+      let out = `<path d="${d}" fill="none" stroke="${col}" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (!done && idx === 0) {
+        out += `<circle cx="${pts[0][0].toFixed(1)}" cy="${pts[0][1].toFixed(1)}" r="4.6" fill="#4f8058"/>`;
+      }
+      return out;
+    }).join('');
+    return `<svg viewBox="0 0 100 100" class="tracing-row-svg" aria-hidden="true">${guides}${paths}</svg>`;
+  }
+
+  function renderRowLayout() {
+    const wrap = document.getElementById('tracing-canvas-wrap');
+    const canvas = document.getElementById('tracing-canvas');
+    if (!wrap || !canvas) return;
+
+    if (!isRowModeActive() || rowSlots.length < 2) {
+      if (wrap.classList) wrap.classList.remove('is-row-mode');
+      if (wrap.dataset) delete wrap.dataset.rowCount;
+      if (canvas.classList) canvas.classList.remove('hidden');
+      if (typeof wrap.querySelector === 'function' && wrap.querySelector('.tracing-row-slot')) {
+        if (canvas.parentNode && typeof canvas.parentNode.removeChild === 'function') {
+          canvas.parentNode.removeChild(canvas);
+        }
+        wrap.innerHTML = '';
+        if (typeof wrap.appendChild === 'function') wrap.appendChild(canvas);
+      }
+      return;
+    }
+
+    if (wrap.classList) wrap.classList.add('is-row-mode');
+    if (wrap.dataset) wrap.dataset.rowCount = String(rowSlots.length);
+
+    if (typeof document.createElement !== 'function' || typeof wrap.appendChild !== 'function') return;
+
+    if (canvas.parentNode && typeof canvas.parentNode.removeChild === 'function') {
+      canvas.parentNode.removeChild(canvas);
+    }
+    wrap.innerHTML = '';
+
+    let canvasPlaced = false;
+    rowSlots.forEach((slot, idx) => {
+      const box = document.createElement('div');
+      const isAct = (idx === activeRowSlotIdx && !slot.done);
+      box.className = `tracing-row-slot${isAct ? ' is-active' : ''}${slot.done ? ' is-done' : ''}${!isAct && !slot.done ? ' is-waiting' : ''}`;
+
+      if (isAct) {
+        const badge = document.createElement('span');
+        badge.className = 'tracing-row-badge is-active-badge';
+        badge.textContent = `${idx + 1}. ✏️`;
+        box.appendChild(badge);
+        if (canvas.classList) canvas.classList.remove('hidden');
+        box.appendChild(canvas);
+        canvasPlaced = true;
+      } else {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tracing-row-card-btn';
+        if (btn.dataset) btn.dataset.rowSlotIdx = String(idx);
+        btn.setAttribute('aria-label', slot.done ? `Políčko ${idx + 1} splněno` : `Začít obtahovat políčko ${idx + 1}`);
+        const badgeTxt = slot.done ? '⭐' : String(idx + 1);
+        btn.innerHTML = `<span class="tracing-row-badge${slot.done ? ' is-done-badge' : ''}">${badgeTxt}</span>${buildRowSlotSvg(slot.char, slot.done, slot.penColor)}`;
+        box.appendChild(btn);
+      }
+      wrap.appendChild(box);
+    });
+
+    if (!canvasPlaced) {
+      if (canvas.classList) canvas.classList.add('hidden');
+      wrap.appendChild(canvas);
+    }
+  }
+
+  function selectRowSlot(idx) {
+    if (!isRowModeActive() || !rowSlots[idx]) return;
+    if (rowAdvanceTimer) { clearTimeout(rowAdvanceTimer); rowAdvanceTimer = null; }
+    stopDemoAnimation();
+
+    const allDone = rowSlots.every((s) => s.done);
+    if (allDone) {
+      rowSlots.forEach((s) => { s.done = false; s.penColor = ''; });
+    } else if (rowSlots[idx].done) {
+      return;
+    }
+
+    activeRowSlotIdx = idx;
+    buildStrokesForChar(rowSlots[idx].char);
+    setStatusBannerVisible(false);
+    const fb = document.getElementById('tracing-feedback-msg');
+    if (fb) fb.textContent = '';
+    updateProgressUI(0, 0, activeStrokes.length);
+    renderMasteryHeader();
+    renderRowLayout();
+    renderDisplayCanvas();
+  }
+
   function resetCurrentCanvas() {
     const item = getCurrentLetterItem();
     if (!item) return;
+    if (rowAdvanceTimer) { clearTimeout(rowAdvanceTimer); rowAdvanceTimer = null; }
+    if (isRowModeActive()) {
+      const allDone = rowSlots.length > 0 && rowSlots.every((s) => s.done);
+      const isCurrentPristine = activeStrokes.every((st) => !st.done && st.railProgress === 0) && freeInkPaths.length === 0;
+      if (allDone || isCurrentPristine || activeRowSlotIdx < 0) {
+        initRowSlots(getDisplayChar(item), getTargetStars());
+      }
+      buildStrokesForChar(rowSlots[activeRowSlotIdx].char);
+      setStatusBannerVisible(false);
+      const fb = document.getElementById('tracing-feedback-msg');
+      if (fb) fb.textContent = '';
+      updateProgressUI(0, 0, activeStrokes.length);
+      renderMasteryHeader();
+      renderRowLayout();
+      renderDisplayCanvas();
+      return;
+    }
     buildStrokesForChar(getDisplayChar(item));
     setStatusBannerVisible(false);
     const fb = document.getElementById('tracing-feedback-msg');
@@ -1240,7 +1427,9 @@
   function renderMasteryHeader() {
     const item = getCurrentLetterItem();
     if (!item) return;
-    const count = getLetterStarCount(item.id);
+    const count = isRowModeActive()
+      ? rowSlots.filter((s) => s.done).length
+      : getLetterStarCount(item.id);
     const target = getTargetStars();
 
     const starsBox = document.getElementById('tracing-mastery-stars');
@@ -1260,14 +1449,21 @@
   function loadActiveLetter(shouldSpeak) {
     const item = getCurrentLetterItem();
     if (!item) return;
+    if (rowAdvanceTimer) { clearTimeout(rowAdvanceTimer); rowAdvanceTimer = null; }
     const charStr = getDisplayChar(item);
+
+    if (isRowModeActive()) {
+      initRowSlots(charStr, getTargetStars());
+    } else {
+      rowSlots = [];
+      activeRowSlotIdx = 0;
+    }
 
     buildStrokesForChar(charStr);
 
     const picEl = document.getElementById('tracing-word-pic');
     const titleEl = document.getElementById('tracing-letter-label');
     const wordEl = document.getElementById('tracing-word-label');
-    const banner = document.getElementById('tracing-success-banner');
     const fb = document.getElementById('tracing-feedback-msg');
 
     if (picEl && typeof global.getAlphabetWordSvg === 'function') {
@@ -1286,6 +1482,7 @@
     updateProgressUI(0, 0, activeStrokes.length);
     renderControlsUI();
     renderMasteryHeader();
+    renderRowLayout();
     renderDisplayCanvas();
     renderAlphabetStrip();
 
@@ -1318,6 +1515,10 @@
     });
     document.querySelectorAll('#tracing-filter-seg [data-filter]').forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.filter === ts.filter ? 'true' : 'false');
+    });
+    const effLayout = getEffectiveLayoutMode();
+    document.querySelectorAll('#tracing-layout-seg [data-trace-layout]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.traceLayout === effLayout ? 'true' : 'false');
     });
 
     const filterSeg = document.getElementById('tracing-filter-seg');
@@ -1494,6 +1695,32 @@
       });
     }
 
+    const layoutSeg = document.getElementById('tracing-layout-seg');
+    if (layoutSeg) {
+      layoutSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-trace-layout]') : null;
+        if (!btn) return;
+        const ts = getTracingState();
+        ts.layoutMode = btn.dataset.traceLayout === 'row' ? 'row' : 'single';
+        global.KlidnaStorage.save();
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        loadActiveLetter(false);
+      });
+    }
+
+    const canvasWrap = document.getElementById('tracing-canvas-wrap');
+    if (canvasWrap) {
+      canvasWrap.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-row-slot-idx]') : null;
+        if (!btn) return;
+        const idx = Number(btn.dataset.rowSlotIdx);
+        if (Number.isInteger(idx)) {
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          selectRowSlot(idx);
+        }
+      });
+    }
+
     const penBox = document.getElementById('tracing-pen-colors');
     if (penBox) {
       penBox.addEventListener('click', (ev) => {
@@ -1581,6 +1808,10 @@
       onLeave: () => {
         stopDemoAnimation();
         stopHintPulse();
+        if (rowAdvanceTimer) {
+          clearTimeout(rowAdvanceTimer);
+          rowAdvanceTimer = null;
+        }
         if (repeatReadyTimer) {
           clearTimeout(repeatReadyTimer);
           repeatReadyTimer = null;
@@ -1596,6 +1827,7 @@
       letterId: cfg.letterId || 'a',
       letterCase: cfg.letterCase === 'lower' ? 'lower' : 'upper',
       targetStars: target,
+      layoutMode: cfg.layoutMode === 'row' ? 'row' : 'single',
       count: 0,
       onComplete: typeof cfg.onComplete === 'function' ? cfg.onComplete : null
     };
@@ -1604,11 +1836,23 @@
 
   function endSession() {
     missionSession = null;
+    if (rowAdvanceTimer) {
+      clearTimeout(rowAdvanceTimer);
+      rowAdvanceTimer = null;
+    }
     if (repeatReadyTimer) {
       clearTimeout(repeatReadyTimer);
       repeatReadyTimer = null;
     }
   }
 
-  global.KlidnaTracingModule = { init, loadActiveLetter, startSession, endSession };
+  global.KlidnaTracingModule = {
+    init,
+    loadActiveLetter,
+    startSession,
+    endSession,
+    selectRowSlot,
+    getRowSlots: () => rowSlots.map((s) => ({ ...s })),
+    isRowModeActive
+  };
 })(window);

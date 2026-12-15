@@ -146,6 +146,10 @@
         </div>
         <div class="action-group">
           <button type="button" class="btn btn-sm" id="btn-tracing-case">Velká (A)</button>
+          <div class="segmented" id="tracing-layout-seg" title="Zobrazit 1 velké plátno nebo 2–3 písmenka vedle sebe">
+            <button type="button" class="seg-btn" data-trace-layout="single" aria-pressed="true">1 velké</button>
+            <button type="button" class="seg-btn" data-trace-layout="row" aria-pressed="false">▤ Vedle sebe</button>
+          </div>
           <div class="segmented" id="tracing-filter-seg">
             <button type="button" class="seg-btn" data-filter="all" aria-pressed="true">Všechna (42)</button>
             <button type="button" class="seg-btn" data-filter="basic" aria-pressed="false">Bez háčků (26)</button>
@@ -173,8 +177,8 @@
           <button type="button" class="btn tracing-nav-arrow" id="btn-tracing-next" aria-label="Další písmeno">▶</button>
         </div>
 
-        <!-- Velké dotykové plátno (<canvas> s touch-action: none) — pevná poloha, nikdy neskáče! -->
-        <div class="tracing-canvas-wrap">
+        <!-- Velké dotykové plátno (<canvas> s touch-action: none) — v režimu Vedle sebe hostí 2–3 políčka v řadě -->
+        <div class="tracing-canvas-wrap" id="tracing-canvas-wrap">
           <canvas id="tracing-canvas" class="tracing-canvas" width="460" height="340" aria-label="Plocha pro obtahování písmene"></canvas>
         </div>
 
@@ -416,6 +420,10 @@
               <option value="3" selected>3×</option>
               <option value="5">5×</option>
             </select>
+            <select id="mission-add-trace-layout" class="select-field" aria-label="Rozložení obtahování">
+              <option value="single" selected>1 velké (hvězdičky)</option>
+              <option value="row">▤ Vedle sebe (řada)</option>
+            </select>
           </div>
 
           <div class="mission-adder-fields hidden" id="mission-add-math-fields">
@@ -581,6 +589,15 @@
                   <button type="button" class="seg-btn" data-end-goal="false">Vypnuto</button>
                 </div>
                 <p class="parent-setting-hint">💡 Proč: Malý barevný cíl pomáhá dotáhnout tah do konce; časem ho můžete ubrat (Fading).</p>
+              </div>
+
+              <div>
+                <span class="section-label">▤ Opisování: zobrazení písmenek na ploše</span>
+                <div class="segmented" id="seg-tracing-layout">
+                  <button type="button" class="seg-btn" data-tracing-layout="single">1 velké (hvězdičky)</button>
+                  <button type="button" class="seg-btn" data-tracing-layout="row">▤ 2–3 vedle sebe</button>
+                </div>
+                <p class="parent-setting-hint">💡 Proč: V režimu „Vedle sebe“ dítě vidí všechna opakování najednou jako na pracovním listu (lze přepnout i v Úkolníku).</p>
               </div>
             </div>
 
