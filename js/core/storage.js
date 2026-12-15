@@ -31,6 +31,7 @@
       letterPronunciation: 'phonetic', // 'phonetic' | 'name'
       parentGateEnabled: true,
       showParentTips: true,
+      rewardStyle: 'pas',        // 'calm' (🌿 Tichá) | 'pas' (⭐ Veselá PAS) | 'playful' (🎉 Hravá)
       childName: '',
       visibleModules: {
         sentences: true,
@@ -86,6 +87,7 @@
         range: 5,                 // 5 | 10 | 20
         op: 'add',                // 'add' | 'sub' | 'mix'
         goalCount: 5,             // 3 | 5 | 10 (TEACCH přesýpací hvězdičky)
+        choiceCount: 4,           // 2 | 3 | 4 (Field Size — počet možností odpovědí)
         showDotsHint: true,       // Fading vypínač pomocných teček v Úrovni 3
         totalSolved: 0
       },
@@ -111,7 +113,8 @@
         showHomeBanner: true,
         showMonths: false,
         level: 'days',               // 'days' | 'seasons' | 'months'
-        goalCount: 5                 // 3 | 5
+        goalCount: 5,                // 3 | 5
+        choiceCount: 4               // 2 | 3 | 4 (Field Size)
       },
       customWords: []
     };

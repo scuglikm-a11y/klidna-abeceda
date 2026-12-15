@@ -101,11 +101,13 @@
       const lvlMap = { count: 'Počítání obrázků', visual: 'Obrázkové', numbers: 'Čísla' };
       const opMap = { add: '+', sub: '−', mix: '+ / −' };
       const opPart = step.level === 'count' ? '' : ` ${opMap[step.op] || '+'}`;
-      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×)`;
+      const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
+      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${chPart})`;
     }
     if (step.module === 'calendar') {
       const lvlMap = { days: 'Dny v týdnu', seasons: 'Roční období', months: 'Měsíce v roce' };
-      return `📅 Čas: ${lvlMap[step.level] || 'Dny v týdnu'} (${step.count}×)`;
+      const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
+      return `📅 Čas: ${lvlMap[step.level] || 'Dny v týdnu'} (${step.count}×${chPart})`;
     }
     const targetTxt = step.prompt ? ` „${step.prompt}“` : '';
     return `🧩 Skládání slov${targetTxt} (${step.count}×)`;
@@ -256,6 +258,7 @@
           range: step.range,
           op: step.op,
           goalCount: step.count,
+          choiceCount: step.choiceCount,
           speak: true,
           onComplete: onDone
         });
@@ -266,6 +269,7 @@
         global.KlidnaCalendarModule.startSession({
           level: step.level,
           goalCount: step.count,
+          choiceCount: step.choiceCount,
           speak: true,
           onComplete: onDone
         });
@@ -293,20 +297,31 @@
     renderStepOverlay();
 
     if (isLast) {
+      if (global.KlidnaReward) {
+        global.KlidnaReward.celebrate({ playChime: false, speak: false });
+      }
       if (global.KlidnaAudio) {
         global.KlidnaAudio.playGentleChime();
         const rewardMeta = getRewardMeta(activePlan.rewardId, activePlan.rewardLabel);
+        const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
+        const childName = String((st && st.childName) || '').trim();
+        const helloName = childName ? `, ${childName}` : '';
         setTimeout(() => {
           if (activePlan && activePlan.phase === 'done' && global.KlidnaAudio) {
-            global.KlidnaAudio.speak(`Výborně! Všechny úkoly jsou hotové. Teď nás čeká ${rewardMeta.displayLabel.toLowerCase()}.`, {
+            global.KlidnaAudio.speak(`Výborně${helloName}! Všechny úkoly jsou hotové. Teď nás čeká ${rewardMeta.displayLabel.toLowerCase()}.`, {
               kind: 'sentence',
               rate: 0.94
             });
           }
         }, 420);
       }
-    } else if (global.KlidnaAudio) {
-      global.KlidnaAudio.playGentleChime();
+    } else {
+      if (global.KlidnaReward) {
+        global.KlidnaReward.celebrate({ playChime: false, speak: true, speakDelayMs: 260 });
+      }
+      if (global.KlidnaAudio) {
+        global.KlidnaAudio.playGentleChime();
+      }
     }
   }
 

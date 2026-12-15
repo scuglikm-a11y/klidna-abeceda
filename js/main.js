@@ -70,6 +70,14 @@
       });
     }
 
+    const plannerBtn = document.getElementById('btn-open-planner');
+    if (plannerBtn) {
+      plannerBtn.addEventListener('click', () => {
+        global.KlidnaAudio.playSoftTap();
+        global.KlidnaRouter.navigate('planner');
+      });
+    }
+
     const parentBackBtn = document.getElementById('btn-parent-back');
     if (parentBackBtn) {
       parentBackBtn.addEventListener('click', () => {
@@ -88,6 +96,8 @@
       const on = Boolean(enabled);
       if (on && global.KlidnaRouter.getCurrent() === 'parent') {
         global.KlidnaRouter.navigateBackFromParent();
+      } else if (on && global.KlidnaRouter.getCurrent() === 'planner') {
+        global.KlidnaRouter.navigate('home');
       }
       if (on && global.KlidnaSentencesModule && typeof global.KlidnaSentencesModule.exitEditMode === 'function') {
         global.KlidnaSentencesModule.exitEditMode();

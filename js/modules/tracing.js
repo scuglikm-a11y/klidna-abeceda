@@ -1023,6 +1023,14 @@
       global.KlidnaAudio.playGentleChime();
     }
 
+    if (newCount >= target && global.KlidnaReward) {
+      global.KlidnaReward.celebrate({
+        playChime: false,
+        speak: !missionSession,
+        speakDelayMs: 1050
+      });
+    }
+
     if (item) {
       setTimeout(() => {
         if (global.KlidnaRouter.getCurrent() === 'tracing') {

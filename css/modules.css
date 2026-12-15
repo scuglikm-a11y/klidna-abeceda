@@ -3018,3 +3018,111 @@ body.hide-parent-tips #parent-tip-of-day {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   ETAPA 5.1: 4 LIDSKÉ SEKCE NASTAVENÍ, 2/3/4 MOŽNOSTI & KLIDNÁ PAS POCHVALA
+   ========================================================================== */
+
+.settings-sections-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.settings-sec-btn {
+  min-height: 50px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--on-surface);
+  font-size: 0.93rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+
+.settings-sec-btn[aria-selected="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(38, 65, 82, 0.16);
+}
+
+@media (max-width: 780px) {
+  .settings-sections-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Adaptivní mřížka voleb odpovědi (Field Size: 2 / 3 / 4) */
+.math-choices-grid[data-count="2"],
+.cal-choices-grid[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.math-choices-grid[data-count="3"],
+.cal-choices-grid[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 740px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 620px) {
+  .cal-choices-grid[data-count="3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Sdílená Klidná PAS pochvala — neblokující plovoucí hvězdičky (0 posun layoutu, 0 blikání) */
+.reward-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 950;
+  overflow: hidden;
+  display: none;
+}
+
+.reward-overlay.is-active {
+  display: block;
+}
+
+.reward-floater {
+  position: absolute;
+  bottom: 14%;
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale(0.8);
+  animation: klidnaFloatUp 1.75s ease-out forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes klidnaFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.75);
+  }
+  20% {
+    opacity: 0.95;
+    transform: translate3d(0, -35px, 0) scale(1.08);
+  }
+  80% {
+    opacity: 0.85;
+    transform: translate3d(0, -190px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -245px, 0) scale(0.92);
+  }
+}
+
+@media print {
+  .reward-overlay {
+    display: none !important;
+  }
+}

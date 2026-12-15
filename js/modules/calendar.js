@@ -28,10 +28,16 @@
         showHomeBanner: true,
         showMonths: false,
         level: 'days',      // 'days' | 'seasons' | 'months'
-        goalCount: 5        // 3 | 5
+        goalCount: 5,       // 3 | 5
+        choiceCount: 4      // 2 | 3 | 4 (Field Size)
       };
     }
     return st.calendar;
+  }
+
+  function getChoiceCount(cs) {
+    const c = Number(cs && cs.choiceCount);
+    return (c === 2 || c === 3 || c === 4) ? c : 4;
   }
 
   function shuffleArray(arr) {
@@ -70,7 +76,8 @@
         const key = `d-${askTomorrow ? 'next' : 'prev'}-${baseIdx}`;
         if (key === lastQuestionKey && attempt < 7) continue;
 
-        const distractors = shuffleArray(data.DAYS_OF_WEEK.filter((d) => d.idx !== targetIdx)).slice(0, 3);
+        const choiceCount = getChoiceCount(cs);
+        const distractors = shuffleArray(data.DAYS_OF_WEEK.filter((d) => d.idx !== targetIdx)).slice(0, choiceCount - 1);
         const choices = shuffleArray([targetDay].concat(distractors)).map((d) => ({
           id: d.id,
           label: d.name,
@@ -114,7 +121,11 @@
         if (key === lastQuestionKey && attempt < 7) continue;
 
         const targetSeason = data.getSeasonById(clue.seasonId);
-        const choices = data.SEASONS.map((s) => ({
+        const choiceCount = getChoiceCount(cs);
+        const seasonPool = choiceCount >= 4
+          ? data.SEASONS
+          : shuffleArray([targetSeason].concat(shuffleArray(data.SEASONS.filter((s) => s.id !== targetSeason.id)).slice(0, choiceCount - 1)));
+        const choices = seasonPool.map((s) => ({
           id: s.id,
           label: s.name,
           svg: renderVisualForWord(s.name, s.svg),
@@ -146,7 +157,11 @@
       if (key === lastQuestionKey && attempt < 7) continue;
 
       const targetSeason = data.getSeasonById(month.seasonId);
-      const choices = data.SEASONS.map((s) => ({
+      const choiceCount = getChoiceCount(cs);
+      const seasonPool = choiceCount >= 4
+        ? data.SEASONS
+        : shuffleArray([targetSeason].concat(shuffleArray(data.SEASONS.filter((s) => s.id !== targetSeason.id)).slice(0, choiceCount - 1)));
+      const choices = seasonPool.map((s) => ({
         id: s.id,
         label: s.name,
         svg: renderVisualForWord(s.name, s.svg),
@@ -341,6 +356,7 @@
 
     const grid = document.getElementById('cal-choices-grid');
     if (grid) {
+      if (grid.dataset) grid.dataset.count = String(q.choices.length);
       grid.innerHTML = q.choices.map((ch) => {
         const isWrong = q.wrongIds.has(ch.id);
         const isRight = q.solved && ch.id === q.answerId;
@@ -415,6 +431,15 @@
       }
     }, 280);
 
+    if (sessionSolved >= goal && global.KlidnaReward) {
+      const inMission = typeof sessionCallback === 'function';
+      global.KlidnaReward.celebrate({
+        playChime: false,
+        speak: !inMission,
+        speakDelayMs: 1250
+      });
+    }
+
     if (sessionSolved >= goal && typeof sessionCallback === 'function') {
       const cb = sessionCallback;
       sessionCallback = null;
@@ -436,6 +461,7 @@
     const cs = getCalState();
     if (['days', 'seasons', 'months'].includes(cfg.level)) cs.level = cfg.level;
     if ([3, 5].includes(Number(cfg.goalCount))) cs.goalCount = Number(cfg.goalCount);
+    if ([2, 3, 4].includes(Number(cfg.choiceCount))) cs.choiceCount = Number(cfg.choiceCount);
     mode = 'practice';
     sessionSolved = 0;
     sessionCallback = typeof cfg.onComplete === 'function' ? cfg.onComplete : null;

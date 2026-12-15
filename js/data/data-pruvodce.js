@@ -85,6 +85,17 @@
       actionType: 'parent-focus',
       actionTarget: 'seg-end-goal-cue'
     },
+    {
+      id: 'calm-field-size',
+      category: 'calm',
+      icon: '🎯',
+      title: 'Proč začínat jen ze 2 možností (ne hned ze 4)',
+      situation: 'Čtyři karty odpovědí v matematice nebo v kalendáři jsou na dítě moc — jen bezcílně ťuká.',
+      why: 'Snížení na 2 možnosti funguje jako užší jízdní pruh — oči nejsou zahlcené a dítě zažije rychlý úspěch. Až si bude jisté, v Nastavení nebo přímo v Úkolníku přidejte 3. a 4. kartu.',
+      actionLabel: 'Nastavit počet možností (2 / 3 / 4)',
+      actionType: 'parent-focus',
+      actionTarget: 'seg-math-choices'
+    },
 
     // --- 3. RITUÁLY, DNY A ZMĚNY ---
     {

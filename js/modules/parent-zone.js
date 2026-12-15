@@ -10,6 +10,33 @@
   let resetStarsArmedTimer = null;
   let missionAddModule = 'tracing';
   let editingMissionStepIdx = -1;
+  let activeSettingsSection = 'learning'; // 'learning' | 'child' | 'voice' | 'backup'
+
+  const SETTINGS_SECTIONS = ['learning', 'child', 'voice', 'backup'];
+
+  function setSettingsSection(secId) {
+    activeSettingsSection = SETTINGS_SECTIONS.includes(secId) ? secId : 'learning';
+    document.querySelectorAll('#settings-sections-bar [data-settings-sec]').forEach((b) => {
+      b.setAttribute('aria-selected', b.dataset.settingsSec === activeSettingsSection ? 'true' : 'false');
+    });
+    SETTINGS_SECTIONS.forEach((id) => {
+      const panel = document.getElementById(`settings-sec-${id}`);
+      if (panel) panel.classList.toggle('hidden', id !== activeSettingsSection);
+    });
+  }
+
+  function openSettingById(elId) {
+    const target = document.getElementById(elId);
+    if (target && typeof target.closest === 'function') {
+      const panel = target.closest('.settings-sec-panel');
+      if (panel && panel.id && panel.id.startsWith('settings-sec-')) {
+        setSettingsSection(panel.id.replace('settings-sec-', ''));
+      }
+    }
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
 
   const BEGINNER_LETTERS = ['M', 'A', 'Á', 'T', 'E', 'S', 'O', 'P'];
 
@@ -94,6 +121,21 @@
       b.setAttribute('aria-pressed', String(showCalBanner) === b.dataset.calBanner ? 'true' : 'false');
     });
 
+    const rewardStyle = (st.rewardStyle === 'calm' || st.rewardStyle === 'playful') ? st.rewardStyle : 'pas';
+    document.querySelectorAll('#seg-reward-style [data-reward-style]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.rewardStyle === rewardStyle ? 'true' : 'false');
+    });
+
+    const mathChoices = [2, 3, 4].includes(Number(st.math && st.math.choiceCount)) ? Number(st.math.choiceCount) : 4;
+    document.querySelectorAll('#seg-math-choices [data-math-choices]').forEach((b) => {
+      b.setAttribute('aria-pressed', Number(b.dataset.mathChoices) === mathChoices ? 'true' : 'false');
+    });
+
+    const calChoices = [2, 3, 4].includes(Number(st.calendar && st.calendar.choiceCount)) ? Number(st.calendar.choiceCount) : 4;
+    document.querySelectorAll('#seg-cal-choices [data-cal-choices]').forEach((b) => {
+      b.setAttribute('aria-pressed', Number(b.dataset.calChoices) === calChoices ? 'true' : 'false');
+    });
+
     const childInput = document.getElementById('input-child-name');
     if (childInput && childInput.value !== st.childName) {
       childInput.value = st.childName || '';
@@ -168,6 +210,7 @@
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet opakování">${buildCountOpts('tracing', step.count)}</select>
               `;
             } else if (step.module === 'math') {
+              const curCh = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
               fieldsHtml = `
                 <select class="select-field select-compact" data-m-edit-field="level" data-m-idx="${idx}" aria-label="Úroveň">
                   <option value="count"${step.level === 'count' ? ' selected' : ''}>1 Počítání</option>
@@ -184,14 +227,25 @@
                   <option value="10"${Number(step.range) === 10 ? ' selected' : ''}>do 10</option>
                   <option value="20"${Number(step.range) === 20 ? ' selected' : ''}>do 20</option>
                 </select>
+                <select class="select-field select-compact" data-m-edit-field="choiceCount" data-m-idx="${idx}" aria-label="Počet možností">
+                  <option value="2"${curCh === 2 ? ' selected' : ''}>2 volby</option>
+                  <option value="3"${curCh === 3 ? ' selected' : ''}>3 volby</option>
+                  <option value="4"${curCh === 4 ? ' selected' : ''}>4 volby</option>
+                </select>
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet příkladů">${buildCountOpts('math', step.count)}</select>
               `;
             } else if (step.module === 'calendar') {
+              const curCh = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
               fieldsHtml = `
                 <select class="select-field select-compact" data-m-edit-field="level" data-m-idx="${idx}" aria-label="Téma času">
                   <option value="days"${step.level === 'days' ? ' selected' : ''}>1 Dny v týdnu</option>
                   <option value="seasons"${step.level === 'seasons' ? ' selected' : ''}>2 Roční období</option>
                   <option value="months"${step.level === 'months' ? ' selected' : ''}>3 Měsíce</option>
+                </select>
+                <select class="select-field select-compact" data-m-edit-field="choiceCount" data-m-idx="${idx}" aria-label="Počet možností">
+                  <option value="2"${curCh === 2 ? ' selected' : ''}>2 volby</option>
+                  <option value="3"${curCh === 3 ? ' selected' : ''}>3 volby</option>
+                  <option value="4"${curCh === 4 ? ' selected' : ''}>4 volby</option>
                 </select>
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet otázek">${buildCountOpts('calendar', step.count)}</select>
               `;
@@ -530,12 +584,14 @@
           const op = (document.getElementById('mission-add-math-op') || {}).value || 'add';
           const rawRange = Number((document.getElementById('mission-add-math-range') || {}).value) || 5;
           const range = (level !== 'numbers' && rawRange > 10) ? 10 : rawRange;
+          const choiceCount = Number((document.getElementById('mission-add-math-choices') || {}).value) || 4;
           const count = Number((document.getElementById('mission-add-math-count') || {}).value) || 3;
-          step = { id, module: 'math', level, range, op, count };
+          step = { id, module: 'math', level, range, op, choiceCount, count };
         } else if (missionAddModule === 'calendar') {
           const level = (document.getElementById('mission-add-cal-level') || {}).value || 'days';
+          const choiceCount = Number((document.getElementById('mission-add-cal-choices') || {}).value) || 4;
           const count = Number((document.getElementById('mission-add-cal-count') || {}).value) || 3;
-          step = { id, module: 'calendar', level, count };
+          step = { id, module: 'calendar', level, choiceCount, count };
         } else {
           const promptInp = document.getElementById('mission-add-sent-prompt');
           const prompt = promptInp ? String(promptInp.value || '').trim().slice(0, 24) : '';
@@ -620,7 +676,7 @@
         const step = steps[idx];
         if (!field || !step) return;
 
-        if (field === 'count' || field === 'range') {
+        if (field === 'count' || field === 'range' || field === 'choiceCount') {
           step[field] = Number(el.value) || step[field];
         } else if (field === 'prompt') {
           step.prompt = String(el.value || '').trim().slice(0, 24);
@@ -785,6 +841,51 @@
         }
       });
     }
+
+    const btnPlannerPrint = document.getElementById('btn-planner-print');
+    if (btnPlannerPrint) {
+      btnPlannerPrint.addEventListener('click', () => {
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        if (global.KlidnaRouter) global.KlidnaRouter.navigate('parent');
+        if (global.KlidnaGuidePrintModule) global.KlidnaGuidePrintModule.openPrintPreset('schedule-mission');
+      });
+    }
+
+    const secBar = document.getElementById('settings-sections-bar');
+    if (secBar) {
+      secBar.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-settings-sec]') : null;
+        if (!btn) return;
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        setSettingsSection(btn.dataset.settingsSec);
+      });
+    }
+
+    bindSeg('seg-reward-style', 'reward-style', (val) => {
+      const st = global.KlidnaStorage.getState();
+      st.rewardStyle = (val === 'calm' || val === 'playful') ? val : 'pas';
+    });
+
+    const btnTestReward = document.getElementById('btn-test-reward');
+    if (btnTestReward) {
+      btnTestReward.addEventListener('click', () => {
+        if (global.KlidnaReward) {
+          global.KlidnaReward.celebrate({ playChime: true, speak: true, speakDelayMs: 220 });
+        }
+      });
+    }
+
+    bindSeg('seg-math-choices', 'math-choices', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.math || typeof st.math !== 'object') st.math = {};
+      st.math.choiceCount = [2, 3, 4].includes(Number(val)) ? Number(val) : 4;
+    });
+
+    bindSeg('seg-cal-choices', 'cal-choices', (val) => {
+      const st = global.KlidnaStorage.getState();
+      if (!st.calendar || typeof st.calendar !== 'object') st.calendar = {};
+      st.calendar.choiceCount = [2, 3, 4].includes(Number(val)) ? Number(val) : 4;
+    });
 
     // --- Karta 5: Aktivní písmena, vlastní slabiky & přesýpací hvězdičky (Etapa 2.5) ---
     const setActiveLetters = (list) => {
@@ -1023,6 +1124,19 @@
 
   function init() {
     bindEvents();
+    global.KlidnaRouter.register('planner', {
+      onEnter: () => {
+        const homeBtn = document.getElementById('btn-nav-home');
+        const titleEl = document.getElementById('topbar-title');
+        if (homeBtn) {
+          homeBtn.classList.remove('hidden');
+          homeBtn.textContent = '← Domů';
+        }
+        if (titleEl) titleEl.textContent = '🧭 Denní úkolník';
+        renderMissionBuilder();
+      }
+    });
+
     global.KlidnaRouter.register('parent', {
       onEnter: () => {
         const homeBtn = document.getElementById('btn-nav-home');
@@ -1033,6 +1147,7 @@
           homeBtn.textContent = prev && prev !== 'home' ? '← Zpět' : '← Domů';
         }
         if (titleEl) titleEl.textContent = '⚙ Rodičovská zóna';
+        setSettingsSection(activeSettingsSection);
         syncSettingsUI();
         renderVoiceSection();
         if (global.KlidnaGuidePrintModule) global.KlidnaGuidePrintModule.onEnterParentZone();
@@ -1044,5 +1159,10 @@
     });
   }
 
-  global.KlidnaParentModule = { init };
+  global.KlidnaParentModule = {
+    init,
+    setSettingsSection,
+    openSettingById,
+    renderMissionBuilder
+  };
 })(window);

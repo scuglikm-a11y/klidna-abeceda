@@ -629,10 +629,18 @@
         } else if (type === 'print') {
           openPrintPreset(target);
         } else if (type === 'parent-focus') {
+          if (target === 'parent-mission-card' && global.KlidnaRouter) {
+            global.KlidnaRouter.navigate('planner');
+            return;
+          }
           setParentTab('settings');
-          const el = document.getElementById(target);
-          if (el && typeof el.scrollIntoView === 'function') {
-            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (global.KlidnaParentModule && typeof global.KlidnaParentModule.openSettingById === 'function') {
+            global.KlidnaParentModule.openSettingById(target);
+          } else {
+            const el = document.getElementById(target);
+            if (el && typeof el.scrollIntoView === 'function') {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
           }
         }
       });

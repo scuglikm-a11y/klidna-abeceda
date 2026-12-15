@@ -79,23 +79,29 @@
     return copy;
   }
 
-  function buildChoices(answer, maxVal) {
+  function getChoiceCount(ms) {
+    const c = Number(ms && ms.choiceCount);
+    return (c === 2 || c === 3 || c === 4) ? c : 4;
+  }
+
+  function buildChoices(answer, maxVal, count) {
+    const targetCount = (count === 2 || count === 3 || count === 4) ? count : 4;
     const set = new Set([answer]);
     const cap = Math.max(maxVal, answer + 2, 4);
     const minVal = answer === 0 ? 0 : (maxVal <= 5 ? 1 : 0);
 
     // Nejdřív blízcí sousedé (±1, ±2, ±3), aby dítě muselo počítat a nehádalo z extrémů
     const deltas = shuffleArray([-1, 1, -2, 2, -3, 3, -4, 4]);
-    for (let i = 0; i < deltas.length && set.size < 4; i++) {
+    for (let i = 0; i < deltas.length && set.size < targetCount; i++) {
       const cand = answer + deltas[i];
       if (cand >= minVal && cand <= cap) set.add(cand);
     }
     let fallback = minVal;
-    while (set.size < 4 && fallback <= cap + 5) {
+    while (set.size < targetCount && fallback <= cap + 5) {
       set.add(fallback);
       fallback += 1;
     }
-    return shuffleArray(Array.from(set).slice(0, 4));
+    return shuffleArray(Array.from(set).slice(0, targetCount));
   }
 
   function nextObject() {
@@ -147,7 +153,7 @@
       a,
       b,
       answer,
-      choices: buildChoices(answer, maxR),
+      choices: buildChoices(answer, maxR, getChoiceCount(ms)),
       obj,
       solved: false,
       wrongChoices: new Set(),
@@ -332,6 +338,7 @@
     const grid = document.getElementById('math-choices-grid');
     if (!grid || !currentProblem) return;
     const p = currentProblem;
+    if (grid.dataset) grid.dataset.count = String(p.choices.length);
 
     grid.innerHTML = p.choices.map((val) => {
       const isWrong = p.wrongChoices.has(val);
@@ -472,6 +479,15 @@
       }
     }, 320);
 
+    if (sessionSolved >= goal && global.KlidnaReward) {
+      const inMission = typeof sessionCallback === 'function';
+      global.KlidnaReward.celebrate({
+        playChime: false,
+        speak: !inMission,
+        speakDelayMs: 1150
+      });
+    }
+
     if (sessionSolved >= goal && typeof sessionCallback === 'function') {
       const cb = sessionCallback;
       sessionCallback = null;
@@ -493,6 +509,7 @@
     if ([5, 10, 20].includes(Number(cfg.range))) ms.range = Number(cfg.range);
     if (['add', 'sub', 'mix'].includes(cfg.op)) ms.op = cfg.op;
     if ([3, 5, 10].includes(Number(cfg.goalCount))) ms.goalCount = Number(cfg.goalCount);
+    if ([2, 3, 4].includes(Number(cfg.choiceCount))) ms.choiceCount = Number(cfg.choiceCount);
     sessionSolved = 0;
     sessionCallback = typeof cfg.onComplete === 'function' ? cfg.onComplete : null;
     global.KlidnaStorage.save();

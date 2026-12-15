@@ -1097,6 +1097,9 @@
             const curCount = missionSession.count;
             renderStarGoalBar();
             if (global.KlidnaStarGoal) global.KlidnaStarGoal.playProgressSound(curCount, target);
+            if (curCount >= target && global.KlidnaReward) {
+              global.KlidnaReward.celebrate({ playChime: false, speak: false });
+            }
             if (curCount >= target && typeof missionSession.onComplete === 'function') {
               const cb = missionSession.onComplete;
               missionSession.onComplete = null;
@@ -1108,6 +1111,9 @@
             global.KlidnaStorage.save();
             renderStarGoalBar();
             if (global.KlidnaStarGoal) global.KlidnaStarGoal.playProgressSound(s.starGoalCount, target);
+            if (s.starGoalCount >= target && global.KlidnaReward) {
+              global.KlidnaReward.celebrate({ playChime: false, speak: true, speakDelayMs: 280 });
+            }
           }
         };
 
