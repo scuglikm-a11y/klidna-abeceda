@@ -95,6 +95,8 @@
         op: 'add',                // 'add' | 'sub' | 'mix'
         goalCount: 5,             // 3 | 5 | 10 (TEACCH přesýpací hvězdičky)
         choiceCount: 4,           // 2 | 3 | 4 (Field Size — počet možností odpovědí)
+        choiceVisual: 'objects',  // 'objects' (🐱+3) | 'dots' (•••+3) | 'number' (3) — CRA schůdky odpovědí
+        showResultVisual: true,   // po splnění příkladu ukáže v rovnici i sjednocený obrázek výsledku
         useCustomPhotos: true,    // true = v Úrovni 0, 1 a 2 míchá i vlastní fotky z CardStudia (bez rohového šumu)
         showDotsHint: true,       // Fading vypínač pomocných teček v Úrovni 3
         totalSolved: 0
@@ -160,7 +162,8 @@
       const op = ['add', 'sub', 'mix'].includes(step.op) ? step.op : 'add';
       const count = [3, 5, 10].includes(Number(step.count)) ? Number(step.count) : 3;
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
-      return { id, module: 'math', level, handsOp, range, op, count, choiceCount };
+      const choiceVisual = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
+      return { id, module: 'math', level, handsOp, range, op, count, choiceCount, choiceVisual };
     }
     if (mod === 'calendar') {
       const level = ['days', 'seasons', 'months'].includes(step.level) ? step.level : 'days';
@@ -330,6 +333,8 @@
       if (['add', 'sub', 'mix'].includes(m.op)) next.math.op = m.op;
       if ([3, 5, 10].includes(Number(m.goalCount))) next.math.goalCount = Number(m.goalCount);
       if ([2, 3, 4].includes(Number(m.choiceCount))) next.math.choiceCount = Number(m.choiceCount);
+      if (['objects', 'dots', 'number'].includes(m.choiceVisual)) next.math.choiceVisual = m.choiceVisual;
+      if (typeof m.showResultVisual === 'boolean') next.math.showResultVisual = m.showResultVisual;
       if (typeof m.useCustomPhotos === 'boolean') next.math.useCustomPhotos = m.useCustomPhotos;
       if (typeof m.showDotsHint === 'boolean') next.math.showDotsHint = m.showDotsHint;
       if (Number.isFinite(Number(m.totalSolved)) && Number(m.totalSolved) >= 0) {

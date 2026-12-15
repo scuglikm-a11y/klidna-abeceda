@@ -75,14 +75,6 @@
           <button type="button" class="btn btn-sage" id="btn-toggle-edit-syllables" aria-pressed="false">
             <span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Upravit slabiky</span>
           </button>
-          <button type="button" class="btn btn-sm" id="btn-toggle-quick-syl" aria-pressed="true">
-            Slabiky: Zap
-          </button>
-          <button type="button" class="btn btn-sm" id="btn-toggle-case">
-            A / a
-          </button>
-        </div>
-        <div class="action-group">
           <button type="button" class="btn btn-sm" id="btn-sent-backspace" title="Smazat poslední písmeno">
             <span class="ui-icon" data-ui-icon="eraser-child"></span><span class="ui-btn-lbl">Písmeno</span>
           </button>
@@ -96,6 +88,9 @@
             <span class="ui-icon" data-ui-icon="trash"></span><span class="ui-btn-lbl">Nová věta</span>
           </button>
         </div>
+        <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="sentences" title="Nastavení karty Skládání slov">
+          <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
+        </button>
       </div>
 
       <!-- Lišta nápovědy při zapnutém režimu 1klikového spojování slabik -->
@@ -158,15 +153,10 @@
         </div>
         <div class="action-group">
           <button type="button" class="btn btn-sm" id="btn-tracing-case">Velká (A)</button>
-          <div class="segmented" id="tracing-layout-seg" title="Zobrazit 1 velké plátno nebo 2–3 písmenka vedle sebe">
-            <button type="button" class="seg-btn" data-trace-layout="single" aria-pressed="true">1 velké</button>
-            <button type="button" class="seg-btn" data-trace-layout="row" aria-pressed="false">▤ Vedle sebe</button>
-          </div>
-          <div class="segmented" id="tracing-filter-seg">
-            <button type="button" class="seg-btn" data-filter="all" aria-pressed="true">Všechna (42)</button>
-            <button type="button" class="seg-btn" data-filter="basic" aria-pressed="false">Bez háčků (26)</button>
-          </div>
           <span class="badge-ok hidden" id="tracing-active-set-badge"></span>
+          <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="tracing" title="Nastavení karty Opisování">
+            <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
+          </button>
         </div>
       </div>
 
@@ -239,11 +229,6 @@
           <button type="button" class="seg-btn" data-math-level="numbers">3 🔢 Čísla</button>
         </div>
         <div class="action-group">
-          <div class="segmented" id="math-range-seg">
-            <button type="button" class="seg-btn" data-math-range="5">do 5</button>
-            <button type="button" class="seg-btn" data-math-range="10">do 10</button>
-            <button type="button" class="seg-btn" data-math-range="20">do 20</button>
-          </div>
           <div class="segmented" id="math-op-seg">
             <button type="button" class="seg-btn" data-math-op="add">+</button>
             <button type="button" class="seg-btn" data-math-op="sub">−</button>
@@ -254,6 +239,9 @@
             <button type="button" class="seg-btn" data-math-hands-op="add" aria-pressed="false">+ Přidej</button>
             <button type="button" class="seg-btn" data-math-hands-op="sub" aria-pressed="false">− Pryč</button>
           </div>
+          <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="math" title="Nastavení karty Matematika">
+            <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
+          </button>
         </div>
       </div>
 
@@ -262,7 +250,6 @@
         <div class="math-top-row">
           <div id="math-star-bar" aria-label="Postup lekce"></div>
           <div class="action-group">
-            <button type="button" class="btn btn-sm" id="btn-math-dots-toggle" title="Zobrazit nebo skrýt pomocné tečky"><span class="ui-icon" data-ui-icon="bulb"></span><span class="ui-btn-lbl">Tečky</span></button>
             <button type="button" class="btn btn-sm btn-sage" id="btn-math-speak"><span class="ui-icon" data-ui-icon="speaker"></span><span class="ui-btn-lbl">Přečíst</span></button>
           </div>
         </div>
@@ -293,13 +280,10 @@
             <button type="button" class="seg-btn" data-aac-view-mode="match" aria-pressed="false">🔗 Fotka → Symbol</button>
           </div>
           <button type="button" class="btn btn-sm btn-primary" id="btn-aac-edit-mode" aria-pressed="false"><span class="ui-icon" data-ui-icon="camera"></span><span class="ui-btn-lbl">Upravit / přidat karty</span></button>
-          <button type="button" class="btn btn-sm" id="btn-aac-toggle-strip" aria-pressed="true">Proužek věty: Zap</button>
-          <button type="button" class="btn btn-sm" id="btn-aac-toggle-fringe" aria-pressed="true" title="Dočasně skrýt spodní složky bez posunu horního jádra">Složky: Zap</button>
         </div>
-        <div class="segmented" id="aac-density-seg" aria-label="Počet karet pevného jádra">
-          <button type="button" class="seg-btn" data-aac-density="start">Start (6 karet)</button>
-          <button type="button" class="seg-btn" data-aac-density="classic">Klasika (12 karet)</button>
-        </div>
+        <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="wordsAac" title="Nastavení karty Slova a AAK">
+          <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
+        </button>
       </div>
 
       <!-- REŽIM 1: 🗣 AAK Komunikátor (výchozí — bez pochval a bez zkoušení!) -->
@@ -335,12 +319,6 @@
         <div class="math-top-row">
           <div id="aac-match-star-bar" aria-label="Postup série"></div>
           <div class="action-group">
-            <div class="segmented parent-only-ui" id="aac-match-choices-seg" aria-label="Počet karet na výběr">
-              <button type="button" class="seg-btn" data-match-ch="2">2</button>
-              <button type="button" class="seg-btn" data-match-ch="3">3</button>
-              <button type="button" class="seg-btn" data-match-ch="4">4</button>
-            </div>
-            <button type="button" class="btn btn-sm parent-only-ui" id="btn-aac-match-observe" aria-pressed="true" title="Dítě nejdřív klepne na fotku nahoře, pak vybere stejný symbol"><span class="ui-icon" data-ui-icon="eye"></span><span class="ui-btn-lbl">Nejdřív fotka: Zap</span></button>
             <button type="button" class="btn btn-sm btn-sage" id="btn-aac-match-speak"><span class="ui-icon" data-ui-icon="speaker"></span><span class="ui-btn-lbl">Přečíst</span></button>
           </div>
         </div>
@@ -362,12 +340,14 @@
           <button type="button" class="seg-btn" data-cal-mode="practice" aria-pressed="false">🎯 Procvičování</button>
         </div>
         <div class="action-group">
-          <button type="button" class="btn btn-sm" id="btn-cal-toggle-months" aria-pressed="false">Měsíce: Vyp</button>
           <div class="segmented hidden" id="cal-level-seg">
             <button type="button" class="seg-btn" data-cal-level="days">1 Dny</button>
             <button type="button" class="seg-btn" data-cal-level="seasons">2 Období</button>
             <button type="button" class="seg-btn" data-cal-level="months">3 Měsíce</button>
           </div>
+          <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="calendar" title="Nastavení karty Čas, dny a rok">
+            <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
+          </button>
         </div>
       </div>
 
@@ -491,6 +471,11 @@
               <option value="3">3 možnosti</option>
               <option value="4" selected>4 možnosti</option>
             </select>
+            <select id="mission-add-math-choice-visual" class="select-field" aria-label="Vzhled tlačítek odpovědí">
+              <option value="objects" selected>🐱+3 Obrázky</option>
+              <option value="dots">•••+3 Tečky</option>
+              <option value="number">3 Jen číslo</option>
+            </select>
             <select id="mission-add-math-count" class="select-field" aria-label="Počet příkladů">
               <option value="3" selected>3 příklady</option>
               <option value="5">5 příkladů</option>
@@ -587,179 +572,18 @@
         <button type="button" class="parent-tab-btn" role="tab" data-parent-tab="print" aria-selected="false">🖨 A4 Tiskové studio</button>
       </div>
 
-      <!-- ZÁLOŽKA 1: ⚙ NASTAVENÍ (4 lidské, přehledné sekce — vždy otevřená jen 1!) -->
+      <!-- ZÁLOŽKA 1: ⚙ OBECNÉ NASTAVENÍ (3 čisté obecné sekce — nastavení jednotlivých karet je uvnitř karet pod ⚙!) -->
       <div id="parent-panel-settings">
         <div class="parent-tip-banner" id="parent-tip-of-day" style="margin-bottom: 12px;"></div>
 
-        <div class="settings-sections-bar" id="settings-sections-bar" role="tablist" aria-label="Kategorie nastavení">
-          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="learning" aria-selected="true">🔤 Písmenka &amp; učení</button>
-          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="child" aria-selected="false">👦 Dítě &amp; pochvala</button>
+        <div class="settings-sections-bar" id="settings-sections-bar" role="tablist" aria-label="Kategorie obecného nastavení">
+          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="child" aria-selected="true">👦 Dítě &amp; pochvala</button>
           <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="voice" aria-selected="false">🔊 Hlas &amp; fotky</button>
           <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="backup" aria-selected="false">🛡 Záloha &amp; data</button>
         </div>
 
-        <!-- SEKCE 1: 🔤 PÍSMENKA, KLÁVESNICE & UČENÍ -->
-        <div id="settings-sec-learning" class="settings-sec-panel">
-          <div class="panel-card" style="display: flex; flex-direction: column; gap: 16px;">
-            <div>
-              <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
-                <span class="section-label" style="margin: 0;">🔤 Která písmenka ukázat (na klávesnici i v opisování)</span>
-                <span class="badge-ok" id="parent-active-letters-count">Aktivní: 42 / 42</span>
-              </div>
-              <div class="action-group" style="margin-bottom: 10px;">
-                <button type="button" class="btn btn-sm btn-sage" id="btn-preset-beginner">🌱 Začátečník (8: M, A, Á, T, E, S, O, P)</button>
-                <button type="button" class="btn btn-sm" id="btn-preset-basic">📘 Bez háčků (26)</button>
-                <button type="button" class="btn btn-sm" id="btn-preset-all">🌟 Celá abeceda (42)</button>
-              </div>
-              <div class="parent-letters-grid" id="parent-active-letters-grid" aria-label="Výběr aktivních písmen"></div>
-            </div>
-
-            <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">🔗 Rychlé slabiky na liště (přidat nebo odebrat)</span>
-              <div class="parent-syl-list" id="parent-quick-syls-list"></div>
-              <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center;">
-                <input type="text" id="input-new-syllable" class="input-text" style="width: 170px;" maxlength="6" placeholder="Např. MÁ, BÁ, DĚ…" autocomplete="off">
-                <button type="button" class="btn btn-sm btn-primary" id="btn-add-syllable">+ Přidat slabiku</button>
-                <button type="button" class="btn btn-sm" id="btn-reset-syllables">↺ Výchozí slabiky</button>
-              </div>
-            </div>
-
-            <div style="padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start;">
-              <div>
-                <span class="section-label">⌨️ Rozložení klávesnice &amp; barva samohlásek</span>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                  <div class="segmented" id="seg-kbd-layout">
-                    <button type="button" class="seg-btn" data-kbd="az">Abeceda A–Ž</button>
-                    <button type="button" class="seg-btn" data-kbd="qwerty">QWERTY</button>
-                  </div>
-                  <div class="segmented" id="seg-color-vowels">
-                    <button type="button" class="seg-btn" data-vowels="true">Barevné samohlásky: Zap</button>
-                    <button type="button" class="seg-btn" data-vowels="false">Vyp</button>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <span class="section-label">🧹 Guma a odlepení písmen pro dítě ve Skládání slov</span>
-                <div class="segmented" id="seg-sentences-eraser">
-                  <button type="button" class="seg-btn" data-sent-eraser="false">Vypnuto (doporučeno)</button>
-                  <button type="button" class="seg-btn" data-sent-eraser="true">Zapnuto</button>
-                </div>
-                <p class="parent-setting-hint">💡 Proč: Skrytá guma brání bezcílnému mazání právě složeného slova (Zero Temptation).</p>
-              </div>
-
-              <div>
-                <span class="section-label">🖼 Obrázky nad slovy ve Skládání (cesta ke čtení)</span>
-                <div class="segmented" id="seg-sentences-pic-mode">
-                  <button type="button" class="seg-btn" data-sent-pic="always">🖼 Vždy</button>
-                  <button type="button" class="seg-btn" data-sent-pic="peek">👁 Jen po ťuknutí</button>
-                  <button type="button" class="seg-btn" data-sent-pic="off">Vypnuto</button>
-                </div>
-                <p class="parent-setting-hint">💡 Proč: V režimu „Jen po ťuknutí“ dítě nejdřív přečte čisté slovo a pak si ťuknutím ověří obrázek.</p>
-              </div>
-
-              <div>
-                <span class="section-label">🧲 Opisování: barevný cíl na konci tahu</span>
-                <div class="segmented" id="seg-end-goal-cue">
-                  <button type="button" class="seg-btn" data-end-goal="true">Zapnuto (doporučeno)</button>
-                  <button type="button" class="seg-btn" data-end-goal="false">Vypnuto</button>
-                </div>
-                <p class="parent-setting-hint">💡 Proč: Malý barevný cíl pomáhá dotáhnout tah do konce; časem ho můžete ubrat (Fading).</p>
-              </div>
-
-              <div>
-                <span class="section-label">▤ Opisování: zobrazení písmenek na ploše</span>
-                <div class="segmented" id="seg-tracing-layout">
-                  <button type="button" class="seg-btn" data-tracing-layout="single">1 velké (hvězdičky)</button>
-                  <button type="button" class="seg-btn" data-tracing-layout="row">▤ 2–3 vedle sebe</button>
-                </div>
-                <p class="parent-setting-hint">💡 Proč: V režimu „Vedle sebe“ dítě vidí všechna opakování najednou jako na pracovním listu (lze přepnout i v Úkolníku).</p>
-              </div>
-            </div>
-
-            <div style="padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start;">
-              <div>
-                <span class="section-label">🎯 Matematika — kolik možností odpovědi ukázat</span>
-                <div class="segmented" id="seg-math-choices">
-                  <button type="button" class="seg-btn" data-math-choices="2">2 možnosti</button>
-                  <button type="button" class="seg-btn" data-math-choices="3">3 možnosti</button>
-                  <button type="button" class="seg-btn" data-math-choices="4">4 možnosti</button>
-                </div>
-                <p class="parent-setting-hint">💡 Proč: Začátečníkům stačí 2 karty (méně stresu), postupně přidáte 3. a 4. (lze měnit i v Úkolníku).</p>
-              </div>
-
-              <div>
-                <span class="section-label">📅 Kalendář (Procvičování) — kolik možností ukázat</span>
-                <div class="segmented" id="seg-cal-choices">
-                  <button type="button" class="seg-btn" data-cal-choices="2">2 možnosti</button>
-                  <button type="button" class="seg-btn" data-cal-choices="3">3 možnosti</button>
-                  <button type="button" class="seg-btn" data-cal-choices="4">4 možnosti</button>
-                </div>
-              </div>
-
-              <div>
-                <span class="section-label">💡 Matematika (Úroveň 3) — pomocné tečky (Fading)</span>
-                <div class="segmented" id="seg-math-dots">
-                  <button type="button" class="seg-btn" data-math-dots="true">Zapnuto</button>
-                  <button type="button" class="seg-btn" data-math-dots="false">Vypnuto</button>
-                </div>
-                <p class="parent-setting-hint">💡 Proč: Tečky u čísel jsou opěrná kolečka — až dítě počítá z hlavy, jedním klikem je vypnete.</p>
-              </div>
-
-              <div>
-                <span class="section-label">📷 Matematika (Úroveň 0–2) — počítání vlastních fotek</span>
-                <div class="segmented" id="seg-math-custom-photos">
-                  <button type="button" class="seg-btn" data-math-photos="true">Zapnuto (doporučeno)</button>
-                  <button type="button" class="seg-btn" data-math-photos="false">Jen kresby</button>
-                </div>
-                <p class="parent-setting-hint">💡 Proč: Počítat vlastní vyfocené hračky nebo ovoce je pro mozek snazší než cizí obrázky.</p>
-              </div>
-            </div>
-
-            <div style="padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start;">
-              <div>
-                <span class="section-label">⭐ Přesýpací hvězdičky v Opisování (počet opakování)</span>
-                <div class="segmented" id="seg-tracing-target">
-                  <button type="button" class="seg-btn" data-target-stars="1">1×</button>
-                  <button type="button" class="seg-btn" data-target-stars="2">2×</button>
-                  <button type="button" class="seg-btn" data-target-stars="3">3× (doporučeno)</button>
-                  <button type="button" class="seg-btn" data-target-stars="5">5×</button>
-                </div>
-              </div>
-
-              <div>
-                <span class="section-label">🧩 Přesýpací hvězdičky ve Skládání vět (dril slabik)</span>
-                <div class="segmented" id="seg-sentences-star-target">
-                  <button type="button" class="seg-btn" data-sent-stars="0">Vypnuto</button>
-                  <button type="button" class="seg-btn" data-sent-stars="3">3×</button>
-                  <button type="button" class="seg-btn" data-sent-stars="5">5×</button>
-                </div>
-              </div>
-
-              <div>
-                <span class="section-label">➕ Matematika — délka lekce (počet příkladů)</span>
-                <div class="segmented" id="seg-math-goal">
-                  <button type="button" class="seg-btn" data-math-goal="3">3 příklady</button>
-                  <button type="button" class="seg-btn" data-math-goal="5">5 příkladů</button>
-                  <button type="button" class="seg-btn" data-math-goal="10">10 příkladů</button>
-                </div>
-              </div>
-            </div>
-
-            <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">↺ Reset hvězdiček v Opisování (opáčko — nesmaže věty ani hlasy)</span>
-              <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                <select id="parent-reset-letter-select" class="select-field" style="min-width: 190px;" aria-label="Vybrat písmeno k vynulování"></select>
-                <button type="button" class="btn btn-sm" id="btn-reset-one-star">↺ Vynulovat toto písmeno</button>
-                <button type="button" class="btn btn-sm btn-accent" id="btn-reset-all-stars">↺ Vynulovat všechny hvězdičky</button>
-              </div>
-              <p id="parent-stars-msg" style="margin: 6px 0 0; font-size: 0.86rem; color: var(--text-muted);" aria-live="polite"></p>
-            </div>
-          </div>
-        </div>
-
-        <!-- SEKCE 2: 👦 DÍTĚ, POCHVALA & KLID PLOCHY -->
-        <div id="settings-sec-child" class="settings-sec-panel hidden">
+        <!-- SEKCE 1: 👦 DÍTĚ, POCHVALA & OBECNÉ -->
+        <div id="settings-sec-child" class="settings-sec-panel">
           <div class="panel-card" style="display: flex; flex-direction: column; gap: 16px;">
             <div>
               <label class="section-label" for="input-child-name">👦 Jméno dítěte (pro pozdrav na rozcestníku i osobní hlasovou pochvalu)</label>
@@ -806,13 +630,16 @@
                 <button type="button" class="seg-btn" data-vis="math">➕ Počítání</button>
               </div>
 
-              <div>
-                <span class="section-label">📅 Ranní kalendář („Dnes je…“) na rozcestníku</span>
-                <div class="segmented" id="seg-cal-banner">
-                  <button type="button" class="seg-btn" data-cal-banner="true">Zobrazit</button>
-                  <button type="button" class="seg-btn" data-cal-banner="false">Skrýt</button>
+              <div style="padding-top: 10px; border-top: 1px dashed var(--border);">
+                <span class="section-label">⚙ Nastavení jednotlivých karet (otevře kartu i její boční šuplík)</span>
+                <p class="parent-setting-hint" style="margin-top: 0;">Nastavení konkrétního cvičení teď najdete přímo uvnitř dané karty pod tlačítkem <strong>⚙ Nastavení</strong>:</p>
+                <div class="parent-module-shortcuts" id="parent-module-shortcuts">
+                  <button type="button" class="btn btn-sm" data-goto-drawer="sentences">🧩 Skládání slov</button>
+                  <button type="button" class="btn btn-sm" data-goto-drawer="tracing">✏️ Opisování</button>
+                  <button type="button" class="btn btn-sm" data-goto-drawer="math">➕ Matematika</button>
+                  <button type="button" class="btn btn-sm" data-goto-drawer="wordsAac">🖼 Slova &amp; AAK</button>
+                  <button type="button" class="btn btn-sm" data-goto-drawer="calendar">📅 Čas a dny</button>
                 </div>
-                <p class="parent-setting-hint">💡 Proč: Ranní orientace „Dnes je…“ dává dítěti předvídatelnost, bez přidání další rušivé karty na plochu.</p>
               </div>
             </div>
 
@@ -1060,6 +887,27 @@
     </section>
   </div>
 
+  <!-- Sdílený kontextový boční šuplík nastavení karty (Etapa 5.8, 0 backdrop-filter) -->
+  <div id="module-drawer-backdrop" class="module-drawer-backdrop hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="module-drawer-title">
+    <aside class="module-drawer-panel">
+      <div class="module-drawer-header">
+        <div class="module-drawer-title-wrap">
+          <h2 class="module-drawer-title" id="module-drawer-title">Nastavení karty</h2>
+          <p class="module-drawer-subtitle" id="module-drawer-subtitle"></p>
+        </div>
+        <button type="button" class="btn btn-sm module-drawer-close-btn" id="btn-module-drawer-close" aria-label="Zavřít nastavení karty">
+          <span class="ui-icon" data-ui-icon="close"></span>
+        </button>
+      </div>
+      <div class="module-drawer-body" id="module-drawer-body"></div>
+      <div class="module-drawer-footer">
+        <button type="button" class="btn btn-primary" id="btn-module-drawer-done">
+          <span class="ui-icon" data-ui-icon="check"></span><span class="ui-btn-lbl">Hotovo</span>
+        </button>
+      </div>
+    </aside>
+  </div>
+
   <!-- Čistý tiskový kořen mimo .app-shell (při @media print se tiskne POUZE tento blok) -->
   <div id="print-sheet-root" aria-hidden="true"></div>
 
@@ -1086,6 +934,7 @@
   <script src="js/core/attention-nudge.js"></script>
   <script src="js/core/mission-plan.js"></script>
   <script src="js/core/audio-engine.js"></script>
+  <script src="js/core/module-drawer.js"></script>
   <script src="js/core/router.js"></script>
 
   <!-- Jednotlivé nezávislé moduly v2.0 -->

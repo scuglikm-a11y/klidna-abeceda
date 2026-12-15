@@ -119,7 +119,9 @@
       const opMap = { add: '+', sub: '−', mix: '+ / −' };
       const opPart = step.level === 'count' ? '' : ` ${opMap[step.op] || '+'}`;
       const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
-      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${chPart})`;
+      const visMap = { objects: 'obrázky', dots: 'tečky', number: 'jen čísla' };
+      const visPart = step.choiceVisual && visMap[step.choiceVisual] ? `, ${visMap[step.choiceVisual]}` : '';
+      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${chPart}${visPart})`;
     }
     if (step.module === 'calendar') {
       const lvlMap = { days: 'Dny v týdnu', seasons: 'Roční období', months: 'Měsíce v roce' };
@@ -309,6 +311,7 @@
           op: step.op,
           goalCount: step.count,
           choiceCount: step.choiceCount,
+          choiceVisual: step.choiceVisual,
           speak: true,
           onComplete: onDone
         });
@@ -320,6 +323,7 @@
           level: step.level,
           goalCount: step.count,
           choiceCount: step.choiceCount,
+          choiceVisual: step.choiceVisual,
           speak: true,
           onComplete: onDone
         });
@@ -330,6 +334,7 @@
         global.KlidnaWordsAacModule.startMatchingSession({
           goalCount: step.count,
           choiceCount: step.choiceCount,
+          choiceVisual: step.choiceVisual,
           speak: true,
           onComplete: onDone
         });

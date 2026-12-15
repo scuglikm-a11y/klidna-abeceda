@@ -1788,8 +1788,154 @@
     });
   }
 
+  function registerModuleDrawer() {
+    if (!global.KlidnaModuleDrawer) return;
+    global.KlidnaModuleDrawer.register('tracing', {
+      title: 'Nastavení: Opisování písmenek',
+      subtitle: 'Úpravy platí hned pro aktuální písmenko na plátně.',
+      getItems: () => {
+        const ts = getTracingState();
+        const curLayout = ts.layoutMode === 'row' ? 'row' : 'single';
+        const curStars = [1, 2, 3, 5].includes(Number(ts.targetStars)) ? Number(ts.targetStars) : 3;
+        const curEndGoal = ts.endGoalCue !== false;
+        const curFilter = ts.filter === 'basic' ? 'basic' : 'all';
+
+        return [
+          {
+            id: 'tracing-layout',
+            type: 'segmented',
+            label: '▤ Zobrazení písmenek na ploše',
+            hint: 'V režimu „Vedle sebe“ vidí dítě všechna opakování najednou jako na pracovním listu.',
+            getValue: () => curLayout,
+            options: [
+              { value: 'single', label: '1 velké (hvězdičky)' },
+              { value: 'row', label: '▤ 2–3 vedle sebe' }
+            ],
+            onChange: (val) => {
+              const t = getTracingState();
+              t.layoutMode = val === 'row' ? 'row' : 'single';
+              global.KlidnaStorage.save();
+              loadActiveLetter(false);
+            }
+          },
+          {
+            id: 'tracing-target-stars',
+            type: 'segmented',
+            label: '⭐ Počet opakování do splnění',
+            hint: 'Kolikrát má dítě písmenko obtáhnout, než se dosypou hvězdičky.',
+            getValue: () => String(curStars),
+            options: [
+              { value: '1', label: '1×' },
+              { value: '2', label: '2×' },
+              { value: '3', label: '3× (doporučeno)' },
+              { value: '5', label: '5×' }
+            ],
+            onChange: (val) => {
+              const t = getTracingState();
+              t.targetStars = Number(val) || 3;
+              global.KlidnaStorage.save();
+              loadActiveLetter(false);
+            }
+          },
+          {
+            id: 'tracing-end-goal',
+            type: 'segmented',
+            label: '🧲 Barevný cíl na konci tahu',
+            hint: 'Pomáhá dotáhnout tah až na konec — časem ho můžete vypnout (Fading).',
+            getValue: () => String(curEndGoal),
+            options: [
+              { value: 'true', label: 'Zapnuto (doporučeno)' },
+              { value: 'false', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const t = getTracingState();
+              t.endGoalCue = val === 'true';
+              global.KlidnaStorage.save();
+              loadActiveLetter(false);
+            }
+          },
+          {
+            id: 'tracing-filter',
+            type: 'segmented',
+            label: '📘 Rozsah abecedy',
+            getValue: () => curFilter,
+            options: [
+              { value: 'all', label: 'Všechna (42)' },
+              { value: 'basic', label: 'Bez háčků (26)' }
+            ],
+            onChange: (val) => {
+              const t = getTracingState();
+              t.filter = val === 'basic' ? 'basic' : 'all';
+              global.KlidnaStorage.save();
+              loadActiveLetter(false);
+            }
+          },
+          {
+            id: 'tracing-active-letters',
+            type: 'custom',
+            render: (sec) => {
+              global.KlidnaModuleDrawer.renderActiveLettersWidget(sec, () => loadActiveLetter(false), false);
+            }
+          },
+          {
+            id: 'tracing-reset-stars',
+            type: 'custom',
+            render: (sec, api) => {
+              const t = getTracingState();
+              const item = getCurrentLetterItem();
+              const curCount = item && t.completedCounts ? (t.completedCounts[item.id] || 0) : 0;
+              const lbl = document.createElement('div');
+              lbl.className = 'drawer-setting-label';
+              lbl.textContent = '↺ Reset hvězdiček (opáčko)';
+              sec.appendChild(lbl);
+
+              const row = document.createElement('div');
+              row.className = 'action-group';
+
+              const oneBtn = document.createElement('button');
+              oneBtn.type = 'button';
+              oneBtn.className = 'btn btn-sm';
+              oneBtn.disabled = !item || curCount === 0;
+              oneBtn.textContent = item ? `Vynulovat „${item.upper}“ (${curCount}⭐)` : 'Vynulovat aktuální';
+              oneBtn.addEventListener('click', () => {
+                if (!item || !t.completedCounts) return;
+                delete t.completedCounts[item.id];
+                if (Array.isArray(t.completedIds)) t.completedIds = t.completedIds.filter((id) => id !== item.id);
+                global.KlidnaStorage.save();
+                loadActiveLetter(false);
+                api.refresh();
+              });
+
+              const allBtn = document.createElement('button');
+              allBtn.type = 'button';
+              allBtn.className = 'btn btn-sm btn-accent';
+              allBtn.textContent = 'Vynulovat všechna písmena';
+              allBtn.addEventListener('click', () => {
+                if (allBtn.dataset.armed !== 'true') {
+                  allBtn.dataset.armed = 'true';
+                  allBtn.textContent = 'Opravdu vynulovat vše? Klepni znovu';
+                  return;
+                }
+                t.completedCounts = {};
+                t.completedIds = [];
+                global.KlidnaStorage.save();
+                loadActiveLetter(false);
+                api.refresh();
+              });
+
+              row.appendChild(oneBtn);
+              row.appendChild(allBtn);
+              sec.appendChild(row);
+            }
+          }
+        ];
+      }
+    });
+  }
+
   function init() {
     bindEvents();
+    registerModuleDrawer();
     if (global.KlidnaMedia && typeof global.KlidnaMedia.onChange === 'function') {
       global.KlidnaMedia.onChange(() => {
         if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'tracing') {

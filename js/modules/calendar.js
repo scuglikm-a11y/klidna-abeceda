@@ -623,8 +623,83 @@
     }
   }
 
+  function registerModuleDrawer() {
+    if (!global.KlidnaModuleDrawer) return;
+    global.KlidnaModuleDrawer.register('calendar', {
+      title: 'Nastavení: Čas, dny a rok',
+      subtitle: 'Ranní orientace dává dítěti předvídatelnost.',
+      getItems: () => {
+        const cs = getCalState();
+        const curBanner = cs.showHomeBanner !== false;
+        const curMonths = cs.showMonths === true;
+        const curCh = [2, 3, 4].includes(Number(cs.choiceCount)) ? Number(cs.choiceCount) : 4;
+
+        return [
+          {
+            id: 'cal-home-banner',
+            type: 'segmented',
+            label: '🏠 Ranní pruh „Dnes je…“ na úvodní obrazovce',
+            hint: 'Zobrazí dnešní den nad 4 kartami bez přidání páté rušivé karty.',
+            getValue: () => String(curBanner),
+            options: [
+              { value: 'true', label: 'Zobrazit' },
+              { value: 'false', label: 'Skrýt' }
+            ],
+            onChange: (val) => {
+              const st = getCalState();
+              st.showHomeBanner = val === 'true';
+              global.KlidnaStorage.save();
+              if (global.KlidnaHomeModule && typeof global.KlidnaHomeModule.render === 'function') {
+                global.KlidnaHomeModule.render();
+              }
+            }
+          },
+          {
+            id: 'cal-show-months',
+            type: 'segmented',
+            label: '📆 Zobrazit 12 měsíců v Ranním přehledu',
+            hint: 'Pro mladší děti doporučujeme začít jen dny v týdnu a ročními obdobími.',
+            getValue: () => String(curMonths),
+            options: [
+              { value: 'false', label: 'Skrýt (doporučeno)' },
+              { value: 'true', label: 'Zobrazit měsíce' }
+            ],
+            onChange: (val) => {
+              const st = getCalState();
+              st.showMonths = val === 'true';
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          {
+            id: 'cal-choices',
+            type: 'segmented',
+            label: '🎯 Počet možností v Procvičování',
+            hint: 'Méně karet znamená snazší a klidnější výběr.',
+            getValue: () => String(curCh),
+            options: [
+              { value: '2', label: '2 možnosti' },
+              { value: '3', label: '3 možnosti' },
+              { value: '4', label: '4 možnosti' }
+            ],
+            onChange: (val) => {
+              const st = getCalState();
+              st.choiceCount = Number(val) || 4;
+              global.KlidnaStorage.save();
+              if (mode === 'practice') {
+                generateQuestion();
+                renderAll();
+              }
+            }
+          }
+        ];
+      }
+    });
+  }
+
   function init() {
     bindEvents();
+    registerModuleDrawer();
 
     if (global.KlidnaMedia && typeof global.KlidnaMedia.onChange === 'function') {
       global.KlidnaMedia.onChange(() => {

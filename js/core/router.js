@@ -16,6 +16,7 @@
   function navigate(routeId) {
     if (global.KlidnaAudio) global.KlidnaAudio.stopAll();
     if (global.KlidnaNudge) global.KlidnaNudge.disarm();
+    if (global.KlidnaModuleDrawer) global.KlidnaModuleDrawer.close();
     const targetRoute = views.has(routeId) ? routeId : 'home';
 
     // Zapamatujeme si poslední dětskou obrazovku před vstupem do Rodičovské zóny

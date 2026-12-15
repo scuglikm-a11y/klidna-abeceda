@@ -57,6 +57,10 @@
         range: 5,
         op: 'add',
         goalCount: 5,
+        choiceCount: 4,
+        choiceVisual: 'objects',
+        showResultVisual: true,
+        useCustomPhotos: true,
         showDotsHint: true,
         totalSolved: 0
       };
@@ -66,6 +70,8 @@
     if (![5, 10, 20].includes(Number(st.math.range))) st.math.range = 5;
     if (!['add', 'sub', 'mix'].includes(st.math.op)) st.math.op = 'add';
     if (![3, 5, 10].includes(Number(st.math.goalCount))) st.math.goalCount = 5;
+    if (!['objects', 'dots', 'number'].includes(st.math.choiceVisual)) st.math.choiceVisual = 'objects';
+    if (typeof st.math.showResultVisual !== 'boolean') st.math.showResultVisual = true;
     if (typeof st.math.useCustomPhotos !== 'boolean') st.math.useCustomPhotos = true;
     if (typeof st.math.showDotsHint !== 'boolean') st.math.showDotsHint = true;
     return st.math;
@@ -273,6 +279,14 @@
     return `${numToWord(num)} ${f.gen5}`;
   }
 
+  function prewarmMathNumbers() {
+    if (!global.KlidnaAudio || typeof global.KlidnaAudio.prewarmTexts !== 'function') return;
+    const nums = [];
+    for (let i = 1; i <= 10; i++) nums.push(capitalize(numToWord(i)) + '.');
+    nums.push('Nula.');
+    global.KlidnaAudio.prewarmTexts(nums, { kind: 'sentence', rate: 0.94 });
+  }
+
   function speakNumber(n) {
     if (!global.KlidnaAudio) return;
     const w = capitalize(numToWord(n)) + '.';
@@ -294,39 +308,61 @@
     } else if (prob.op === 'count') {
       text = 'Kolik je na obrázku?';
     } else if (prob.op === 'add') {
-      text = `${capitalize(numToWord(prob.a))} plus ${numToWord(prob.b)} rovná se?`;
+      text = `Kolik je ${numToWord(prob.a)} plus ${numToWord(prob.b)}?`;
     } else {
-      text = `${capitalize(numToWord(prob.a))} mínus ${numToWord(prob.b)} rovná se?`;
+      text = `Kolik je ${numToWord(prob.a)} mínus ${numToWord(prob.b)}?`;
     }
     global.KlidnaAudio.speak(text, { kind: 'sentence', rate: 0.94 });
   }
 
-  function speakSolvedEquation(prob) {
-    if (!prob || !global.KlidnaAudio) return;
-    let text = '';
+  function buildSolvedSpeechParts(prob) {
     const ansWord = numToWord(prob.answer);
     const verb = (prob.answer >= 2 && prob.answer <= 4) ? 'jsou' : 'je';
     if (prob.op === 'hands') {
       const nomPhrase = formatCountPhrase(prob.answer, prob.obj, 'nom');
-      if (prob.handsOp === 'add') {
-        text = `${capitalize(ansWord)}! Celkem ${verb} ${nomPhrase}.`;
-      } else if (prob.handsOp === 'sub') {
-        const remVerb = (prob.answer >= 2 && prob.answer <= 4) ? 'Zbývají' : 'Zbývá';
-        const stepWord = capitalize(numToWord(prob.b));
-        text = prob.answer === 0
-          ? `${stepWord}! Nezbývá nic, nula.`
-          : `${stepWord}! ${remVerb} ${nomPhrase}.`;
-      } else {
-        text = `${capitalize(ansWord)}! Celkem ${verb} ${nomPhrase}.`;
+      if (prob.handsOp === 'add' || prob.handsOp === 'fill') {
+        return [
+          `${capitalize(ansWord)}.`,
+          `Celkem ${nomPhrase}.`
+        ];
       }
-    } else if (prob.op === 'count') {
-      text = `Správně, ${ansWord}.`;
-    } else if (prob.op === 'add') {
-      text = `${capitalize(numToWord(prob.a))} plus ${numToWord(prob.b)} ${verb} ${ansWord}.`;
-    } else {
-      text = `${capitalize(numToWord(prob.a))} mínus ${numToWord(prob.b)} ${verb} ${ansWord}.`;
+      const remVerb = (prob.answer >= 2 && prob.answer <= 4) ? 'Zbývají' : 'Zbývá';
+      const stepWord = capitalize(numToWord(prob.b));
+      return [
+        `${stepWord}.`,
+        prob.answer === 0 ? 'Nezbývá nic, nula.' : `${remVerb} ${nomPhrase}.`
+      ];
     }
-    global.KlidnaAudio.speak(text, { kind: 'sentence', rate: 0.94 });
+    if (prob.op === 'count') {
+      const nomPhrase = formatCountPhrase(prob.answer, prob.obj, 'nom');
+      return [
+        `${capitalize(ansWord)}.`,
+        `Celkem ${nomPhrase}.`
+      ];
+    }
+    const opWord = prob.op === 'add' ? 'plus' : 'mínus';
+    return [
+      `${capitalize(ansWord)}.`,
+      `${capitalize(numToWord(prob.a))} ${opWord} ${numToWord(prob.b)} ${verb} ${ansWord}.`
+    ];
+  }
+
+  function speakSolvedEquation(prob, onDone) {
+    if (!prob || !global.KlidnaAudio) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    const parts = buildSolvedSpeechParts(prob);
+    if (typeof global.KlidnaAudio.speakSequence === 'function') {
+      const items = parts.map((text) => ({ text, kind: 'sentence', rate: 0.94 }));
+      global.KlidnaAudio.speakSequence(items, {
+        pauseMs: 140,
+        onDone: typeof onDone === 'function' ? onDone : undefined
+      });
+    } else {
+      global.KlidnaAudio.speak(parts.join(' '), { kind: 'sentence', rate: 0.94 });
+      if (typeof onDone === 'function') setTimeout(onDone, 1250);
+    }
   }
 
   /* ---------- Vykreslování ---------- */
@@ -547,12 +583,53 @@
     }
   }
 
+  function renderChoiceVisualHtml(val, obj, mode, level) {
+    const n = Number(val) || 0;
+    if (mode === 'number' || n <= 0 || n > 10) return '';
+    // Do 5 v obrázkových úrovních ukážeme přímo mini-obrázky (např. kočky); nad 5 nebo v Úrovni 3 přehledné 5-tečky
+    const useObjects = mode === 'objects' && level !== 'numbers' && n <= 5;
+    if (useObjects) {
+      const vis = getObjectVisual(obj);
+      const pics = [];
+      for (let i = 0; i < n; i++) {
+        pics.push(`<span class="math-choice-mini-pic" aria-hidden="true">${vis}</span>`);
+      }
+      return `<span class="math-choice-visual is-objects">${pics.join('')}</span>`;
+    }
+    // Montessori 5-tečky (max 2 řádky po 5 — jasný CRA mezistupeň!)
+    const rows = [];
+    let rem = n;
+    while (rem > 0) {
+      const take = Math.min(5, rem);
+      const dots = [];
+      for (let d = 0; d < take; d++) dots.push('<span class="math-choice-dot"></span>');
+      rows.push(`<span class="math-choice-dots-row">${dots.join('')}</span>`);
+      rem -= take;
+    }
+    return `<span class="math-choice-visual math-choice-dots" aria-hidden="true">${rows.join('')}</span>`;
+  }
+
+  function renderSolvedResultVisual(prob) {
+    const ms = getMathState();
+    if (!prob || !prob.solved || ms.showResultVisual === false) return '';
+    if (prob.op === 'hands' || prob.level === 'numbers') return '';
+    const n = Number(prob.answer) || 0;
+    if (n <= 0 || n > 10) return '';
+    const vis = getObjectVisual(prob.obj);
+    const pics = [];
+    for (let i = 0; i < n; i++) {
+      pics.push(`<span class="math-choice-mini-pic" aria-hidden="true">${vis}</span>`);
+    }
+    return `<span class="math-result-visual-pill" aria-hidden="true">${pics.join('')}</span>`;
+  }
+
   function renderEquation() {
     const eq = document.getElementById('math-equation-row');
     if (!eq || !currentProblem) return;
     const p = currentProblem;
     const slotCls = `math-answer-slot${p.solved ? ' is-solved' : ''}`;
     const slotVal = p.solved ? String(p.answer) : '?';
+    const resultVis = renderSolvedResultVisual(p);
 
     if (p.op === 'hands') {
       if (p.handsOp === 'add') {
@@ -594,7 +671,7 @@
     } else if (p.op === 'count') {
       eq.innerHTML = `
         <span class="math-prompt-text">Kolik jich je?</span>
-        <span class="${slotCls}">${slotVal}</span>
+        <span class="${slotCls}">${slotVal}</span>${resultVis}
       `;
     } else {
       const sign = p.op === 'add' ? '+' : '−';
@@ -603,7 +680,7 @@
         <span>${sign}</span>
         <span>${p.b}</span>
         <span>=</span>
-        <span class="${slotCls}">${slotVal}</span>
+        <span class="${slotCls}">${slotVal}</span>${resultVis}
       `;
     }
   }
@@ -620,12 +697,16 @@
     grid.classList.remove('hidden');
     if (grid.dataset) grid.dataset.count = String(p.choices.length);
 
+    const ms = getMathState();
+    const visMode = ms.choiceVisual || 'objects';
+
     grid.innerHTML = p.choices.map((val) => {
       const isWrong = p.wrongChoices.has(val);
       const isRight = p.solved && val === p.answer;
       const disabled = p.solved || isWrong;
-      const cls = `math-choice-btn${isWrong ? ' is-faded' : ''}${isRight ? ' is-correct' : ''}`;
-      return `<button type="button" class="${cls}" data-math-choice="${val}"${disabled ? ' disabled' : ''}>${val}</button>`;
+      const visHtml = renderChoiceVisualHtml(val, p.obj, visMode, p.level);
+      const cls = `math-choice-btn${visHtml ? ' has-visual' : ''}${isWrong ? ' is-faded' : ''}${isRight ? ' is-correct' : ''}`;
+      return `<button type="button" class="${cls}" data-math-choice="${val}"${disabled ? ' disabled' : ''}>${visHtml}<span class="math-choice-num">${val}</span></button>`;
     }).join('');
   }
 
@@ -761,10 +842,33 @@
     renderStarBarAndStatus();
 
     const solvedProb = currentProblem;
+    const isSeriesDone = sessionSolved >= goal;
+    const inMission = typeof sessionCallback === 'function';
+    const cb = isSeriesDone && inMission ? sessionCallback : null;
+    if (cb) sessionCallback = null;
+
+    let seriesFinished = false;
+    const finishSeriesAfterSpeech = () => {
+      if (seriesFinished || !isSeriesDone) return;
+      seriesFinished = true;
+      if (global.KlidnaReward) {
+        global.KlidnaReward.celebrate({
+          playChime: false,
+          speak: !inMission,
+          speakDelayMs: 180
+        });
+      }
+      if (cb) {
+        setTimeout(() => cb({ solved: sessionSolved, goal }), 350);
+      }
+    };
+
     if (o.immediateSpeak) {
-      // V Úrovni 0 okamžitě vyslovíme poslední číslici + výsledek (0 prodlevy v rytmu počítání!)
+      // V Úrovni 0 okamžitě vyslovíme poslední číslici z cache (0 ms) + navážeme přirozenou větou
       if (global.KlidnaRouter.getCurrent() === 'math' && currentProblem === solvedProb) {
-        speakSolvedEquation(solvedProb);
+        speakSolvedEquation(solvedProb, finishSeriesAfterSpeech);
+      } else {
+        finishSeriesAfterSpeech();
       }
       if (global.KlidnaStarGoal) {
         global.KlidnaStarGoal.playProgressSound(sessionSolved, goal);
@@ -779,24 +883,11 @@
       }
       setTimeout(() => {
         if (global.KlidnaRouter.getCurrent() === 'math' && currentProblem === solvedProb) {
-          speakSolvedEquation(solvedProb);
+          speakSolvedEquation(solvedProb, finishSeriesAfterSpeech);
+        } else {
+          finishSeriesAfterSpeech();
         }
-      }, 320);
-    }
-
-    if (sessionSolved >= goal && global.KlidnaReward) {
-      const inMission = typeof sessionCallback === 'function';
-      global.KlidnaReward.celebrate({
-        playChime: false,
-        speak: !inMission,
-        speakDelayMs: 1250
-      });
-    }
-
-    if (sessionSolved >= goal && typeof sessionCallback === 'function') {
-      const cb = sessionCallback;
-      sessionCallback = null;
-      setTimeout(() => cb({ solved: sessionSolved, goal }), 1500);
+      }, 260);
     }
   }
 
@@ -872,6 +963,7 @@
     if (['add', 'sub', 'mix'].includes(cfg.op)) ms.op = cfg.op;
     if ([3, 5, 10].includes(Number(cfg.goalCount))) ms.goalCount = Number(cfg.goalCount);
     if ([2, 3, 4].includes(Number(cfg.choiceCount))) ms.choiceCount = Number(cfg.choiceCount);
+    if (['objects', 'dots', 'number'].includes(cfg.choiceVisual)) ms.choiceVisual = cfg.choiceVisual;
     sessionSolved = 0;
     sessionCallback = typeof cfg.onComplete === 'function' ? cfg.onComplete : null;
     global.KlidnaStorage.save();
@@ -1043,8 +1135,160 @@
     }
   }
 
+  function registerModuleDrawer() {
+    if (!global.KlidnaModuleDrawer) return;
+    global.KlidnaModuleDrawer.register('math', {
+      title: 'Nastavení: Matematika',
+      subtitle: 'Změny se hned projeví v příkladu vedle šuplíku.',
+      getItems: () => {
+        const ms = getMathState();
+        const effRange = getEffectiveRange(ms);
+        const curChoices = getChoiceCount(ms);
+        const curChoiceVis = ms.choiceVisual || 'objects';
+        const curResVis = ms.showResultVisual !== false;
+        const curGoal = [3, 5, 10].includes(Number(ms.goalCount)) ? Number(ms.goalCount) : 5;
+        const curPhotos = ms.useCustomPhotos !== false;
+        const curDots = ms.showDotsHint !== false;
+
+        return [
+          {
+            id: 'math-choice-visual',
+            type: 'segmented',
+            label: '🎨 Tlačítka odpovědí (schůdky k číslům)',
+            hint: 'Začni obrázky + číslem, pak uber na tečky (mezistupeň) a nakonec jen číslo. Nad 5 se automaticky použijí přehledné 5-tečky.',
+            visible: () => getMathState().level !== 'hands',
+            getValue: () => curChoiceVis,
+            options: [
+              { value: 'objects', label: '🐱+3 Obrázky' },
+              { value: 'dots', label: '•••+3 Tečky' },
+              { value: 'number', label: '3 Jen číslo' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.choiceVisual = val;
+              global.KlidnaStorage.save();
+              renderChoices();
+            }
+          },
+          {
+            id: 'math-result-visual',
+            type: 'segmented',
+            label: '✨ Ukázat po splnění obrázek výsledku',
+            hint: 'Vedle výsledku rovnice (2 + 1 = 3) rozsvítí všechny obrázky pohromadě.',
+            visible: () => getMathState().level === 'count' || getMathState().level === 'visual',
+            getValue: () => String(curResVis),
+            options: [
+              { value: 'true', label: 'Zapnuto (doporučeno)' },
+              { value: 'false', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.showResultVisual = val === 'true';
+              global.KlidnaStorage.save();
+              renderEquation();
+            }
+          },
+          {
+            id: 'math-range',
+            type: 'segmented',
+            label: '🔢 Rozsah čísel',
+            hint: 'Pro začátek doporučujeme do 5. Rozsah do 20 je pro Úroveň 3 (Čísla).',
+            getValue: () => String(effRange),
+            options: [
+              { value: '5', label: 'do 5' },
+              { value: '10', label: 'do 10' },
+              { value: '20', label: 'do 20', hidden: ms.level !== 'numbers' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.range = Number(val) || 5;
+              global.KlidnaStorage.save();
+              startNewProblem(false);
+            }
+          },
+          {
+            id: 'math-choices',
+            type: 'segmented',
+            label: '🎯 Počet možností v odpovědích',
+            hint: 'Méně karet znamená menší stres a snažší soustředění.',
+            visible: () => getMathState().level !== 'hands',
+            getValue: () => String(curChoices),
+            options: [
+              { value: '2', label: '2 možnosti' },
+              { value: '3', label: '3 možnosti' },
+              { value: '4', label: '4 možnosti' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.choiceCount = Number(val) || 4;
+              global.KlidnaStorage.save();
+              startNewProblem(false);
+            }
+          },
+          {
+            id: 'math-goal',
+            type: 'segmented',
+            label: '⭐ Délka lekce (počet příkladů)',
+            hint: 'Kolik příkladů zbývá do klidné pochvaly (přesýpací hvězdičky).',
+            getValue: () => String(curGoal),
+            options: [
+              { value: '3', label: '3 příklady' },
+              { value: '5', label: '5 příkladů' },
+              { value: '10', label: '10 příkladů' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.goalCount = Number(val) || 5;
+              sessionSolved = Math.min(sessionSolved, st.goalCount);
+              global.KlidnaStorage.save();
+              renderStarBarAndStatus();
+            }
+          },
+          {
+            id: 'math-custom-photos',
+            type: 'segmented',
+            label: '📷 Vlastní fotky v Úrovni 0–2',
+            hint: 'Počítat vlastní vyfocené hračky nebo ovoce z CardStudia je pro mozek snazší.',
+            visible: () => getMathState().level !== 'numbers',
+            getValue: () => String(curPhotos),
+            options: [
+              { value: 'true', label: 'Zapnuto (doporučeno)' },
+              { value: 'false', label: 'Jen kresby' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.useCustomPhotos = val === 'true';
+              global.KlidnaStorage.save();
+              startNewProblem(false);
+            }
+          },
+          {
+            id: 'math-dots-hint',
+            type: 'segmented',
+            label: '💡 Pomocné tečky v Úrovni 3 (Fading)',
+            hint: 'Opěrná kolečka k číslům — až dítě počítá z hlavy, jedním klikem je vypnete.',
+            visible: () => getMathState().level === 'numbers',
+            getValue: () => String(curDots),
+            options: [
+              { value: 'true', label: 'Zapnuto' },
+              { value: 'false', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.showDotsHint = val === 'true';
+              global.KlidnaStorage.save();
+              renderControlsUI();
+              renderVisualArea();
+            }
+          }
+        ];
+      }
+    });
+  }
+
   function init() {
     bindEvents();
+    registerModuleDrawer();
     global.KlidnaRouter.register('math', {
       onEnter: () => {
         const homeBtn = document.getElementById('btn-nav-home');
@@ -1053,6 +1297,7 @@
         if (titleEl) titleEl.textContent = `➕ ${global.KlidnaI18n.t('modMathTitle')}`;
         if (!currentProblem) startNewProblem(false);
         else renderAll();
+        prewarmMathNumbers();
         if (global.KlidnaNudge) {
           global.KlidnaNudge.arm({
             module: 'math',
@@ -1074,6 +1319,8 @@
     handleHandsPlaceOne,
     handleHandsRemoveOne,
     formatCountPhrase,
+    buildSolvedSpeechParts,
+    renderChoiceVisualHtml,
     getCurrentProblem: () => currentProblem
   };
 })(window);

@@ -1391,8 +1391,243 @@
     });
   }
 
+  function registerModuleDrawer() {
+    if (!global.KlidnaModuleDrawer) return;
+    global.KlidnaModuleDrawer.register('sentences', {
+      title: 'Nastavení: Skládání slov',
+      subtitle: 'Změny se hned projeví na pracovní ploše vedle.',
+      getItems: () => {
+        const s = getSentState();
+        const curPic = ['always', 'peek', 'off'].includes(s.pictureMode)
+          ? s.pictureMode
+          : (s.showPictures === false ? 'off' : 'always');
+        const curStars = [0, 3, 5].includes(Number(s.starGoalTarget)) ? Number(s.starGoalTarget) : 0;
+        const curCase = s.uppercase === false ? 'lower' : 'upper';
+        const curKbd = s.keyboardLayout === 'qwerty' ? 'qwerty' : 'az';
+        const curVowels = s.colorVowels !== false;
+        const curQuick = s.showQuickSyllables !== false;
+        const curEraser = s.showChildEraser === true;
+
+        return [
+          {
+            id: 'sent-pic-mode',
+            type: 'segmented',
+            label: '🖼 Obrázky nad slovy (cesta ke čtení)',
+            hint: 'V režimu „Jen po ťuknutí“ dítě nejdřív přečte čisté slovo a pak si ťuknutím ověří obrázek.',
+            getValue: () => curPic,
+            options: [
+              { value: 'always', label: '🖼 Vždy' },
+              { value: 'peek', label: '👁 Jen po ťuknutí' },
+              { value: 'off', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getSentState();
+              st.pictureMode = val;
+              st.showPictures = val !== 'off';
+              global.KlidnaStorage.save();
+              renderCanvas();
+            }
+          },
+          {
+            id: 'sent-star-goal',
+            type: 'segmented',
+            label: '⭐ Přesýpací hvězdičky (dril slabik a slov)',
+            hint: 'Jasný začátek a konec cvičení (TEACCH) s klidnou pochvalou po dosypání.',
+            getValue: () => String(curStars),
+            options: [
+              { value: '0', label: 'Vypnuto' },
+              { value: '3', label: '3×' },
+              { value: '5', label: '5×' }
+            ],
+            onChange: (val) => {
+              const st = getSentState();
+              st.starGoalTarget = Number(val) || 0;
+              st.starGoalCount = 0;
+              global.KlidnaStorage.save();
+              renderStarGoalBar();
+              syncSentenceNudge();
+            }
+          },
+          {
+            id: 'sent-case',
+            type: 'segmented',
+            label: '🔤 Velikost písmen',
+            getValue: () => curCase,
+            options: [
+              { value: 'upper', label: 'VELKÁ (A)' },
+              { value: 'lower', label: 'malá (a)' }
+            ],
+            onChange: (val) => {
+              const st = getSentState();
+              st.uppercase = val !== 'lower';
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          {
+            id: 'sent-quick-syl',
+            type: 'segmented',
+            label: '🔗 Rychlé slabiky nad klávesnicí',
+            getValue: () => String(curQuick),
+            options: [
+              { value: 'true', label: 'Zobrazit' },
+              { value: 'false', label: 'Skrýt' }
+            ],
+            onChange: (val) => {
+              const st = getSentState();
+              st.showQuickSyllables = val === 'true';
+              global.KlidnaStorage.save();
+              renderQuickSyllables();
+            }
+          },
+          {
+            id: 'sent-custom-syls',
+            type: 'custom',
+            visible: () => getSentState().showQuickSyllables !== false,
+            render: (sec, api) => {
+              const pack = global.KlidnaI18n.getPack();
+              const st = getSentState();
+              const syls = Array.isArray(st.customQuickSyllables) ? st.customQuickSyllables : (pack.quickSyllables || []);
+              const details = document.createElement('details');
+              details.className = 'drawer-details';
+              const summary = document.createElement('summary');
+              summary.className = 'drawer-details-summary';
+              summary.innerHTML = `<span>✏️ Upravit seznam rychlých slabik</span><span class="badge-ok">${syls.length}</span>`;
+              details.appendChild(summary);
+
+              const body = document.createElement('div');
+              body.className = 'drawer-details-body';
+
+              const list = document.createElement('div');
+              list.className = 'parent-syl-list';
+              syls.forEach((sy) => {
+                const chip = document.createElement('span');
+                chip.className = 'parent-syl-chip';
+                chip.textContent = sy;
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'parent-syl-del';
+                del.textContent = '×';
+                del.title = `Odebrat ${sy}`;
+                del.addEventListener('click', () => {
+                  const cur = Array.isArray(st.customQuickSyllables) ? st.customQuickSyllables.slice() : (pack.quickSyllables || []).slice();
+                  st.customQuickSyllables = cur.filter((x) => x !== sy);
+                  global.KlidnaStorage.save();
+                  renderQuickSyllables();
+                  api.refresh();
+                });
+                chip.appendChild(del);
+                list.appendChild(chip);
+              });
+              body.appendChild(list);
+
+              const row = document.createElement('div');
+              row.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;';
+              const inp = document.createElement('input');
+              inp.type = 'text';
+              inp.className = 'input-text';
+              inp.style.width = '130px';
+              inp.maxLength = 6;
+              inp.placeholder = 'Např. MÁ, BÁ…';
+              const addBtn = document.createElement('button');
+              addBtn.type = 'button';
+              addBtn.className = 'btn btn-sm btn-primary';
+              addBtn.textContent = '+ Přidat';
+              addBtn.addEventListener('click', () => {
+                const raw = String(inp.value || '').trim().toUpperCase().replace(/[^A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/g, '').slice(0, 6);
+                if (!raw) return;
+                const cur = Array.isArray(st.customQuickSyllables) ? st.customQuickSyllables.slice() : (pack.quickSyllables || []).slice();
+                if (!cur.includes(raw)) {
+                  cur.push(raw);
+                  st.customQuickSyllables = cur;
+                  global.KlidnaStorage.save();
+                  renderQuickSyllables();
+                }
+                api.refresh();
+              });
+              const rstBtn = document.createElement('button');
+              rstBtn.type = 'button';
+              rstBtn.className = 'btn btn-sm';
+              rstBtn.textContent = 'Výchozí';
+              rstBtn.addEventListener('click', () => {
+                st.customQuickSyllables = null;
+                global.KlidnaStorage.save();
+                renderQuickSyllables();
+                api.refresh();
+              });
+              row.appendChild(inp);
+              row.appendChild(addBtn);
+              row.appendChild(rstBtn);
+              body.appendChild(row);
+
+              details.appendChild(body);
+              sec.appendChild(details);
+            }
+          },
+          {
+            id: 'sent-kbd-layout',
+            type: 'segmented',
+            label: '⌨️ Rozložení klávesnice',
+            getValue: () => curKbd,
+            options: [
+              { value: 'az', label: 'Abeceda A–Ž' },
+              { value: 'qwerty', label: 'QWERTY' }
+            ],
+            onChange: (val) => {
+              const st = getSentState();
+              st.keyboardLayout = val === 'qwerty' ? 'qwerty' : 'az';
+              global.KlidnaStorage.save();
+              renderKeyboard();
+            }
+          },
+          {
+            id: 'sent-color-vowels',
+            type: 'segmented',
+            label: '🎨 Barevné samohlásky na klávesnici',
+            getValue: () => String(curVowels),
+            options: [
+              { value: 'true', label: 'Zapnuto' },
+              { value: 'false', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getSentState();
+              st.colorVowels = val === 'true';
+              global.KlidnaStorage.save();
+              renderKeyboard();
+            }
+          },
+          {
+            id: 'sent-child-eraser',
+            type: 'segmented',
+            label: '🧹 Guma a odlepení písmen pro dítě',
+            hint: 'Vypnutá guma brání bezcílnému mazání složeného slova (Zero Temptation).',
+            getValue: () => String(curEraser),
+            options: [
+              { value: 'false', label: 'Vypnuto (doporučeno)' },
+              { value: 'true', label: 'Zapnuto' }
+            ],
+            onChange: (val) => {
+              const st = getSentState();
+              st.showChildEraser = val === 'true';
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          {
+            id: 'sent-active-letters',
+            type: 'custom',
+            render: (sec) => {
+              global.KlidnaModuleDrawer.renderActiveLettersWidget(sec, () => renderAll(), false);
+            }
+          }
+        ];
+      }
+    });
+  }
+
   function init() {
     bindEvents();
+    registerModuleDrawer();
     if (global.KlidnaMedia && typeof global.KlidnaMedia.onChange === 'function') {
       global.KlidnaMedia.onChange(() => {
         if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'sentences') {

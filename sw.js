@@ -8,7 +8,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'klidna-v2-e5-8';
+const CACHE_VERSION = 'klidna-v2-e5-10';
 const CORE_CACHE = `${CACHE_VERSION}-core`;
 const MEDIA_CACHE = `${CACHE_VERSION}-media`;
 const TTS_CACHE = 'klidna-v2-tts-v1';
@@ -42,6 +42,7 @@ const CORE_ASSETS = [
   './js/core/mission-plan.js',
   './js/core/audio-engine.js',
   './js/core/audio-worker.js',
+  './js/core/module-drawer.js',
   './js/core/router.js',
   './js/modules/home.js',
   './js/modules/sentences.js',

@@ -752,6 +752,35 @@
     return speak(spoken, { kind: 'letter' });
   }
 
+  /* Tiché předehřátí krátkých častých slov/čísel na pozadí (0 ms odezva na tabletu) */
+  let prewarmRunning = false;
+  async function prewarmTexts(texts, opts) {
+    if (prewarmRunning || !Array.isArray(texts) || texts.length === 0) return;
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true, voiceId: 'kasandra', speechRate: 'calm' };
+    if (!st.soundEnabled || !st.voiceId || st.voiceId === 'system') return;
+    const probe = await probeRuntime(false);
+    if (!probe || !probe.available) return;
+
+    const voiceId = st.voiceId;
+    const rate = (opts && opts.rate) ? opts.rate : (SPEECH_RATES[st.speechRate] || 0.90);
+    const kind = (opts && opts.kind) || 'sentence';
+    prewarmRunning = true;
+    try {
+      for (let i = 0; i < texts.length; i++) {
+        const raw = texts[i];
+        if (!raw) continue;
+        const spokenText = kind === 'sentence' ? formatSentence(raw) : String(raw).trim();
+        if (!spokenText) continue;
+        const clipId = `${voiceId}|${rate.toFixed(2)}|${spokenText.toLowerCase()}`;
+        if (clipObjectUrls.has(clipId)) continue;
+        await synthesizeAndCacheUrl(voiceId, spokenText, rate);
+        await new Promise((r) => setTimeout(r, 60));
+      }
+    } catch (_e) { /* tichý background warm-up */ } finally {
+      prewarmRunning = false;
+    }
+  }
+
   /* Sekvenční čtení (Přečíst pomalu / Po slabikách): čeká poctivě na každý krok, nikdy neutíná! */
   async function speakSequence(items, callbacks) {
     stopAll();
@@ -856,6 +885,7 @@
     speak,
     speakLetter,
     speakSequence,
+    prewarmTexts,
     stopAll,
     playSoftTap,
     playGentleChime

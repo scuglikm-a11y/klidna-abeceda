@@ -10,12 +10,33 @@
   let resetStarsArmedTimer = null;
   let missionAddModule = 'tracing';
   let editingMissionStepIdx = -1;
-  let activeSettingsSection = 'learning'; // 'learning' | 'child' | 'voice' | 'backup'
+  let activeSettingsSection = 'child'; // 'child' | 'voice' | 'backup'
 
-  const SETTINGS_SECTIONS = ['learning', 'child', 'voice', 'backup'];
+  const SETTINGS_SECTIONS = ['child', 'voice', 'backup'];
+
+  // Chytré přesměrování odkazů z Průvodce přímo do šuplíku konkrétní karty (Etapa 5.8)
+  const DRAWER_REDIRECTS = {
+    'seg-kbd-layout': 'sentences',
+    'seg-color-vowels': 'sentences',
+    'seg-sentences-eraser': 'sentences',
+    'seg-sentences-pic-mode': 'sentences',
+    'seg-sentences-star-target': 'sentences',
+    'parent-active-letters-grid': 'sentences',
+    'parent-quick-syls-list': 'sentences',
+    'seg-end-goal-cue': 'tracing',
+    'seg-tracing-layout': 'tracing',
+    'seg-tracing-target': 'tracing',
+    'parent-reset-letter-select': 'tracing',
+    'seg-math-choices': 'math',
+    'seg-math-dots': 'math',
+    'seg-math-custom-photos': 'math',
+    'seg-math-goal': 'math',
+    'seg-cal-choices': 'calendar',
+    'seg-cal-banner': 'calendar'
+  };
 
   function setSettingsSection(secId) {
-    activeSettingsSection = SETTINGS_SECTIONS.includes(secId) ? secId : 'learning';
+    activeSettingsSection = SETTINGS_SECTIONS.includes(secId) ? secId : 'child';
     document.querySelectorAll('#settings-sections-bar [data-settings-sec]').forEach((b) => {
       b.setAttribute('aria-selected', b.dataset.settingsSec === activeSettingsSection ? 'true' : 'false');
     });
@@ -26,6 +47,10 @@
   }
 
   function openSettingById(elId) {
+    if (elId && DRAWER_REDIRECTS[elId] && global.KlidnaModuleDrawer) {
+      global.KlidnaModuleDrawer.openForRoute(DRAWER_REDIRECTS[elId]);
+      return;
+    }
     const target = document.getElementById(elId);
     if (target && typeof target.closest === 'function') {
       const panel = target.closest('.settings-sec-panel');
@@ -350,6 +375,7 @@
               `;
             } else if (step.module === 'math') {
               const curCh = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
+              const curVis = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
               const hideOp = step.level === 'count' || step.level === 'hands';
               const hideHandsOp = step.level !== 'hands';
               const hideCh = step.level === 'hands';
@@ -380,6 +406,11 @@
                   <option value="2"${curCh === 2 ? ' selected' : ''}>2 volby</option>
                   <option value="3"${curCh === 3 ? ' selected' : ''}>3 volby</option>
                   <option value="4"${curCh === 4 ? ' selected' : ''}>4 volby</option>
+                </select>
+                <select class="select-field select-compact${hideCh ? ' hidden' : ''}" data-m-edit-field="choiceVisual" data-m-idx="${idx}" aria-label="Vzhled odpovědí">
+                  <option value="objects"${curVis === 'objects' ? ' selected' : ''}>🐱+3 Obrázky</option>
+                  <option value="dots"${curVis === 'dots' ? ' selected' : ''}>•••+3 Tečky</option>
+                  <option value="number"${curVis === 'number' ? ' selected' : ''}>3 Jen číslo</option>
                 </select>
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet příkladů">${buildCountOpts('math', step.count)}</select>
               `;
@@ -474,6 +505,7 @@
     const mathOpSel = document.getElementById('mission-add-math-op');
     const mathHandsOpSel = document.getElementById('mission-add-math-hands-op');
     const mathChSel = document.getElementById('mission-add-math-choices');
+    const mathVisSel = document.getElementById('mission-add-math-choice-visual');
     if (mathLvlSel && mathOpSel) {
       mathOpSel.classList.toggle('hidden', mathLvlSel.value === 'count' || mathLvlSel.value === 'hands');
     }
@@ -482,6 +514,9 @@
     }
     if (mathLvlSel && mathChSel) {
       mathChSel.classList.toggle('hidden', mathLvlSel.value === 'hands');
+    }
+    if (mathLvlSel && mathVisSel) {
+      mathVisSel.classList.toggle('hidden', mathLvlSel.value === 'hands');
     }
 
     // 4) Karta odměny + uložené rutiny
@@ -777,8 +812,9 @@
           const rawRange = Number((document.getElementById('mission-add-math-range') || {}).value) || 5;
           const range = (level !== 'numbers' && rawRange > 10) ? 10 : rawRange;
           const choiceCount = Number((document.getElementById('mission-add-math-choices') || {}).value) || 4;
+          const choiceVisual = (document.getElementById('mission-add-math-choice-visual') || {}).value || 'objects';
           const count = Number((document.getElementById('mission-add-math-count') || {}).value) || 3;
-          step = { id, module: 'math', level, handsOp, range, op, choiceCount, count };
+          step = { id, module: 'math', level, handsOp, range, op, choiceCount, choiceVisual, count };
         } else if (missionAddModule === 'calendar') {
           const level = (document.getElementById('mission-add-cal-level') || {}).value || 'days';
           const choiceCount = Number((document.getElementById('mission-add-cal-choices') || {}).value) || 4;

@@ -3945,3 +3945,269 @@ body.hide-parent-tips #parent-tip-of-day {
     height: 70px;
   }
 }
+
+/* ---------- KONTEXTOVÝ ŠUPLÍK NASTAVENÍ KARTY (Etapa 5.8, 0 backdrop-filter) ---------- */
+
+.btn-card-settings {
+  margin-left: auto;
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text-main);
+}
+
+.module-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 920;
+  background: rgba(28, 42, 52, 0.28);
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+}
+
+.module-drawer-backdrop.hidden {
+  display: none;
+}
+
+.module-drawer-panel {
+  width: min(440px, 92vw);
+  max-width: 100%;
+  height: 100%;
+  background: var(--bg-app);
+  border-left: 2px solid var(--border-strong);
+  box-shadow: -8px 0 28px rgba(24, 38, 48, 0.18);
+  display: flex;
+  flex-direction: column;
+  contain: content;
+}
+
+.module-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.module-drawer-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.module-drawer-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.module-drawer-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.module-drawer-close-btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.module-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.drawer-setting-block {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drawer-setting-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.drawer-segmented {
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.drawer-segmented .seg-btn {
+  min-height: 44px;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.drawer-setting-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.drawer-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drawer-details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main);
+  min-height: 40px;
+  list-style: none;
+}
+
+.drawer-details-summary::-webkit-details-marker {
+  display: none;
+}
+
+.drawer-details-body {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.module-drawer-footer {
+  padding: 12px 18px;
+  background: var(--surface-raised);
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.parent-module-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---------- MATEMATIKA: CRA SCHŮDKY ODPOVĚDÍ & VÝSLEDEK OBRÁZKEM (Etapa 5.9) ---------- */
+
+.math-choice-btn.has-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  min-height: 104px;
+  line-height: 1.1;
+}
+
+.math-choice-num {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.math-choice-btn.has-visual .math-choice-num {
+  font-size: 1.5rem;
+}
+
+.math-choice-visual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 112px;
+  min-height: 30px;
+  pointer-events: none;
+}
+
+.math-choice-mini-pic {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.math-choice-mini-pic svg,
+.math-choice-mini-pic .math-obj-photo-img {
+  width: 24px;
+  height: 24px;
+  max-width: 24px;
+  max-height: 24px;
+  border-radius: 4px;
+}
+
+.math-choice-dots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.math-choice-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.math-choice-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--primary);
+  opacity: 0.82;
+}
+
+.math-result-visual-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 10px;
+  margin-left: 6px;
+  border-radius: var(--radius-md);
+  background: var(--sage-soft, #eaf3ec);
+  border: 2px solid var(--sage, #5a8a6f);
+  max-width: 200px;
+  vertical-align: middle;
+}
+
+.math-result-visual-pill .math-choice-mini-pic {
+  width: 28px;
+  height: 28px;
+}
+
+.math-result-visual-pill .math-choice-mini-pic svg,
+.math-result-visual-pill .math-choice-mini-pic .math-obj-photo-img {
+  width: 26px;
+  height: 26px;
+  max-width: 26px;
+  max-height: 26px;
+}

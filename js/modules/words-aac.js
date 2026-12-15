@@ -1184,8 +1184,141 @@
     }
   }
 
+  function registerModuleDrawer() {
+    if (!global.KlidnaModuleDrawer) return;
+    global.KlidnaModuleDrawer.register('wordsAac', {
+      title: 'Nastavení: Slova & AAK',
+      subtitle: 'Pevné pozice karet zůstávají neměnné (Motor Planning).',
+      getItems: () => {
+        const aac = getAacState();
+        const curDensity = aac.coreDensity === 'start' ? 'start' : 'classic';
+        const curFringeVisible = aac.hideFringeFolders !== true;
+        const curStrip = aac.showSentenceStrip !== false;
+        const curDefMode = ['photo', 'bridge', 'bridge_reverse', 'svg'].includes(aac.defaultDisplayMode)
+          ? aac.defaultDisplayMode
+          : 'bridge';
+        const curMatchCh = [2, 3, 4].includes(Number(aac.matchChoiceCount)) ? Number(aac.matchChoiceCount) : 3;
+        const curObserve = aac.matchRequireTapPhoto !== false;
+
+        return [
+          {
+            id: 'aac-density',
+            type: 'segmented',
+            label: '🧩 Pevné jádro komunikátoru',
+            hint: 'Pro začátečníka stačí 6 klíčových slov na stálých pozicích.',
+            getValue: () => curDensity,
+            options: [
+              { value: 'start', label: 'Start (6 karet)' },
+              { value: 'classic', label: 'Klasika (12 karet)' }
+            ],
+            onChange: (val) => {
+              const st = getAacState();
+              st.coreDensity = val === 'start' ? 'start' : 'classic';
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          {
+            id: 'aac-fringe',
+            type: 'segmented',
+            label: '🗂 Spodní složky slov (maskování)',
+            hint: 'Dočasné skrytí spodních složek nezamíchá horní jádro — dítě si udrží motorický plán.',
+            getValue: () => String(curFringeVisible),
+            options: [
+              { value: 'true', label: 'Zobrazit složky' },
+              { value: 'false', label: 'Skrýt (jen jádro)' }
+            ],
+            onChange: (val) => {
+              const st = getAacState();
+              st.hideFringeFolders = val !== 'true';
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          {
+            id: 'aac-strip',
+            type: 'segmented',
+            label: '💬 Proužek věty nahoře',
+            getValue: () => String(curStrip),
+            options: [
+              { value: 'true', label: 'Zapnuto' },
+              { value: 'false', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getAacState();
+              st.showSentenceStrip = val === 'true';
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          {
+            id: 'aac-default-mode',
+            type: 'segmented',
+            label: '🪜 Výchozí zobrazení fotek na kartách',
+            hint: 'Osa abstrakce od skutečné fotky přes Můstek až k obecnému symbolu.',
+            getValue: () => curDefMode,
+            options: [
+              { value: 'photo', label: '📸 Fotka' },
+              { value: 'bridge', label: '📸+🎨 Můstek' },
+              { value: 'bridge_reverse', label: '🎨+📸 Obrácený' },
+              { value: 'svg', label: '🎨 Symbol' }
+            ],
+            onChange: (val) => {
+              const st = getAacState();
+              st.defaultDisplayMode = val;
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          {
+            id: 'aac-match-choices',
+            type: 'segmented',
+            label: '🔗 Fotka → Symbol: počet karet na výběr',
+            getValue: () => String(curMatchCh),
+            options: [
+              { value: '2', label: '2 karty' },
+              { value: '3', label: '3 karty' },
+              { value: '4', label: '4 karty' }
+            ],
+            onChange: (val) => {
+              const st = getAacState();
+              st.matchChoiceCount = Number(val) || 3;
+              global.KlidnaStorage.save();
+              if (viewMode === 'match') {
+                generateMatchQuestion();
+                renderMatchStage();
+              }
+              renderAll();
+            }
+          },
+          {
+            id: 'aac-match-observe',
+            type: 'segmented',
+            label: '👁 Fotka → Symbol: nejdřív ťuknout na fotku',
+            hint: 'Pozorovací reakce (Observing Response) učí dítě nejprve se podívat na vzor nahoře.',
+            getValue: () => String(curObserve),
+            options: [
+              { value: 'true', label: 'Zapnuto (doporučeno)' },
+              { value: 'false', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getAacState();
+              st.matchRequireTapPhoto = val === 'true';
+              global.KlidnaStorage.save();
+              if (matchState && matchState.currentQ) {
+                matchState.currentQ.observed = !st.matchRequireTapPhoto;
+                renderMatchStage();
+              }
+            }
+          }
+        ];
+      }
+    });
+  }
+
   function init() {
     bindEvents();
+    registerModuleDrawer();
 
     if (global.KlidnaMedia && typeof global.KlidnaMedia.onChange === 'function') {
       global.KlidnaMedia.onChange(() => {

@@ -133,6 +133,9 @@
       if (on && global.KlidnaCardStudio && typeof global.KlidnaCardStudio.close === 'function') {
         global.KlidnaCardStudio.close();
       }
+      if (on && global.KlidnaModuleDrawer && typeof global.KlidnaModuleDrawer.close === 'function') {
+        global.KlidnaModuleDrawer.close();
+      }
       document.body.classList.toggle('is-child-focus', on);
       if (exitFocusBtn) exitFocusBtn.classList.toggle('hidden', !on);
       toggleDeviceFullscreen(on);
@@ -237,7 +240,7 @@
     const btn = document.getElementById('btn-install-pwa');
     const statusEl = document.getElementById('parent-pwa-status');
     const isStandalone = Boolean(
-      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches))
       || window.navigator.standalone === true
     );
     if (isStandalone) {
@@ -305,6 +308,9 @@
 
     if (global.KlidnaMedia && typeof global.KlidnaMedia.init === 'function') {
       global.KlidnaMedia.init();
+    }
+    if (global.KlidnaModuleDrawer && typeof global.KlidnaModuleDrawer.init === 'function') {
+      global.KlidnaModuleDrawer.init();
     }
     if (global.KlidnaNudge && typeof global.KlidnaNudge.init === 'function') {
       global.KlidnaNudge.init();
