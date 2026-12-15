@@ -8,7 +8,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'klidna-v2-e5-10';
+const CACHE_VERSION = 'klidna-v2-e5-11';
 const CORE_CACHE = `${CACHE_VERSION}-core`;
 const MEDIA_CACHE = `${CACHE_VERSION}-media`;
 const TTS_CACHE = 'klidna-v2-tts-v1';
@@ -37,6 +37,7 @@ const CORE_ASSETS = [
   './js/core/card-studio.js',
   './js/core/drag-helper.js',
   './js/core/star-goal.js',
+  './js/core/rail-canvas.js',
   './js/core/reward-celebration.js',
   './js/core/attention-nudge.js',
   './js/core/mission-plan.js',

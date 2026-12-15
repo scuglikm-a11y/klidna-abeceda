@@ -71,9 +71,15 @@
   }
 
   function getLetterDisplayById(letterId, letterCase) {
+    const idStr = String(letterId || 'a');
+    if (idStr.startsWith('num-') || letterCase === 'digits') {
+      const digits = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
+      const foundD = digits.find((it) => it.id === idStr);
+      if (foundD) return foundD.upper;
+    }
     const list = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
-    const found = list.find((it) => it.id === letterId);
-    if (!found) return String(letterId || 'A').toUpperCase();
+    const found = list.find((it) => it.id === idStr);
+    if (!found) return idStr.replace(/^num-/, '').toUpperCase();
     return letterCase === 'lower' ? found.lower : found.upper;
   }
 
@@ -104,7 +110,8 @@
     if (!step) return '';
     if (step.module === 'tracing') {
       const ch = getLetterDisplayById(step.letterId, step.letterCase);
-      const caseLbl = step.letterCase === 'lower' ? 'malé' : 'velké';
+      const isDigit = String(step.letterId || '').startsWith('num-') || step.letterCase === 'digits';
+      const caseLbl = isDigit ? 'číslo' : (step.letterCase === 'lower' ? 'malé' : 'velké');
       const layoutTxt = step.layoutMode === 'row' && Number(step.count) > 1 ? ', vedle sebe' : '';
       return `✏️ Obtáhnout ${caseLbl} „${ch}“ (${step.count}×${layoutTxt})`;
     }
@@ -121,7 +128,8 @@
       const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
       const visMap = { objects: 'obrázky', dots: 'tečky', number: 'jen čísla' };
       const visPart = step.choiceVisual && visMap[step.choiceVisual] ? `, ${visMap[step.choiceVisual]}` : '';
-      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${chPart}${visPart})`;
+      const trPart = step.traceResult !== false ? ', + obtah' : '';
+      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${chPart}${visPart}${trPart})`;
     }
     if (step.module === 'calendar') {
       const lvlMap = { days: 'Dny v týdnu', seasons: 'Roční období', months: 'Měsíce v roce' };
@@ -312,6 +320,7 @@
           goalCount: step.count,
           choiceCount: step.choiceCount,
           choiceVisual: step.choiceVisual,
+          traceResult: step.traceResult !== false,
           speak: true,
           onComplete: onDone
         });
@@ -324,6 +333,7 @@
           goalCount: step.count,
           choiceCount: step.choiceCount,
           choiceVisual: step.choiceVisual,
+          traceResult: step.traceResult !== false,
           speak: true,
           onComplete: onDone
         });
@@ -335,6 +345,7 @@
           goalCount: step.count,
           choiceCount: step.choiceCount,
           choiceVisual: step.choiceVisual,
+          traceResult: step.traceResult !== false,
           speak: true,
           onComplete: onDone
         });

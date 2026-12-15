@@ -421,8 +421,32 @@
 
     if (choiceId !== currentQuestion.answerId) {
       currentQuestion.wrongIds.add(choiceId);
-      if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+      if (global.KlidnaAudio) {
+        if (typeof global.KlidnaAudio.playSoftNudge === 'function') global.KlidnaAudio.playSoftNudge();
+        else global.KlidnaAudio.playSoftTap();
+      }
       renderPractice();
+      const grid = document.getElementById('cal-choices-grid');
+      if (grid && typeof grid.querySelector === 'function') {
+        const wrongBtn = grid.querySelector(`[data-cal-choice="${choiceId}"]`);
+        if (wrongBtn && wrongBtn.classList) {
+          wrongBtn.classList.add('is-gentle-nope');
+          setTimeout(() => {
+            try { wrongBtn.classList.remove('is-gentle-nope'); } catch (_e) { /* ignore */ }
+          }, 320);
+        }
+      }
+      const axisEl = document.getElementById('cal-practice-axis');
+      if (axisEl && axisEl.classList) {
+        axisEl.classList.remove('is-guide-highlight');
+        axisEl.classList.add('is-guide-highlight');
+        setTimeout(() => {
+          try { axisEl.classList.remove('is-guide-highlight'); } catch (_e) { /* ignore */ }
+        }, 1500);
+      }
+      if (currentQuestion.wrongIds.size === 2 && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
+        global.KlidnaAudio.speak('Podívej se na kartičky nahoře.', { kind: 'sentence', rate: 0.94 });
+      }
       return;
     }
 

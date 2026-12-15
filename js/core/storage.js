@@ -97,6 +97,7 @@
         choiceCount: 4,           // 2 | 3 | 4 (Field Size — počet možností odpovědí)
         choiceVisual: 'objects',  // 'objects' (🐱+3) | 'dots' (•••+3) | 'number' (3) — CRA schůdky odpovědí
         showResultVisual: true,   // po splnění příkladu ukáže v rovnici i sjednocený obrázek výsledku
+        traceResult: true,        // po výběru správné odpovědi (0–9) nabídne kolejnicové obtahování číslice
         useCustomPhotos: true,    // true = v Úrovni 0, 1 a 2 míchá i vlastní fotky z CardStudia (bez rohového šumu)
         showDotsHint: true,       // Fading vypínač pomocných teček v Úrovni 3
         totalSolved: 0
@@ -150,7 +151,10 @@
 
     if (mod === 'tracing') {
       const letterId = (typeof step.letterId === 'string' && step.letterId.trim()) ? step.letterId.trim().slice(0, 8) : 'a';
-      const letterCase = step.letterCase === 'lower' ? 'lower' : 'upper';
+      const isNum = letterId.startsWith('num-');
+      const letterCase = isNum
+        ? 'digits'
+        : (step.letterCase === 'lower' ? 'lower' : (step.letterCase === 'digits' ? 'digits' : 'upper'));
       const count = [1, 2, 3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
       const layoutMode = step.layoutMode === 'row' ? 'row' : 'single';
       return { id, module: 'tracing', letterId, letterCase, count, layoutMode };
@@ -163,7 +167,8 @@
       const count = [3, 5, 10].includes(Number(step.count)) ? Number(step.count) : 3;
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
       const choiceVisual = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
-      return { id, module: 'math', level, handsOp, range, op, count, choiceCount, choiceVisual };
+      const traceResult = typeof step.traceResult === 'boolean' ? step.traceResult : true;
+      return { id, module: 'math', level, handsOp, range, op, count, choiceCount, choiceVisual, traceResult };
     }
     if (mod === 'calendar') {
       const level = ['days', 'seasons', 'months'].includes(step.level) ? step.level : 'days';
@@ -297,7 +302,7 @@
     if (raw.tracing && typeof raw.tracing === 'object') {
       const tr = raw.tracing;
       if (typeof tr.currentId === 'string' && tr.currentId.trim()) next.tracing.currentId = tr.currentId.trim().slice(0, 8);
-      if (['upper', 'lower'].includes(tr.letterCase)) next.tracing.letterCase = tr.letterCase;
+      if (['upper', 'lower', 'digits'].includes(tr.letterCase)) next.tracing.letterCase = tr.letterCase;
       if (['guided', 'free'].includes(tr.level)) next.tracing.level = tr.level;
       if (['all', 'basic'].includes(tr.filter)) next.tracing.filter = tr.filter;
       if (typeof tr.penColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(tr.penColor)) next.tracing.penColor = tr.penColor;
@@ -335,6 +340,7 @@
       if ([2, 3, 4].includes(Number(m.choiceCount))) next.math.choiceCount = Number(m.choiceCount);
       if (['objects', 'dots', 'number'].includes(m.choiceVisual)) next.math.choiceVisual = m.choiceVisual;
       if (typeof m.showResultVisual === 'boolean') next.math.showResultVisual = m.showResultVisual;
+      if (typeof m.traceResult === 'boolean') next.math.traceResult = m.traceResult;
       if (typeof m.useCustomPhotos === 'boolean') next.math.useCustomPhotos = m.useCustomPhotos;
       if (typeof m.showDotsHint === 'boolean') next.math.showDotsHint = m.showDotsHint;
       if (Number.isFinite(Number(m.totalSolved)) && Number(m.totalSolved) >= 0) {

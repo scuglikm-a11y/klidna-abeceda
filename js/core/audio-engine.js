@@ -835,6 +835,29 @@
     } catch (e) { /* ignore */ }
   }
 
+  /* Teplý měkký dřevěný ťuk pro PAS bezchybovou zpětnou vazbu (žádný bzučák, žádný stres) */
+  function playSoftNudge() {
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true };
+    if (!st.soundEnabled) return;
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      const t0 = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(210, t0);
+      osc.frequency.exponentialRampToValueAtTime(145, t0 + 0.11);
+      gain.gain.setValueAtTime(0.065, t0);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.13);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.14);
+    } catch (e) { /* ignore */ }
+  }
+
   function playGentleChime() {
     const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true };
     if (!st.soundEnabled) return;
@@ -888,6 +911,7 @@
     prewarmTexts,
     stopAll,
     playSoftTap,
+    playSoftNudge,
     playGentleChime
   };
 })(window);

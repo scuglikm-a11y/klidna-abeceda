@@ -152,7 +152,11 @@
           <button type="button" class="seg-btn" data-level="free" aria-pressed="false">✏️ Volné opisování</button>
         </div>
         <div class="action-group">
-          <button type="button" class="btn btn-sm" id="btn-tracing-case">Velká (A)</button>
+          <div class="segmented" id="tracing-case-seg" aria-label="Sada znaků k obtahování">
+            <button type="button" class="seg-btn" data-trace-case="upper" aria-pressed="true">Velká (A)</button>
+            <button type="button" class="seg-btn" data-trace-case="lower" aria-pressed="false">Malá (a)</button>
+            <button type="button" class="seg-btn" data-trace-case="digits" aria-pressed="false">Čísla (0–9)</button>
+          </div>
           <span class="badge-ok hidden" id="tracing-active-set-badge"></span>
           <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="tracing" title="Nastavení karty Opisování">
             <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
@@ -262,6 +266,15 @@
 
         <!-- 4 velké bezchybové karty odpovědí -->
         <div class="math-choices-grid" id="math-choices-grid" aria-label="Možnosti odpovědi"></div>
+
+        <!-- Kolejnicové obtahování výsledné číslice (0–9) přímo na místě voleb (Etapa 5.10, 0 px poskok) -->
+        <div class="math-trace-box hidden" id="math-trace-box" aria-label="Obtahování výsledného čísla">
+          <div class="math-trace-head">
+            <span class="math-trace-prompt" id="math-trace-prompt">✏️ Obtáhni výsledek prstem:</span>
+            <button type="button" class="btn btn-sm btn-sage" id="btn-math-trace-demo"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Ukázat tah</span></button>
+          </div>
+          <canvas id="math-trace-canvas" class="math-trace-canvas" width="280" height="210" aria-label="Plocha pro obtahování výsledné číslice"></canvas>
+        </div>
 
         <!-- Pevný 52px řádek stavu pod kartami (0 px posun plochy!) -->
         <div class="math-status-slot">
@@ -428,9 +441,10 @@
 
           <div class="mission-adder-fields" id="mission-add-tracing-fields">
             <select id="mission-add-letter" class="select-field" aria-label="Písmeno k obtahování"></select>
-            <select id="mission-add-case" class="select-field" aria-label="Velká nebo malá">
+            <select id="mission-add-case" class="select-field" aria-label="Velikost nebo čísla">
               <option value="upper">Velké</option>
               <option value="lower">Malé</option>
+              <option value="digits">Číslice (0–9)</option>
             </select>
             <select id="mission-add-trace-count" class="select-field" aria-label="Počet opakování">
               <option value="1">1×</option>
@@ -475,6 +489,10 @@
               <option value="objects" selected>🐱+3 Obrázky</option>
               <option value="dots">•••+3 Tečky</option>
               <option value="number">3 Jen číslo</option>
+            </select>
+            <select id="mission-add-math-trace-result" class="select-field" aria-label="Obtáhnout výsledek po výběru">
+              <option value="true" selected>✏️ + Obtáhnout číslo</option>
+              <option value="false">Bez obtahování</option>
             </select>
             <select id="mission-add-math-count" class="select-field" aria-label="Počet příkladů">
               <option value="3" selected>3 příklady</option>
@@ -930,6 +948,7 @@
   <script src="js/core/card-studio.js"></script>
   <script src="js/core/drag-helper.js"></script>
   <script src="js/core/star-goal.js"></script>
+  <script src="js/core/rail-canvas.js"></script>
   <script src="js/core/reward-celebration.js"></script>
   <script src="js/core/attention-nudge.js"></script>
   <script src="js/core/mission-plan.js"></script>

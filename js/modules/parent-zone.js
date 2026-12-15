@@ -331,12 +331,19 @@
     const ms = st.mission;
     const steps = Array.isArray(ms.steps) ? ms.steps : [];
 
-    // 1) Naplnit select písmen (jednou)
+    // 1) Naplnit select písmen i číslic 0–9 (jednou)
     const letterSel = document.getElementById('mission-add-letter');
     if (letterSel && letterSel.options.length === 0 && Array.isArray(global.ALPHABET_DATA)) {
-      letterSel.innerHTML = global.ALPHABET_DATA.map((it) => (
+      const alphaOpts = global.ALPHABET_DATA.map((it) => (
         `<option value="${escapeHtml(it.id)}">${escapeHtml(it.upper)} ${escapeHtml(it.lower)} (${escapeHtml(it.word)})</option>`
       )).join('');
+      const digitsList = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
+      const digitOpts = digitsList.map((d) => (
+        `<option value="${escapeHtml(d.id)}">🔢 ${escapeHtml(d.upper)} (${escapeHtml(d.word)})</option>`
+      )).join('');
+      letterSel.innerHTML = digitOpts
+        ? `<optgroup label="Abeceda (A–Ž)">${alphaOpts}</optgroup><optgroup label="Číslice (0–9)">${digitOpts}</optgroup>`
+        : alphaOpts;
       letterSel.value = 'a';
     }
 
@@ -357,15 +364,24 @@
           if (idx === editingMissionStepIdx) {
             let fieldsHtml = '';
             if (step.module === 'tracing') {
+              const digitsList = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
               const letterOpts = alphaList.map((it) => (
                 `<option value="${escapeHtml(it.id)}"${it.id === step.letterId ? ' selected' : ''}>${escapeHtml(it.upper)} ${escapeHtml(it.lower)} (${escapeHtml(it.word)})</option>`
               )).join('');
+              const digitOpts = digitsList.map((d) => (
+                `<option value="${escapeHtml(d.id)}"${d.id === step.letterId ? ' selected' : ''}>🔢 ${escapeHtml(d.upper)} (${escapeHtml(d.word)})</option>`
+              )).join('');
+              const allOpts = digitOpts
+                ? `<optgroup label="Abeceda">${letterOpts}</optgroup><optgroup label="Číslice 0–9">${digitOpts}</optgroup>`
+                : letterOpts;
               const curLay = step.layoutMode === 'row' ? 'row' : 'single';
+              const isNum = String(step.letterId || '').startsWith('num-') || step.letterCase === 'digits';
               fieldsHtml = `
-                <select class="select-field select-compact" data-m-edit-field="letterId" data-m-idx="${idx}" aria-label="Písmeno">${letterOpts}</select>
-                <select class="select-field select-compact" data-m-edit-field="letterCase" data-m-idx="${idx}" aria-label="Velikost">
-                  <option value="upper"${step.letterCase !== 'lower' ? ' selected' : ''}>Velké</option>
-                  <option value="lower"${step.letterCase === 'lower' ? ' selected' : ''}>Malé</option>
+                <select class="select-field select-compact" data-m-edit-field="letterId" data-m-idx="${idx}" aria-label="Písmeno nebo číslo">${allOpts}</select>
+                <select class="select-field select-compact" data-m-edit-field="letterCase" data-m-idx="${idx}" aria-label="Velikost nebo čísla">
+                  <option value="upper"${!isNum && step.letterCase !== 'lower' ? ' selected' : ''}>Velké</option>
+                  <option value="lower"${!isNum && step.letterCase === 'lower' ? ' selected' : ''}>Malé</option>
+                  <option value="digits"${isNum ? ' selected' : ''}>Číslice (0–9)</option>
                 </select>
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet opakování">${buildCountOpts('tracing', step.count)}</select>
                 <select class="select-field select-compact" data-m-edit-field="layoutMode" data-m-idx="${idx}" aria-label="Rozložení">
@@ -376,6 +392,7 @@
             } else if (step.module === 'math') {
               const curCh = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
               const curVis = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
+              const curTrace = step.traceResult !== false;
               const hideOp = step.level === 'count' || step.level === 'hands';
               const hideHandsOp = step.level !== 'hands';
               const hideCh = step.level === 'hands';
@@ -411,6 +428,10 @@
                   <option value="objects"${curVis === 'objects' ? ' selected' : ''}>🐱+3 Obrázky</option>
                   <option value="dots"${curVis === 'dots' ? ' selected' : ''}>•••+3 Tečky</option>
                   <option value="number"${curVis === 'number' ? ' selected' : ''}>3 Jen číslo</option>
+                </select>
+                <select class="select-field select-compact${hideCh ? ' hidden' : ''}" data-m-edit-field="traceResult" data-m-idx="${idx}" aria-label="Obtáhnout výsledek">
+                  <option value="true"${curTrace ? ' selected' : ''}>✏️ + Obtah</option>
+                  <option value="false"${!curTrace ? ' selected' : ''}>Bez obtahu</option>
                 </select>
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet příkladů">${buildCountOpts('math', step.count)}</select>
               `;
@@ -506,6 +527,7 @@
     const mathHandsOpSel = document.getElementById('mission-add-math-hands-op');
     const mathChSel = document.getElementById('mission-add-math-choices');
     const mathVisSel = document.getElementById('mission-add-math-choice-visual');
+    const mathTrSel = document.getElementById('mission-add-math-trace-result');
     if (mathLvlSel && mathOpSel) {
       mathOpSel.classList.toggle('hidden', mathLvlSel.value === 'count' || mathLvlSel.value === 'hands');
     }
@@ -517,6 +539,9 @@
     }
     if (mathLvlSel && mathVisSel) {
       mathVisSel.classList.toggle('hidden', mathLvlSel.value === 'hands');
+    }
+    if (mathLvlSel && mathTrSel) {
+      mathTrSel.classList.toggle('hidden', mathLvlSel.value === 'hands');
     }
 
     // 4) Karta odměny + uložené rutiny
@@ -788,6 +813,21 @@
     const mathLvlSel = document.getElementById('mission-add-math-level');
     if (mathLvlSel) mathLvlSel.addEventListener('change', renderMissionBuilder);
 
+    const traceLetterSel = document.getElementById('mission-add-letter');
+    const traceCaseSel = document.getElementById('mission-add-case');
+    if (traceLetterSel && traceCaseSel) {
+      traceLetterSel.addEventListener('change', () => {
+        const isNum = String(traceLetterSel.value || '').startsWith('num-');
+        if (isNum) traceCaseSel.value = 'digits';
+        else if (traceCaseSel.value === 'digits') traceCaseSel.value = 'upper';
+      });
+      traceCaseSel.addEventListener('change', () => {
+        const isNum = String(traceLetterSel.value || '').startsWith('num-');
+        if (traceCaseSel.value === 'digits' && !isNum) traceLetterSel.value = 'num-1';
+        else if (traceCaseSel.value !== 'digits' && isNum) traceLetterSel.value = 'a';
+      });
+    }
+
     const btnAddStep = document.getElementById('btn-mission-add-step');
     if (btnAddStep) {
       btnAddStep.addEventListener('click', () => {
@@ -801,7 +841,8 @@
         const id = `ms-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
         if (missionAddModule === 'tracing') {
           const letterId = (document.getElementById('mission-add-letter') || {}).value || 'a';
-          const letterCase = (document.getElementById('mission-add-case') || {}).value === 'lower' ? 'lower' : 'upper';
+          const rawCase = (document.getElementById('mission-add-case') || {}).value || 'upper';
+          const letterCase = String(letterId).startsWith('num-') ? 'digits' : (rawCase === 'lower' ? 'lower' : 'upper');
           const count = Number((document.getElementById('mission-add-trace-count') || {}).value) || 3;
           const layoutMode = (document.getElementById('mission-add-trace-layout') || {}).value === 'row' ? 'row' : 'single';
           step = { id, module: 'tracing', letterId, letterCase, count, layoutMode };
@@ -813,8 +854,9 @@
           const range = (level !== 'numbers' && rawRange > 10) ? 10 : rawRange;
           const choiceCount = Number((document.getElementById('mission-add-math-choices') || {}).value) || 4;
           const choiceVisual = (document.getElementById('mission-add-math-choice-visual') || {}).value || 'objects';
+          const traceResult = ((document.getElementById('mission-add-math-trace-result') || {}).value !== 'false');
           const count = Number((document.getElementById('mission-add-math-count') || {}).value) || 3;
-          step = { id, module: 'math', level, handsOp, range, op, choiceCount, choiceVisual, count };
+          step = { id, module: 'math', level, handsOp, range, op, choiceCount, choiceVisual, traceResult, count };
         } else if (missionAddModule === 'calendar') {
           const level = (document.getElementById('mission-add-cal-level') || {}).value || 'days';
           const choiceCount = Number((document.getElementById('mission-add-cal-choices') || {}).value) || 4;
@@ -910,10 +952,21 @@
 
         if (field === 'count' || field === 'range' || field === 'choiceCount') {
           step[field] = Number(el.value) || step[field];
+        } else if (field === 'traceResult') {
+          step.traceResult = el.value !== 'false';
         } else if (field === 'prompt') {
           step.prompt = String(el.value || '').trim().slice(0, 24);
         } else {
           step[field] = el.value;
+        }
+        if (step.module === 'tracing') {
+          if (field === 'letterId') {
+            if (String(step.letterId || '').startsWith('num-')) step.letterCase = 'digits';
+            else if (step.letterCase === 'digits') step.letterCase = 'upper';
+          } else if (field === 'letterCase') {
+            if (step.letterCase === 'digits' && !String(step.letterId || '').startsWith('num-')) step.letterId = 'num-1';
+            else if (step.letterCase !== 'digits' && String(step.letterId || '').startsWith('num-')) step.letterId = 'a';
+          }
         }
         if (step.module === 'math' && step.level !== 'numbers' && step.range > 10) {
           step.range = 10;

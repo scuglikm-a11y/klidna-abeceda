@@ -97,6 +97,38 @@
 
   let demoRafId = null;
   let demoState = null;           // { strokeIdx, pointIdx }
+  let lastAlphaId = 'a';
+  let lastDigitId = 'num-1';
+  let digitsPrewarmed = false;
+
+  function isDigitMode() {
+    if (missionSession) {
+      return missionSession.letterCase === 'digits' || String(missionSession.letterId || '').startsWith('num-');
+    }
+    return getTracingState().letterCase === 'digits';
+  }
+
+  function prewarmDigitWords() {
+    if (digitsPrewarmed || !global.KlidnaAudio || typeof global.KlidnaAudio.prewarmTexts !== 'function') return;
+    const digits = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
+    if (digits.length === 0) return;
+    digitsPrewarmed = true;
+    global.KlidnaAudio.prewarmTexts(digits.map((d) => `${d.word}.`), { kind: 'sentence', rate: 0.94 });
+  }
+
+  function renderDigitQuantityHtml(val) {
+    const n = Math.max(0, Math.min(9, Number(val) || 0));
+    if (n === 0) {
+      return '<div class="tracing-digit-qty is-zero" aria-hidden="true"><span>0</span></div>';
+    }
+    const appleSvg = typeof global.getAlphabetWordSvg === 'function' ? global.getAlphabetWordSvg('j') : '●';
+    const items = [];
+    for (let i = 0; i < n; i++) {
+      items.push(`<span class="tracing-digit-dot">${appleSvg}</span>`);
+    }
+    const cls = n <= 5 ? 'tracing-digit-qty is-single-row' : 'tracing-digit-qty is-two-rows';
+    return `<div class="${cls}" aria-hidden="true">${items.join('')}</div>`;
+  }
 
   function getTracingState() {
     const st = global.KlidnaStorage.getState();
@@ -150,6 +182,9 @@
   }
 
   function getAlphabetList() {
+    if (isDigitMode()) {
+      return Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
+    }
     const all = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
     const custom = getCustomActiveLetters();
     if (custom) {
@@ -162,9 +197,16 @@
   }
 
   function getCurrentLetterItem() {
-    if (missionSession && Array.isArray(global.ALPHABET_DATA)) {
-      const exact = global.ALPHABET_DATA.find((it) => it.id === missionSession.letterId);
-      if (exact) return exact;
+    if (missionSession) {
+      const digits = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
+      if (String(missionSession.letterId || '').startsWith('num-') || missionSession.letterCase === 'digits') {
+        const exactD = digits.find((it) => it.id === missionSession.letterId);
+        if (exactD) return exactD;
+      }
+      if (Array.isArray(global.ALPHABET_DATA)) {
+        const exact = global.ALPHABET_DATA.find((it) => it.id === missionSession.letterId);
+        if (exact) return exact;
+      }
     }
     const list = getAlphabetList();
     if (list.length === 0) return null;
@@ -177,6 +219,7 @@
 
   function getDisplayChar(item) {
     if (!item) return 'A';
+    if (item.isDigit) return item.upper;
     if (missionSession) return missionSession.letterCase === 'lower' ? item.lower : item.upper;
     const ts = getTracingState();
     return ts.letterCase === 'lower' ? item.lower : item.upper;
@@ -1240,6 +1283,11 @@
 
   function speakLetterAndWord(item) {
     if (!item || !global.KlidnaAudio) return;
+    if (item.isDigit) {
+      const spokenNum = `${item.word || item.upper}.`;
+      global.KlidnaAudio.speak(spokenNum, { kind: 'sentence', rate: 0.94 });
+      return;
+    }
     const upper = String(item.upper || '').toUpperCase();
     const spoken = LETTER_SPOKEN_MAP[upper] || `${upper}.`;
     // Přirozené klidné tempo Kasandry/Jirky (0.94): nenatahuje samohlásky ani nekomolí „ypsilon“
@@ -1249,6 +1297,8 @@
   function selectLetter(id, shouldSpeak) {
     const ts = getTracingState();
     ts.currentId = id;
+    if (String(id || '').startsWith('num-')) lastDigitId = id;
+    else lastAlphaId = id;
     global.KlidnaStorage.save();
     loadActiveLetter(Boolean(shouldSpeak));
   }
@@ -1464,18 +1514,28 @@
     const picEl = document.getElementById('tracing-word-pic');
     const titleEl = document.getElementById('tracing-letter-label');
     const wordEl = document.getElementById('tracing-word-label');
+    const photoBtn = document.getElementById('btn-tracing-edit-photo');
     const fb = document.getElementById('tracing-feedback-msg');
 
-    if (picEl && typeof global.getAlphabetWordSvg === 'function') {
-      const baseSvg = global.getAlphabetWordSvg(item.id);
-      if (global.KlidnaMedia && item.word) {
-        picEl.innerHTML = global.KlidnaMedia.renderVisualHtml(global.KlidnaMedia.makeWordKey(item.word), baseSvg);
-      } else {
-        picEl.innerHTML = baseSvg;
+    if (item.isDigit) {
+      prewarmDigitWords();
+      if (picEl) picEl.innerHTML = renderDigitQuantityHtml(item.value);
+      if (titleEl) titleEl.textContent = item.upper;
+      if (wordEl) wordEl.textContent = item.word || '';
+      if (photoBtn) photoBtn.classList.add('hidden');
+    } else {
+      if (picEl && typeof global.getAlphabetWordSvg === 'function') {
+        const baseSvg = global.getAlphabetWordSvg(item.id);
+        if (global.KlidnaMedia && item.word) {
+          picEl.innerHTML = global.KlidnaMedia.renderVisualHtml(global.KlidnaMedia.makeWordKey(item.word), baseSvg);
+        } else {
+          picEl.innerHTML = baseSvg;
+        }
       }
+      if (titleEl) titleEl.textContent = `${item.upper} ${item.lower}`;
+      if (wordEl) wordEl.innerHTML = buildHighlightedWordHtml(item);
+      if (photoBtn) photoBtn.classList.remove('hidden');
     }
-    if (titleEl) titleEl.textContent = `${item.upper} ${item.lower}`;
-    if (wordEl) wordEl.innerHTML = buildHighlightedWordHtml(item);
     setStatusBannerVisible(false);
     if (fb) fb.textContent = '';
 
@@ -1521,24 +1581,30 @@
       b.setAttribute('aria-pressed', b.dataset.traceLayout === effLayout ? 'true' : 'false');
     });
 
+    const inDigits = isDigitMode();
     const filterSeg = document.getElementById('tracing-filter-seg');
     const activeBadge = document.getElementById('tracing-active-set-badge');
-    if (filterSeg) filterSeg.classList.toggle('hidden', Boolean(customActive));
+    if (filterSeg) filterSeg.classList.toggle('hidden', inDigits || Boolean(customActive));
     if (activeBadge) {
-      activeBadge.classList.toggle('hidden', !customActive);
-      if (customActive) {
+      activeBadge.classList.toggle('hidden', inDigits || !customActive);
+      if (!inDigits && customActive) {
         activeBadge.textContent = `🌱 Aktivních ${list.length} písmen`;
       }
     }
 
+    const effCase = missionSession ? missionSession.letterCase : ts.letterCase;
+    document.querySelectorAll('#tracing-case-seg [data-trace-case]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.traceCase === effCase ? 'true' : 'false');
+    });
     const caseBtn = document.getElementById('btn-tracing-case');
     if (caseBtn) {
-      caseBtn.textContent = ts.letterCase === 'upper' ? 'Velká (A)' : 'Malá (a)';
+      caseBtn.textContent = effCase === 'digits' ? 'Čísla (0–9)' : (effCase === 'lower' ? 'Malá (a)' : 'Velká (A)');
     }
     const starsEl = document.getElementById('tracing-stars-count');
     if (starsEl) {
       const masteredInList = list.filter((it) => getLetterStarCount(it.id) >= target).length;
-      starsEl.textContent = `Zvládnuto: ${masteredInList} / ${list.length} písmen`;
+      const unitLbl = inDigits ? 'čísel' : 'písmen';
+      starsEl.textContent = `Zvládnuto: ${masteredInList} / ${list.length} ${unitLbl}`;
     }
 
     const penBox = document.getElementById('tracing-pen-colors');
@@ -1759,9 +1825,30 @@
       if (el) el.addEventListener('click', fn);
     };
 
+    const caseSeg = document.getElementById('tracing-case-seg');
+    if (caseSeg) {
+      caseSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-trace-case]') : null;
+        if (!btn) return;
+        const nextCase = ['upper', 'lower', 'digits'].includes(btn.dataset.traceCase) ? btn.dataset.traceCase : 'upper';
+        const ts = getTracingState();
+        if (ts.letterCase === 'digits' && nextCase !== 'digits') {
+          if (String(ts.currentId || '').startsWith('num-')) lastDigitId = ts.currentId;
+          ts.currentId = lastAlphaId || 'a';
+        } else if (ts.letterCase !== 'digits' && nextCase === 'digits') {
+          if (ts.currentId && !String(ts.currentId).startsWith('num-')) lastAlphaId = ts.currentId;
+          ts.currentId = lastDigitId || 'num-1';
+        }
+        ts.letterCase = nextCase;
+        global.KlidnaStorage.save();
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        loadActiveLetter(false);
+      });
+    }
+
     on('btn-tracing-case', () => {
       const ts = getTracingState();
-      ts.letterCase = ts.letterCase === 'upper' ? 'lower' : 'upper';
+      ts.letterCase = ts.letterCase === 'upper' ? 'lower' : (ts.letterCase === 'lower' ? 'digits' : 'upper');
       global.KlidnaStorage.save();
       loadActiveLetter(false);
     });
@@ -1955,7 +2042,8 @@
             module: 'tracing',
             getPrompt: () => {
               const it = getCurrentLetterItem();
-              return it ? `podívej, čeká tu písmenko ${it.upper}` : 'podívej, čeká tu písmenko';
+              if (!it) return 'podívej, čeká tu písmenko';
+              return it.isDigit ? `podívej, čeká tu číslo ${it.word}` : `podívej, čeká tu písmenko ${it.upper}`;
             },
             highlightSelector: '#tracing-canvas'
           });
@@ -1979,9 +2067,10 @@
   function startSession(opts) {
     const cfg = opts || {};
     const target = [1, 2, 3, 5].includes(Number(cfg.targetStars)) ? Number(cfg.targetStars) : 3;
+    const isNum = String(cfg.letterId || '').startsWith('num-') || cfg.letterCase === 'digits';
     missionSession = {
-      letterId: cfg.letterId || 'a',
-      letterCase: cfg.letterCase === 'lower' ? 'lower' : 'upper',
+      letterId: cfg.letterId || (isNum ? 'num-1' : 'a'),
+      letterCase: isNum ? 'digits' : (cfg.letterCase === 'lower' ? 'lower' : 'upper'),
       targetStars: target,
       layoutMode: cfg.layoutMode === 'row' ? 'row' : 'single',
       count: 0,
@@ -1993,7 +2082,8 @@
         module: 'tracing',
         getPrompt: () => {
           const it = getCurrentLetterItem();
-          return it ? `čeká tu písmenko ${it.upper}` : 'čeká tu písmenko';
+          if (!it) return 'čeká tu písmenko';
+          return it.isDigit ? `čeká tu číslo ${it.word}` : `čeká tu písmenko ${it.upper}`;
         },
         highlightSelector: '#tracing-canvas'
       });

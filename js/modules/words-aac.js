@@ -734,10 +734,34 @@
     }
 
     if (chosenKey !== q.target.key) {
-      // Bezchybové učení pro PAS: žádné červené křížky ani bzučák, karta jen tiše zesvětlá
+      // Klidná PAS zpětná vazba: teplý dřevěný ťuk + 1× jemné zavrtění + pulz fotky nahoře (0 červených X)
       q.wrongKeys.add(chosenKey);
-      if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+      if (global.KlidnaAudio) {
+        if (typeof global.KlidnaAudio.playSoftNudge === 'function') global.KlidnaAudio.playSoftNudge();
+        else global.KlidnaAudio.playSoftTap();
+      }
       renderMatchStage();
+      const stage = document.getElementById('aac-match-stage');
+      if (stage && typeof stage.querySelector === 'function') {
+        const wrongBtn = stage.querySelector(`[data-aac-match-choice="${chosenKey}"]`);
+        if (wrongBtn && wrongBtn.classList) {
+          wrongBtn.classList.add('is-gentle-nope');
+          setTimeout(() => {
+            try { wrongBtn.classList.remove('is-gentle-nope'); } catch (_e) { /* ignore */ }
+          }, 320);
+        }
+      }
+      const srcEl = document.getElementById('btn-aac-match-source');
+      if (srcEl && srcEl.classList) {
+        srcEl.classList.remove('is-guide-highlight');
+        srcEl.classList.add('is-guide-highlight');
+        setTimeout(() => {
+          try { srcEl.classList.remove('is-guide-highlight'); } catch (_e) { /* ignore */ }
+        }, 1500);
+      }
+      if (q.wrongKeys.size === 2 && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
+        global.KlidnaAudio.speak('Podívej se ještě na fotku nahoře.', { kind: 'sentence', rate: 0.94 });
+      }
       return;
     }
 

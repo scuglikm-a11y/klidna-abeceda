@@ -4211,3 +4211,128 @@ body.hide-parent-tips #parent-tip-of-day {
   max-width: 26px;
   max-height: 26px;
 }
+
+/* ---------- 13. ETAPA 5.10: OBTAHOVÁNÍ VÝSLEDKU (0–9) & KLIDNÁ ZPĚTNÁ VAZBA PAS ---------- */
+.math-trace-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 4px auto 0;
+  padding: 10px 14px 12px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+  width: 100%;
+  max-width: 360px;
+  contain: content;
+}
+
+.math-trace-box.is-traced-done {
+  border-color: var(--sage, #5a8a6f);
+  background: var(--sage-soft, #edf5ef);
+}
+
+.math-trace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.math-trace-prompt {
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--primary);
+}
+
+.math-trace-canvas {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 280 / 210;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  background: #fcfbfa;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Montessori 5-rámeček množství nad číslicemi 0–9 v Opisování */
+.tracing-digit-qty {
+  display: grid;
+  grid-template-columns: repeat(5, 18px);
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  min-width: 72px;
+  min-height: 52px;
+}
+
+.tracing-digit-qty.is-single-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.tracing-digit-qty.is-zero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  color: var(--text-muted);
+  font-weight: 800;
+  font-size: 1.3rem;
+}
+
+.tracing-digit-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+}
+
+.tracing-digit-dot svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Klidná PAS zpětná vazba při omylu: 1× jemné zavrtění (0 červených X, 0 px posun layoutu) */
+@keyframes klidna-gentle-nope {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.is-gentle-nope {
+  animation: klidna-gentle-nope 260ms ease-in-out 1;
+}
+
+@keyframes klidna-guide-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 136, 76, 0); }
+  35%, 65% { box-shadow: 0 0 0 5px rgba(201, 136, 76, 0.34); }
+}
+
+.is-guide-highlight {
+  border-radius: var(--radius-md);
+  animation: klidna-guide-pulse 1.4s ease-in-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-gentle-nope,
+  .is-guide-highlight {
+    animation: none;
+  }
+  .is-guide-highlight {
+    outline: 3px solid rgba(201, 136, 76, 0.55);
+  }
+}

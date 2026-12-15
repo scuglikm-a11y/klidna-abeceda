@@ -42,11 +42,13 @@
     'jedenáct', 'dvanáct', 'třináct', 'čtrnáct', 'patnáct', 'šestnáct', 'sedmnáct', 'osmnáct', 'devatenáct', 'dvacet'
   ];
 
-  let currentProblem = null;   // { level, op, a, b, answer, choices, obj, solved, wrongChoices: Set, countedOrder: Map }
+  let currentProblem = null;   // { level, op, a, b, answer, choices, obj, solved, pickedRight, tracingActive, tracedDone, wrongChoices: Set, countedOrder: Map }
   let lastProblemKey = '';
   let sessionSolved = 0;
   let sessionCallback = null;  // architektonický háček pro Etapu 3.5 (Denní plán úkolů)
   let objectCycleIdx = 0;
+  let resultRailInstance = null;
+  let guideHighlightTimer = null;
 
   function getMathState() {
     const st = global.KlidnaStorage.getState();
@@ -60,6 +62,7 @@
         choiceCount: 4,
         choiceVisual: 'objects',
         showResultVisual: true,
+        traceResult: true,
         useCustomPhotos: true,
         showDotsHint: true,
         totalSolved: 0
@@ -72,6 +75,7 @@
     if (![3, 5, 10].includes(Number(st.math.goalCount))) st.math.goalCount = 5;
     if (!['objects', 'dots', 'number'].includes(st.math.choiceVisual)) st.math.choiceVisual = 'objects';
     if (typeof st.math.showResultVisual !== 'boolean') st.math.showResultVisual = true;
+    if (typeof st.math.traceResult !== 'boolean') st.math.traceResult = true;
     if (typeof st.math.useCustomPhotos !== 'boolean') st.math.useCustomPhotos = true;
     if (typeof st.math.showDotsHint !== 'boolean') st.math.showDotsHint = true;
     return st.math;
@@ -611,7 +615,7 @@
 
   function renderSolvedResultVisual(prob) {
     const ms = getMathState();
-    if (!prob || !prob.solved || ms.showResultVisual === false) return '';
+    if (!prob || (!prob.solved && !prob.pickedRight) || ms.showResultVisual === false) return '';
     if (prob.op === 'hands' || prob.level === 'numbers') return '';
     const n = Number(prob.answer) || 0;
     if (n <= 0 || n > 10) return '';
@@ -627,8 +631,9 @@
     const eq = document.getElementById('math-equation-row');
     if (!eq || !currentProblem) return;
     const p = currentProblem;
-    const slotCls = `math-answer-slot${p.solved ? ' is-solved' : ''}`;
-    const slotVal = p.solved ? String(p.answer) : '?';
+    const revealed = Boolean(p.solved || p.pickedRight);
+    const slotCls = `math-answer-slot${revealed ? ' is-solved' : ''}`;
+    const slotVal = revealed ? String(p.answer) : '?';
     const resultVis = renderSolvedResultVisual(p);
 
     if (p.op === 'hands') {
@@ -685,14 +690,54 @@
     }
   }
 
+  function destroyResultRail() {
+    if (resultRailInstance && typeof resultRailInstance.destroy === 'function') {
+      resultRailInstance.destroy();
+    }
+    resultRailInstance = null;
+  }
+
+  function shouldTraceResult(prob) {
+    const ms = getMathState();
+    if (ms.traceResult === false) return false;
+    if (!prob || prob.level === 'hands') return false;
+    if (!Number.isInteger(prob.answer) || prob.answer < 0 || prob.answer > 9) return false;
+    if (!global.KlidnaRailCanvas || typeof global.KlidnaRailCanvas.create !== 'function') return false;
+    const box = document.getElementById('math-trace-box');
+    const canvas = document.getElementById('math-trace-canvas');
+    return Boolean(box && canvas);
+  }
+
   function renderChoices() {
     const grid = document.getElementById('math-choices-grid');
+    const traceBox = document.getElementById('math-trace-box');
     if (!grid || !currentProblem) return;
     const p = currentProblem;
     if (p.level === 'hands') {
       grid.classList.add('hidden');
       grid.innerHTML = '';
+      if (traceBox) traceBox.classList.add('hidden');
       return;
+    }
+    if (p.tracingActive || p.tracedDone) {
+      grid.classList.add('hidden');
+      if (traceBox) {
+        traceBox.classList.remove('hidden');
+        traceBox.classList.toggle('is-traced-done', Boolean(p.tracedDone));
+        const promptEl = document.getElementById('math-trace-prompt');
+        if (promptEl) {
+          promptEl.textContent = p.tracedDone
+            ? `⭐ Skvělé! Číslo ${p.answer} je obtažené:`
+            : `✏️ Obtáhni číslo ${p.answer} prstem:`;
+        }
+        const demoBtn = document.getElementById('btn-math-trace-demo');
+        if (demoBtn) demoBtn.classList.toggle('hidden', Boolean(p.tracedDone));
+      }
+      return;
+    }
+    if (traceBox) {
+      traceBox.classList.add('hidden');
+      traceBox.classList.remove('is-traced-done');
     }
     grid.classList.remove('hidden');
     if (grid.dataset) grid.dataset.count = String(p.choices.length);
@@ -739,6 +784,8 @@
         <span>⭐ ${sessionSolved}/${goal} — Správně!</span>
         <button type="button" class="btn btn-sm btn-primary" data-math-action="next">Další příklad ${nextIco}</button>
       `;
+    } else if (p.tracingActive) {
+      statusBar.innerHTML = `<span>✏️ Výborně! Teď obtáhni číslo <strong>${p.answer}</strong> prstem.</span>`;
     } else if (p.wrongChoices.size > 0) {
       const tip = p.level === 'numbers'
         ? 'Zkus v klidu jiné číslo.'
@@ -883,11 +930,17 @@
       }
       setTimeout(() => {
         if (global.KlidnaRouter.getCurrent() === 'math' && currentProblem === solvedProb) {
-          speakSolvedEquation(solvedProb, finishSeriesAfterSpeech);
+          if (o.afterTrace && global.KlidnaAudio && typeof global.KlidnaAudio.speakSequence === 'function') {
+            const parts = buildSolvedSpeechParts(solvedProb);
+            const tail = parts.length > 1 ? parts.slice(1) : parts;
+            global.KlidnaAudio.speakSequence(tail, { pauseMs: 140, onDone: finishSeriesAfterSpeech });
+          } else {
+            speakSolvedEquation(solvedProb, finishSeriesAfterSpeech);
+          }
         } else {
           finishSeriesAfterSpeech();
         }
-      }, 260);
+      }, o.afterTrace ? 160 : 260);
     }
   }
 
@@ -932,15 +985,102 @@
     return true;
   }
 
-  function handleChoiceTap(val) {
+  function openResultTracing(prob) {
+    if (!prob || prob.solved || prob.tracingActive) return;
+    prob.pickedRight = true;
+    prob.tracingActive = true;
+    prob.tracedDone = false;
+
+    if (global.KlidnaAudio) {
+      global.KlidnaAudio.playGentleChime();
+      speakNumber(prob.answer);
+    }
+
+    renderEquation();
+    renderChoices();
+    renderStarBarAndStatus();
+
+    destroyResultRail();
+    const canvas = document.getElementById('math-trace-canvas');
+    if (canvas && global.KlidnaRailCanvas && typeof global.KlidnaRailCanvas.create === 'function') {
+      const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
+      const penColor = (st.tracing && st.tracing.penColor) ? st.tracing.penColor : '#3c5a6e';
+      const endGoalCue = !(st.tracing && st.tracing.endGoalCue === false);
+      const targetProb = prob;
+      resultRailInstance = global.KlidnaRailCanvas.create(canvas, {
+        char: String(prob.answer),
+        width: 280,
+        height: 210,
+        penColor,
+        endGoalCue,
+        onComplete: () => {
+          if (currentProblem === targetProb && targetProb.tracingActive && !targetProb.solved) {
+            finishTraceAndComplete();
+          }
+        }
+      });
+    }
+  }
+
+  function finishTraceAndComplete() {
     if (!currentProblem || currentProblem.solved) return;
+    currentProblem.tracingActive = false;
+    currentProblem.tracedDone = true;
+    completeCurrentProblem({ afterTrace: true });
+  }
+
+  function triggerWrongFeedback(val) {
+    if (global.KlidnaAudio) {
+      if (typeof global.KlidnaAudio.playSoftNudge === 'function') global.KlidnaAudio.playSoftNudge();
+      else global.KlidnaAudio.playSoftTap();
+    }
+    const grid = document.getElementById('math-choices-grid');
+    if (grid && typeof grid.querySelector === 'function') {
+      const wrongBtn = grid.querySelector(`[data-math-choice="${val}"]`);
+      if (wrongBtn && wrongBtn.classList) {
+        wrongBtn.classList.remove('is-gentle-nope');
+        wrongBtn.classList.add('is-gentle-nope');
+        setTimeout(() => {
+          try { wrongBtn.classList.remove('is-gentle-nope'); } catch (_e) { /* ignore */ }
+        }, 320);
+      }
+    }
+    const guideTarget = (currentProblem && currentProblem.level === 'numbers')
+      ? document.getElementById('math-equation-row')
+      : document.getElementById('math-visual-area');
+    if (guideTarget && guideTarget.classList) {
+      if (guideHighlightTimer) clearTimeout(guideHighlightTimer);
+      guideTarget.classList.remove('is-guide-highlight');
+      guideTarget.classList.add('is-guide-highlight');
+      guideHighlightTimer = setTimeout(() => {
+        guideHighlightTimer = null;
+        try { guideTarget.classList.remove('is-guide-highlight'); } catch (_e) { /* ignore */ }
+      }, 1500);
+    }
+    // Po 2. omylu u téhož příkladu klidná motivující pobídka hlasem (bez slova „špatně“)
+    if (currentProblem && currentProblem.wrongChoices.size === 2 && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
+      const prompt = currentProblem.level === 'numbers'
+        ? 'Zkus v klidu jiné číslo.'
+        : 'Zkus si obrázky spočítat prstem.';
+      global.KlidnaAudio.speak(prompt, { kind: 'sentence', rate: 0.94 });
+    }
+  }
+
+  function handleChoiceTap(val) {
+    if (!currentProblem || currentProblem.solved || currentProblem.tracingActive) return;
     if (currentProblem.wrongChoices.has(val)) return;
 
     if (val !== currentProblem.answer) {
-      // Bezchybové učení PAS: žádné červené X, žádný bzučák — jen tiché zesvětlení karty
+      // Klidná PAS zpětná vazba: teplý dřevěný ťuk + 1× jemné zavrtění + pulz obrázků nahoře (0 červených X)
       currentProblem.wrongChoices.add(val);
       renderChoices();
       renderStarBarAndStatus();
+      triggerWrongFeedback(val);
+      return;
+    }
+
+    if (shouldTraceResult(currentProblem)) {
+      openResultTracing(currentProblem);
       return;
     }
 
@@ -948,6 +1088,7 @@
   }
 
   function startNewProblem(shouldSpeak) {
+    destroyResultRail();
     generateProblem();
     renderAll();
     if (shouldSpeak) speakProblemPrompt(currentProblem);
@@ -964,6 +1105,7 @@
     if ([3, 5, 10].includes(Number(cfg.goalCount))) ms.goalCount = Number(cfg.goalCount);
     if ([2, 3, 4].includes(Number(cfg.choiceCount))) ms.choiceCount = Number(cfg.choiceCount);
     if (['objects', 'dots', 'number'].includes(cfg.choiceVisual)) ms.choiceVisual = cfg.choiceVisual;
+    if (typeof cfg.traceResult === 'boolean') ms.traceResult = cfg.traceResult;
     sessionSolved = 0;
     sessionCallback = typeof cfg.onComplete === 'function' ? cfg.onComplete : null;
     global.KlidnaStorage.save();
@@ -1133,6 +1275,15 @@
         else speakProblemPrompt(currentProblem);
       });
     }
+
+    const demoBtn = document.getElementById('btn-math-trace-demo');
+    if (demoBtn) {
+      demoBtn.addEventListener('click', () => {
+        if (resultRailInstance && typeof resultRailInstance.playDemo === 'function') {
+          resultRailInstance.playDemo();
+        }
+      });
+    }
   }
 
   function registerModuleDrawer() {
@@ -1146,11 +1297,35 @@
         const curChoices = getChoiceCount(ms);
         const curChoiceVis = ms.choiceVisual || 'objects';
         const curResVis = ms.showResultVisual !== false;
+        const curTraceRes = ms.traceResult !== false;
         const curGoal = [3, 5, 10].includes(Number(ms.goalCount)) ? Number(ms.goalCount) : 5;
         const curPhotos = ms.useCustomPhotos !== false;
         const curDots = ms.showDotsHint !== false;
 
         return [
+          {
+            id: 'math-trace-result',
+            type: 'segmented',
+            label: '✏️ Obtáhnout výsledek prstem (0–9)',
+            hint: 'Po výběru správného výsledku se dole otevře kolejnicové obtahování číslice. Pro čísla 10–20 pokračuje rovnou dál.',
+            visible: () => getMathState().level !== 'hands',
+            getValue: () => String(curTraceRes),
+            options: [
+              { value: 'true', label: 'Zapnuto (doporučeno)' },
+              { value: 'false', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.traceResult = val === 'true';
+              global.KlidnaStorage.save();
+              if (!st.traceResult && currentProblem && currentProblem.tracingActive) {
+                destroyResultRail();
+                currentProblem.tracingActive = false;
+                currentProblem.tracedDone = false;
+                completeCurrentProblem({ afterTrace: true });
+              }
+            }
+          },
           {
             id: 'math-choice-visual',
             type: 'segmented',
@@ -1307,6 +1482,11 @@
         }
       },
       onLeave: () => {
+        destroyResultRail();
+        if (guideHighlightTimer) {
+          clearTimeout(guideHighlightTimer);
+          guideHighlightTimer = null;
+        }
         if (global.KlidnaAudio) global.KlidnaAudio.stopAll();
       }
     });
@@ -1318,9 +1498,11 @@
     startNewProblem,
     handleHandsPlaceOne,
     handleHandsRemoveOne,
+    handleChoiceTap,
     formatCountPhrase,
     buildSolvedSpeechParts,
     renderChoiceVisualHtml,
+    getResultRail: () => resultRailInstance,
     getCurrentProblem: () => currentProblem
   };
 })(window);

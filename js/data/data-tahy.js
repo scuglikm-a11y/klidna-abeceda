@@ -451,8 +451,81 @@
     'ž': ['z', 'caron-lower']
   };
 
+  /* ---------- ŠKOLNÍ ČESKÉ ČÍSLICE (0–9) ----------
+     4 = školní otevřená dvoutahová | 7 = jednotahová bez přeškrtnutí */
+  const DIGITS_BASE = {
+    '0': () => [
+      arc(50, 51, 22, 31, -90, 270, 40)
+    ],
+    '1': () => [
+      poly([[33, 35], [53, 20], [53, 82]], 14)
+    ],
+    '2': () => [
+      joinPaths(
+        arc(50, 36, 22, 16, 200, 360, 18),
+        quad(72, 36, 70, 55, 28, 82, 20),
+        line(28, 82, 74, 82, 16)
+      )
+    ],
+    '3': () => [
+      joinPaths(
+        arc(48, 35, 21, 15, 205, 450, 22),
+        arc(48, 66, 23, 16, 270, 515, 24)
+      )
+    ],
+    '4': () => [
+      poly([[36, 20], [26, 58], [74, 58]], 14),
+      line(60, 24, 60, 82, 18)
+    ],
+    '5': () => [
+      joinPaths(
+        line(35, 20, 33.2, 52.0, 12),
+        arc(48, 65, 23, 17, 230, 515, 28)
+      ),
+      line(35, 20, 69, 20, 14)
+    ],
+    '6': () => [
+      joinPaths(
+        quad(66, 22, 34, 24, 28.1, 62.4, 20),
+        arc(50, 64, 22, 18, 185, 545, 34)
+      )
+    ],
+    '7': () => [
+      poly([[28, 20], [72, 20], [40, 82]], 16)
+    ],
+    '8': () => [
+      joinPaths(
+        arc(50, 35, 19, 15, -90, -270, 16),
+        arc(50, 66, 23, 16, -90, 90, 18),
+        arc(50, 66, 23, 16, 90, 270, 18),
+        arc(50, 35, 19, 15, 90, -90, 16)
+      )
+    ],
+    '9': () => [
+      joinPaths(
+        arc(50, 38, 22, 18, 0, -360, 34),
+        quad(72, 38, 70, 74, 34, 82, 20)
+      )
+    ]
+  };
+
+  const DIGITS_DATA = [
+    { id: 'num-0', upper: '0', lower: '0', word: 'Nula',  value: 0, isDigit: true },
+    { id: 'num-1', upper: '1', lower: '1', word: 'Jedna', value: 1, isDigit: true },
+    { id: 'num-2', upper: '2', lower: '2', word: 'Dva',   value: 2, isDigit: true },
+    { id: 'num-3', upper: '3', lower: '3', word: 'Tři',   value: 3, isDigit: true },
+    { id: 'num-4', upper: '4', lower: '4', word: 'Čtyři', value: 4, isDigit: true },
+    { id: 'num-5', upper: '5', lower: '5', word: 'Pět',   value: 5, isDigit: true },
+    { id: 'num-6', upper: '6', lower: '6', word: 'Šest',  value: 6, isDigit: true },
+    { id: 'num-7', upper: '7', lower: '7', word: 'Sedm',  value: 7, isDigit: true },
+    { id: 'num-8', upper: '8', lower: '8', word: 'Osm',   value: 8, isDigit: true },
+    { id: 'num-9', upper: '9', lower: '9', word: 'Devět', value: 9, isDigit: true }
+  ];
+
   function getNormalizedStrokes(charStr) {
     const key = String(charStr || 'A').trim();
+
+    if (DIGITS_BASE[key]) return DIGITS_BASE[key]();
 
     if (key === 'CH') {
       const cStrokes = transformStrokes(UPPER_BASE.C(), 0.56, 2);
@@ -559,6 +632,7 @@
     });
   }
 
+  global.DIGITS_DATA = DIGITS_DATA;
   global.LETTER_STROKES_API = {
     getLetterStrokes,
     getNormalizedStrokes
