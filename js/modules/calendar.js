@@ -397,8 +397,20 @@
 
   function renderAll() {
     renderTopControls();
-    if (mode === 'overview') renderOverview();
-    else renderPractice();
+    if (mode === 'overview') {
+      renderOverview();
+      // Ranní přehled je klidný rituál bez tlaku -> hlídač vždy vypnout
+      if (global.KlidnaNudge) global.KlidnaNudge.disarm();
+    } else {
+      renderPractice();
+      if (global.KlidnaNudge) {
+        global.KlidnaNudge.arm({
+          module: 'calendar',
+          getPrompt: () => (currentQuestion && currentQuestion.promptSpeech) ? currentQuestion.promptSpeech : 'najdeme správnou odpověď?',
+          highlightSelector: '#cal-practice-axis'
+        });
+      }
+    }
   }
 
   /* ---------- Interakce procvičování (bezchybové + KlidnaStarGoal) ---------- */

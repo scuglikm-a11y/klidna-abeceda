@@ -222,15 +222,22 @@
     return entry ? entry.dataUrl : '';
   }
 
-  /* ---------- Režim zobrazení (📸 Fotka → 📸+🎨 Můstek → 🎨 Piktogram) ---------- */
+  function getAllImageKeys() {
+    return Array.from(imageCache.keys());
+  }
+
+  /* ---------- Režim zobrazení (4stupňový žebřík: 📸 → 📸+🎨 → 🎨+📸 → 🎨) ---------- */
+
+  const DISPLAY_MODES = ['photo', 'bridge', 'bridge_reverse', 'svg'];
+  const PROMOTE_THRESHOLD = 15; // Tiché doporučení rodiči po 15 použitích (nikdy nemění samo!)
 
   function getCardDisplayMode(rawKey) {
     const key = normalizeKey(rawKey);
     const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
     const modes = (st && st.aac && st.aac.cardModes) ? st.aac.cardModes : {};
     const specific = key ? modes[key] : '';
-    if (['photo', 'bridge', 'svg'].includes(specific)) return specific;
-    const defMode = (st && st.aac && ['photo', 'bridge', 'svg'].includes(st.aac.defaultDisplayMode))
+    if (DISPLAY_MODES.includes(specific)) return specific;
+    const defMode = (st && st.aac && DISPLAY_MODES.includes(st.aac.defaultDisplayMode))
       ? st.aac.defaultDisplayMode
       : 'bridge';
     return defMode;
@@ -238,11 +245,11 @@
 
   function setCardDisplayMode(rawKey, mode) {
     const key = normalizeKey(rawKey);
-    if (!key || !['photo', 'bridge', 'svg'].includes(mode)) return;
+    if (!key || !DISPLAY_MODES.includes(mode)) return;
     if (!global.KlidnaStorage) return;
     const st = global.KlidnaStorage.getState();
     if (!st.aac || typeof st.aac !== 'object') {
-      st.aac = { density: 'classic', showSentenceBar: true, defaultDisplayMode: 'bridge', cardModes: {}, hiddenIds: [] };
+      st.aac = { density: 'classic', showSentenceBar: true, defaultDisplayMode: 'bridge', cardModes: {}, cardUsage: {} };
     }
     if (!st.aac.cardModes || typeof st.aac.cardModes !== 'object') st.aac.cardModes = {};
     st.aac.cardModes[key] = mode;
@@ -250,11 +257,52 @@
     notifyChange({ type: 'mode-changed', key, mode });
   }
 
+  function getNextDisplayMode(mode) {
+    const idx = DISPLAY_MODES.indexOf(mode);
+    if (idx < 0 || idx >= DISPLAY_MODES.length - 1) return null;
+    return DISPLAY_MODES[idx + 1];
+  }
+
+  function getCardUsage(rawKey) {
+    const key = normalizeKey(rawKey);
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
+    if (!key || !st || !st.aac || !st.aac.cardUsage) return 0;
+    return Math.max(0, Math.floor(Number(st.aac.cardUsage[key]) || 0));
+  }
+
+  function recordCardUsage(rawKey, delta) {
+    const key = normalizeKey(rawKey);
+    if (!key || !global.KlidnaStorage) return 0;
+    // Zaznamenáváme jen u karet, které mají vlastní fotku (pro Žebřík abstrakce)
+    if (!hasImage(key)) return 0;
+    const st = global.KlidnaStorage.getState();
+    if (!st.aac || typeof st.aac !== 'object') {
+      st.aac = { density: 'classic', showSentenceBar: true, defaultDisplayMode: 'bridge', cardModes: {}, cardUsage: {} };
+    }
+    if (!st.aac.cardUsage || typeof st.aac.cardUsage !== 'object') st.aac.cardUsage = {};
+    const step = Number.isFinite(Number(delta)) ? Math.max(1, Math.floor(Number(delta))) : 1;
+    const nextVal = Math.min(9999, (Math.floor(Number(st.aac.cardUsage[key]) || 0)) + step);
+    st.aac.cardUsage[key] = nextVal;
+    global.KlidnaStorage.save();
+    return nextVal;
+  }
+
+  function resetCardUsage(rawKey) {
+    const key = normalizeKey(rawKey);
+    if (!key || !global.KlidnaStorage) return;
+    const st = global.KlidnaStorage.getState();
+    if (st && st.aac && st.aac.cardUsage && key in st.aac.cardUsage) {
+      delete st.aac.cardUsage[key];
+      global.KlidnaStorage.save();
+    }
+  }
+
   /**
    * Synchronní vykreslení vizuálu karty napříč všemi moduly:
    * - bez vlastní fotky -> vrátí fallbackSvg
-   * - s fotkou + režim 'photo' -> jen fotka
-   * - s fotkou + režim 'bridge' -> fotka + malý kulatý odznak s fallbackSvg (Fading můstek!)
+   * - s fotkou + 'photo' -> jen fotka
+   * - s fotkou + 'bridge' -> velká fotka + malý kulatý odznak fallbackSvg
+   * - s fotkou + 'bridge_reverse' -> velký fallbackSvg + malá kulatá fotka v rohu (Obrácený můstek!)
    * - režim 'svg' -> vrátí fallbackSvg (pokud existuje), jinak fotku
    */
   function renderVisualHtml(rawKey, fallbackSvg, opts) {
@@ -271,7 +319,14 @@
       return safeSvg;
     }
 
-    const imgHtml = `<img class="card-custom-photo" src="${imgUrl}" alt="" draggable="false">`;
+    const imgClass = options.imgClass ? `card-custom-photo ${options.imgClass}` : 'card-custom-photo';
+    const imgHtml = `<img class="${imgClass}" src="${imgUrl}" alt="" draggable="false">`;
+
+    if (mode === 'bridge_reverse' && safeSvg) {
+      if (options.noBridgeBadge) return safeSvg;
+      return `<span class="card-visual-bridge card-visual-bridge-rev"><span class="card-bridge-svg-main" aria-hidden="true">${safeSvg}</span><span class="card-bridge-photo-badge" aria-hidden="true"><img src="${imgUrl}" alt="" draggable="false"></span></span>`;
+    }
+
     if (mode === 'bridge' && safeSvg && !options.noBridgeBadge) {
       return `<span class="card-visual-bridge">${imgHtml}<span class="card-bridge-badge" aria-hidden="true">${safeSvg}</span></span>`;
     }
@@ -570,8 +625,15 @@
     deleteImage,
     hasImage,
     getImageUrl,
+    getAllImageKeys,
+    DISPLAY_MODES,
+    PROMOTE_THRESHOLD,
     getCardDisplayMode,
     setCardDisplayMode,
+    getNextDisplayMode,
+    getCardUsage,
+    recordCardUsage,
+    resetCardUsage,
     renderVisualHtml,
     normalizeAndEncodeWav,
     normalizeRecordedBlob,

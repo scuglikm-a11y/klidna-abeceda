@@ -32,6 +32,10 @@
       parentGateEnabled: true,
       showParentTips: true,
       rewardStyle: 'pas',        // 'calm' (🌿 Tichá) | 'pas' (⭐ Veselá PAS) | 'playful' (🎉 Hravá)
+      nudge: {
+        delaySec: 0,             // 0 = vypnuto | 30 | 45 | 60 (Etapa 5.4: Klidný návrat k úkolu)
+        mode: 'voice'            // 'tone' (🔔 jen tón) | 'voice' (🗣 klidný hlas se jménem)
+      },
       childName: '',
       visibleModules: {
         sentences: true,
@@ -54,6 +58,7 @@
         starGoalCount: 0,
         showChildEraser: false,     // false = dítě nesmaže slovo gumou ani odlepením tahem dolů (Zero Temptation)
         showPictures: true,
+        pictureMode: 'always',      // 'always' (🖼 Vždy) | 'peek' (👁 Jen po ťuknutí) | 'off' (Vypnuto)
         colorVowels: true,
         keyboardLayout: 'az',     // 'az' | 'qwerty'
         letterCase: 'upper',      // 'upper' | 'lower'
@@ -82,13 +87,15 @@
         completedCounts: {},      // { id: počet obtažení }
         completedIds: []          // udržováno pro zpětnou kompatibilitu
       },
-      // Nastavení modulu Jednoduchá matematika + a - (Etapa 3)
+      // Nastavení modulu Jednoduchá matematika + a - (Etapa 3 + 5.6 + 5.7)
       math: {
-        level: 'visual',          // 'count' | 'visual' | 'numbers'
+        level: 'visual',          // 'hands' (0 1:1) | 'count' | 'visual' | 'numbers'
+        handsOp: 'fill',          // 'fill' (Na místa) | 'add' (+ Přidej) | 'sub' (− Dej pryč)
         range: 5,                 // 5 | 10 | 20
         op: 'add',                // 'add' | 'sub' | 'mix'
         goalCount: 5,             // 3 | 5 | 10 (TEACCH přesýpací hvězdičky)
         choiceCount: 4,           // 2 | 3 | 4 (Field Size — počet možností odpovědí)
+        useCustomPhotos: true,    // true = v Úrovni 0, 1 a 2 míchá i vlastní fotky z CardStudia (bez rohového šumu)
         showDotsHint: true,       // Fading vypínač pomocných teček v Úrovni 3
         totalSolved: 0
       },
@@ -102,12 +109,17 @@
         rewardLabel: '',
         savedRoutines: []
       },
-      // Nastavení modulu Slova & AAK komunikátor + CardStudio (Etapa 4)
+      // Nastavení modulu Slova & AAK komunikátor + CardStudio (Etapa 4 + 5.3 + 5.5)
       aac: {
         density: 'classic',          // 'start' (6 jádro) | 'classic' (12 jádro)
         showSentenceBar: true,       // true = proužek věty [JÁ][CHCI][___], false = jen okamžité čtení
-        defaultDisplayMode: 'bridge',// 'photo' | 'bridge' | 'svg'
-        cardModes: {}                // { 'word:hrnek': 'photo' | 'bridge' | 'svg' }
+        hideFringeFolders: false,    // true = maskování spodních složek („Jen jádro“) bez posunu horních karet
+        defaultDisplayMode: 'bridge',// 'photo' | 'bridge' | 'bridge_reverse' | 'svg'
+        cardModes: {},               // { 'word:hrnek': 'photo' | 'bridge' | 'bridge_reverse' | 'svg' }
+        cardUsage: {},               // { 'word:hrnek': počet úspěšných použití pro tiché doporučení posunu }
+        matchChoiceCount: 3,         // 2 | 3 | 4 (Field Size pro 🔗 Fotka → Symbol)
+        matchGoalCount: 3,           // 3 | 5 (TEACCH přesýpací hvězdičky pro 🔗 Fotka → Symbol)
+        matchRequireTapPhoto: true   // true = Differential Observing Response (nejdřív klepni na fotku nahoře)
       },
       // Nastavení modulu 📅 Čas, dny a rok (Etapa 4.5)
       calendar: {
@@ -130,7 +142,7 @@
 
   function sanitizeMissionStep(step, idx) {
     if (!step || typeof step !== 'object') return null;
-    const mod = ['tracing', 'math', 'sentences', 'calendar'].includes(step.module) ? step.module : null;
+    const mod = ['tracing', 'math', 'sentences', 'calendar', 'match'].includes(step.module) ? step.module : null;
     if (!mod) return null;
     const id = (typeof step.id === 'string' && step.id.trim()) ? step.id.trim().slice(0, 24) : `ms-${Date.now()}-${idx}`;
 
@@ -138,19 +150,28 @@
       const letterId = (typeof step.letterId === 'string' && step.letterId.trim()) ? step.letterId.trim().slice(0, 8) : 'a';
       const letterCase = step.letterCase === 'lower' ? 'lower' : 'upper';
       const count = [1, 2, 3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
-      return { id, module: 'tracing', letterId, letterCase, count };
+      const layoutMode = step.layoutMode === 'row' ? 'row' : 'single';
+      return { id, module: 'tracing', letterId, letterCase, count, layoutMode };
     }
     if (mod === 'math') {
-      const level = ['count', 'visual', 'numbers'].includes(step.level) ? step.level : 'visual';
+      const level = ['hands', 'count', 'visual', 'numbers'].includes(step.level) ? step.level : 'visual';
+      const handsOp = ['fill', 'add', 'sub'].includes(step.handsOp) ? step.handsOp : 'fill';
       const range = [5, 10, 20].includes(Number(step.range)) ? Number(step.range) : 5;
       const op = ['add', 'sub', 'mix'].includes(step.op) ? step.op : 'add';
       const count = [3, 5, 10].includes(Number(step.count)) ? Number(step.count) : 3;
-      return { id, module: 'math', level, range, op, count };
+      const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
+      return { id, module: 'math', level, handsOp, range, op, count, choiceCount };
     }
     if (mod === 'calendar') {
       const level = ['days', 'seasons', 'months'].includes(step.level) ? step.level : 'days';
       const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
-      return { id, module: 'calendar', level, count };
+      const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
+      return { id, module: 'calendar', level, count, choiceCount };
+    }
+    if (mod === 'match') {
+      const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+      const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 3;
+      return { id, module: 'match', count, choiceCount };
     }
     const prompt = typeof step.prompt === 'string' ? step.prompt.trim().slice(0, 24) : '';
     const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
@@ -198,6 +219,15 @@
       next.letterPronunciation = raw.letterPronunciation;
     }
     if (typeof raw.parentGateEnabled === 'boolean') next.parentGateEnabled = raw.parentGateEnabled;
+    if (typeof raw.showParentTips === 'boolean') next.showParentTips = raw.showParentTips;
+    if (typeof raw.rewardStyle === 'string' && ['calm', 'pas', 'playful'].includes(raw.rewardStyle)) {
+      next.rewardStyle = raw.rewardStyle;
+    }
+    if (raw.nudge && typeof raw.nudge === 'object') {
+      const d = Number(raw.nudge.delaySec);
+      if ([0, 30, 45, 60].includes(d)) next.nudge.delaySec = d;
+      if (raw.nudge.mode === 'tone' || raw.nudge.mode === 'voice') next.nudge.mode = raw.nudge.mode;
+    }
     if (typeof raw.childName === 'string') next.childName = raw.childName.trim().slice(0, 24);
 
     if (raw.visibleModules && typeof raw.visibleModules === 'object') {
@@ -239,7 +269,14 @@
       if (Number.isFinite(Number(s.starGoalCount)) && Number(s.starGoalCount) >= 0) {
         next.sentences.starGoalCount = Math.min(20, Math.floor(Number(s.starGoalCount)));
       }
-      if (typeof s.showPictures === 'boolean') next.sentences.showPictures = s.showPictures;
+      if (typeof s.showChildEraser === 'boolean') next.sentences.showChildEraser = s.showChildEraser;
+      if (['always', 'peek', 'off'].includes(s.pictureMode)) {
+        next.sentences.pictureMode = s.pictureMode;
+        next.sentences.showPictures = s.pictureMode !== 'off';
+      } else if (typeof s.showPictures === 'boolean') {
+        next.sentences.showPictures = s.showPictures;
+        next.sentences.pictureMode = s.showPictures ? 'always' : 'off';
+      }
       if (typeof s.colorVowels === 'boolean') next.sentences.colorVowels = s.colorVowels;
       if (['az', 'qwerty'].includes(s.keyboardLayout)) next.sentences.keyboardLayout = s.keyboardLayout;
       if (['upper', 'lower'].includes(s.letterCase)) next.sentences.letterCase = s.letterCase;
@@ -263,6 +300,7 @@
       if (typeof tr.penColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(tr.penColor)) next.tracing.penColor = tr.penColor;
       if (typeof tr.customPenColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(tr.customPenColor)) next.tracing.customPenColor = tr.customPenColor;
       if (typeof tr.endGoalCue === 'boolean') next.tracing.endGoalCue = tr.endGoalCue;
+      if (['single', 'row'].includes(tr.layoutMode)) next.tracing.layoutMode = tr.layoutMode;
       if ([1, 2, 3, 5].includes(Number(tr.targetStars))) next.tracing.targetStars = Number(tr.targetStars);
 
       const counts = {};
@@ -286,10 +324,13 @@
 
     if (raw.math && typeof raw.math === 'object') {
       const m = raw.math;
-      if (['count', 'visual', 'numbers'].includes(m.level)) next.math.level = m.level;
+      if (['hands', 'count', 'visual', 'numbers'].includes(m.level)) next.math.level = m.level;
+      if (['fill', 'add', 'sub'].includes(m.handsOp)) next.math.handsOp = m.handsOp;
       if ([5, 10, 20].includes(Number(m.range))) next.math.range = Number(m.range);
       if (['add', 'sub', 'mix'].includes(m.op)) next.math.op = m.op;
       if ([3, 5, 10].includes(Number(m.goalCount))) next.math.goalCount = Number(m.goalCount);
+      if ([2, 3, 4].includes(Number(m.choiceCount))) next.math.choiceCount = Number(m.choiceCount);
+      if (typeof m.useCustomPhotos === 'boolean') next.math.useCustomPhotos = m.useCustomPhotos;
       if (typeof m.showDotsHint === 'boolean') next.math.showDotsHint = m.showDotsHint;
       if (Number.isFinite(Number(m.totalSolved)) && Number(m.totalSolved) >= 0) {
         next.math.totalSolved = Math.min(99999, Math.floor(Number(m.totalSolved)));
@@ -327,21 +368,36 @@
 
     if (raw.aac && typeof raw.aac === 'object') {
       const a = raw.aac;
+      const validModes = ['photo', 'bridge', 'bridge_reverse', 'svg'];
       if (['start', 'classic'].includes(a.density)) next.aac.density = a.density;
       if (typeof a.showSentenceBar === 'boolean') next.aac.showSentenceBar = a.showSentenceBar;
-      if (['photo', 'bridge', 'svg'].includes(a.defaultDisplayMode)) {
+      if (typeof a.hideFringeFolders === 'boolean') next.aac.hideFringeFolders = a.hideFringeFolders;
+      if (validModes.includes(a.defaultDisplayMode)) {
         next.aac.defaultDisplayMode = a.defaultDisplayMode;
       }
       if (a.cardModes && typeof a.cardModes === 'object' && !Array.isArray(a.cardModes)) {
         const cleanModes = {};
         Object.keys(a.cardModes).slice(0, 300).forEach((k) => {
           const v = a.cardModes[k];
-          if (typeof k === 'string' && k.length <= 48 && ['photo', 'bridge', 'svg'].includes(v)) {
+          if (typeof k === 'string' && k.length <= 48 && validModes.includes(v)) {
             cleanModes[k] = v;
           }
         });
         next.aac.cardModes = cleanModes;
       }
+      if (a.cardUsage && typeof a.cardUsage === 'object' && !Array.isArray(a.cardUsage)) {
+        const cleanUsage = {};
+        Object.keys(a.cardUsage).slice(0, 300).forEach((k) => {
+          const v = Math.floor(Number(a.cardUsage[k]) || 0);
+          if (typeof k === 'string' && k.length <= 48 && v > 0) {
+            cleanUsage[k] = Math.min(9999, v);
+          }
+        });
+        next.aac.cardUsage = cleanUsage;
+      }
+      if ([2, 3, 4].includes(Number(a.matchChoiceCount))) next.aac.matchChoiceCount = Number(a.matchChoiceCount);
+      if ([3, 5].includes(Number(a.matchGoalCount))) next.aac.matchGoalCount = Number(a.matchGoalCount);
+      if (typeof a.matchRequireTapPhoto === 'boolean') next.aac.matchRequireTapPhoto = a.matchRequireTapPhoto;
     }
 
     if (raw.calendar && typeof raw.calendar === 'object') {
@@ -350,6 +406,7 @@
       if (typeof c.showMonths === 'boolean') next.calendar.showMonths = c.showMonths;
       if (['days', 'seasons', 'months'].includes(c.level)) next.calendar.level = c.level;
       if ([3, 5].includes(Number(c.goalCount))) next.calendar.goalCount = Number(c.goalCount);
+      if ([2, 3, 4].includes(Number(c.choiceCount))) next.calendar.choiceCount = Number(c.choiceCount);
     }
 
     if (Array.isArray(raw.customWords)) {

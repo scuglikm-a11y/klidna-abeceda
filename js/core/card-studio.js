@@ -124,11 +124,12 @@
               </div>
 
               <div class="cs-section" id="cs-mode-section">
-                <span class="cs-label">2. Přechod od fotky k symbolu (Fading)</span>
+                <span class="cs-label">2. Přechod od fotky k symbolu (4stupňový žebřík)</span>
                 <div class="segmented" id="cs-seg-mode">
                   <button type="button" class="seg-btn" data-cs-mode="photo">📸 Fotka</button>
                   <button type="button" class="seg-btn" data-cs-mode="bridge">📸+🎨 Můstek</button>
-                  <button type="button" class="seg-btn" data-cs-mode="svg">🎨 Piktogram</button>
+                  <button type="button" class="seg-btn" data-cs-mode="bridge_reverse">🎨+📸 Obrácený</button>
+                  <button type="button" class="seg-btn" data-cs-mode="svg">🎨 Symbol</button>
                 </div>
               </div>
 
@@ -185,17 +186,18 @@
     ctx.clearRect(0, 0, CROP_SIZE, CROP_SIZE);
 
     const hasPhoto = Boolean(cropImg);
-    if (fallbackEl) fallbackEl.classList.toggle('hidden', hasPhoto);
+    const hasSvg = Boolean(session && session.fallbackSvg);
+    const mode = getSelectedDisplayMode();
     if (zoomRow) zoomRow.classList.toggle('hidden', !hasPhoto);
 
-    const mode = getSelectedDisplayMode();
-    if (bridgeEl) {
-      const showBridge = hasPhoto && mode === 'bridge' && session && session.fallbackSvg;
-      bridgeEl.classList.toggle('hidden', !showBridge);
-      if (showBridge) bridgeEl.innerHTML = session.fallbackSvg;
+    if (!hasPhoto) {
+      if (fallbackEl) fallbackEl.classList.toggle('hidden', false);
+      if (bridgeEl) {
+        bridgeEl.classList.add('hidden');
+        bridgeEl.classList.remove('is-photo-badge');
+      }
+      return;
     }
-
-    if (!hasPhoto) return;
 
     const iw = cropImg.naturalWidth || cropImg.width || 1;
     const ih = cropImg.naturalHeight || cropImg.height || 1;
@@ -221,10 +223,33 @@
     ctx.drawImage(cropImg, dx, dy, drawW, drawH);
     ctx.restore();
 
-    if (mode === 'svg' && session && session.fallbackSvg) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    if (mode === 'bridge_reverse' && hasSvg) {
+      let thumbUrl = '';
+      try { thumbUrl = canvas.toDataURL('image/jpeg', 0.72); } catch (err) { thumbUrl = ''; }
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
       ctx.fillRect(0, 0, CROP_SIZE, CROP_SIZE);
       if (fallbackEl) fallbackEl.classList.remove('hidden');
+      if (bridgeEl) {
+        bridgeEl.classList.remove('hidden');
+        bridgeEl.classList.add('is-photo-badge');
+        bridgeEl.innerHTML = thumbUrl ? `<img src="${thumbUrl}" alt="" draggable="false">` : '';
+      }
+    } else if (mode === 'svg' && hasSvg) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.fillRect(0, 0, CROP_SIZE, CROP_SIZE);
+      if (fallbackEl) fallbackEl.classList.remove('hidden');
+      if (bridgeEl) {
+        bridgeEl.classList.add('hidden');
+        bridgeEl.classList.remove('is-photo-badge');
+      }
+    } else {
+      if (fallbackEl) fallbackEl.classList.add('hidden');
+      if (bridgeEl) {
+        const showBridge = mode === 'bridge' && hasSvg;
+        bridgeEl.classList.toggle('hidden', !showBridge);
+        bridgeEl.classList.remove('is-photo-badge');
+        if (showBridge) bridgeEl.innerHTML = session.fallbackSvg;
+      }
     }
   }
 

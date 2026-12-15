@@ -43,11 +43,24 @@
 
   let activeFolder = 'Jídlo';
   let editMode = false;
+  let aacViewMode = 'comm'; // 'comm' (🗣 Komunikátor) | 'match' (🔗 Fotka → Symbol)
   let sentenceItems = []; // [{ key, slovo, role, svg }]
   let lastTapKey = '';
   let lastTapTime = 0;
+  let lastObserveHintTime = 0;
   let isSpeakingSentence = false;
   let catalogCache = null; // { coreCards, byFolder, svgByKey }
+
+  // Stav tréninku 🔗 Fotka → Symbol (Matching-to-Sample, Etapa 5.3)
+  let matchState = {
+    goalCount: 3,
+    solved: 0,
+    choiceCount: 3,
+    currentQ: null, // { target, choices: [], wrongKeys: Set, solved: false }
+    lastKey: '',
+    onComplete: null,
+    advanceTimer: null
+  };
 
   function getAacState() {
     const st = global.KlidnaStorage.getState();
@@ -328,7 +341,11 @@
     const editBtn = document.getElementById('btn-aac-edit-mode');
     if (editBtn) {
       editBtn.setAttribute('aria-pressed', editMode ? 'true' : 'false');
-      editBtn.textContent = editMode ? '✓ Hotovo (ukončit úpravy)' : '📷 Upravit / přidat karty';
+      if (global.KlidnaIcons) {
+        global.KlidnaIcons.setButton(editBtn, editMode ? 'check' : 'camera', editMode ? 'Hotovo (ukončit úpravy)' : 'Upravit / přidat karty');
+      } else {
+        editBtn.textContent = editMode ? '✓ Hotovo (ukončit úpravy)' : '📷 Upravit / přidat karty';
+      }
     }
     const densSeg = document.getElementById('aac-density-seg');
     if (densSeg) {
@@ -340,6 +357,12 @@
     if (barToggle) {
       barToggle.setAttribute('aria-pressed', st.showSentenceBar ? 'true' : 'false');
       barToggle.textContent = st.showSentenceBar ? 'Proužek věty: Zap' : 'Proužek věty: Vyp';
+    }
+    const fringeToggle = document.getElementById('btn-aac-toggle-fringe');
+    if (fringeToggle) {
+      const hidden = Boolean(st.hideFringeFolders);
+      fringeToggle.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+      fringeToggle.textContent = hidden ? 'Složky: Vyp (jen jádro)' : 'Složky: Zap';
     }
   }
 
@@ -431,10 +454,376 @@
 
   function renderAll() {
     renderTopToolbar();
+    const isMatch = aacViewMode === 'match';
+    document.querySelectorAll('#aac-mode-seg [data-aac-view-mode]').forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.aacViewMode === aacViewMode ? 'true' : 'false');
+    });
+    const commStage = document.getElementById('aac-comm-stage');
+    const matchStage = document.getElementById('aac-match-stage');
+    if (commStage) commStage.classList.toggle('hidden', isMatch);
+    if (matchStage) matchStage.classList.toggle('hidden', !isMatch);
+
+    // Tlačítka specifická jen pro komunikátor schováme v režimu tréninku (čistý prostor)
+    const editBtn = document.getElementById('btn-aac-edit-mode');
+    const stripBtn = document.getElementById('btn-aac-toggle-strip');
+    const fringeBtn = document.getElementById('btn-aac-toggle-fringe');
+    const densSeg = document.getElementById('aac-density-seg');
+    if (editBtn) editBtn.classList.toggle('hidden', isMatch);
+    if (stripBtn) stripBtn.classList.toggle('hidden', isMatch);
+    if (fringeBtn) fringeBtn.classList.toggle('hidden', isMatch);
+    if (densSeg) densSeg.classList.toggle('hidden', isMatch);
+
+    if (isMatch) {
+      renderMatchStage();
+      if (global.KlidnaNudge) {
+        if (getMatchableCards().length >= 2) {
+          global.KlidnaNudge.arm({
+            module: 'match',
+            getPrompt: () => 'spojíme fotku se správným obrázkem?',
+            highlightSelector: '#aac-match-target-slot'
+          });
+        } else {
+          global.KlidnaNudge.disarm();
+        }
+      }
+      return;
+    }
+
+    // Tvrdé PAS pravidlo: v AAK komunikátoru NIKDY nepřipomínat ani nezkoušet!
+    if (global.KlidnaNudge) global.KlidnaNudge.disarm();
+
     renderSentenceStrip();
     renderCoreGrid();
-    renderFolderTabs();
-    renderFringeGrid();
+    const st = getAacState();
+    const fringePanel = document.getElementById('aac-fringe-panel');
+    const hideFringe = Boolean(st.hideFringeFolders);
+    if (fringePanel) fringePanel.classList.toggle('hidden', hideFringe);
+    if (!hideFringe) {
+      renderFolderTabs();
+      renderFringeGrid();
+    }
+  }
+
+  /* ---------- Trénink 🔗 Fotka → Symbol (Matching-to-Sample, Etapa 5.3) ---------- */
+
+  function getMatchableCards() {
+    if (!global.KlidnaMedia) return [];
+    const cat = getCatalog();
+    const out = [];
+    cat.svgByKey.forEach((entry, key) => {
+      if (entry && entry.svg && global.KlidnaMedia.hasImage(key)) {
+        out.push({ key, slovo: entry.slovo, svg: entry.svg, role: entry.role || 'noun' });
+      }
+    });
+    return out;
+  }
+
+  function shuffleArr(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function generateMatchQuestion() {
+    const matchable = getMatchableCards();
+    if (matchable.length < 2) {
+      matchState.currentQ = null;
+      return null;
+    }
+    const candidates = matchable.length > 1
+      ? matchable.filter((c) => c.key !== matchState.lastKey)
+      : matchable;
+    const target = candidates[Math.floor(Math.random() * candidates.length)] || matchable[0];
+    matchState.lastKey = target.key;
+
+    const st = getAacState();
+    const desired = [2, 3, 4].includes(Number(matchState.choiceCount))
+      ? Number(matchState.choiceCount)
+      : ([2, 3, 4].includes(Number(st.matchChoiceCount)) ? Number(st.matchChoiceCount) : 3);
+
+    const choices = [target];
+    const usedKeys = new Set([target.key]);
+
+    // Přednostně ostatní vyfocené karty, zbytek bezpečně doplníme ze známých SVG slov
+    const otherMatchable = shuffleArr(matchable.filter((c) => !usedKeys.has(c.key)));
+    for (let i = 0; i < otherMatchable.length && choices.length < desired; i++) {
+      choices.push(otherMatchable[i]);
+      usedKeys.add(otherMatchable[i].key);
+    }
+
+    if (choices.length < desired) {
+      const cat = getCatalog();
+      const pool = [];
+      cat.svgByKey.forEach((entry, key) => {
+        if (!usedKeys.has(key) && entry && entry.svg) {
+          pool.push({ key, slovo: entry.slovo, svg: entry.svg, role: entry.role || 'noun' });
+        }
+      });
+      const extra = shuffleArr(pool);
+      for (let i = 0; i < extra.length && choices.length < desired; i++) {
+        choices.push(extra[i]);
+        usedKeys.add(extra[i].key);
+      }
+    }
+
+    const requireTap = st.matchRequireTapPhoto !== false;
+    matchState.currentQ = {
+      target,
+      choices: shuffleArr(choices),
+      wrongKeys: new Set(),
+      observed: !requireTap,
+      solved: false
+    };
+    return matchState.currentQ;
+  }
+
+  function speakMatchPrompt() {
+    if (!matchState.currentQ || !matchState.currentQ.target) return;
+    const t = matchState.currentQ.target;
+    if (global.KlidnaMedia) {
+      global.KlidnaMedia.playCardVoice(t.key, t.slovo, { kind: 'word' });
+    }
+  }
+
+  function renderMatchStage() {
+    const bodyEl = document.getElementById('aac-match-body');
+    const starEl = document.getElementById('aac-match-star-bar');
+    const statusEl = document.getElementById('aac-match-status-bar');
+    if (!bodyEl) return;
+
+    const { escapeHtml } = global.KlidnaI18n;
+    const st = getAacState();
+    const curCh = [2, 3, 4].includes(Number(matchState.choiceCount))
+      ? Number(matchState.choiceCount)
+      : ([2, 3, 4].includes(Number(st.matchChoiceCount)) ? Number(st.matchChoiceCount) : 3);
+    matchState.choiceCount = curCh;
+
+    document.querySelectorAll('#aac-match-choices-seg [data-match-ch]').forEach((b) => {
+      b.setAttribute('aria-pressed', Number(b.dataset.matchCh) === curCh ? 'true' : 'false');
+    });
+    const obsBtn = document.getElementById('btn-aac-match-observe');
+    if (obsBtn) {
+      const req = st.matchRequireTapPhoto !== false;
+      obsBtn.setAttribute('aria-pressed', req ? 'true' : 'false');
+      const obsLbl = req ? 'Nejdřív fotka: Zap' : 'Nejdřív fotka: Vyp';
+      if (global.KlidnaIcons) global.KlidnaIcons.setButton(obsBtn, 'eye', obsLbl);
+      else obsBtn.textContent = `👁 ${obsLbl}`;
+    }
+
+    const matchable = getMatchableCards();
+    if (matchable.length < 2) {
+      if (starEl) starEl.innerHTML = '';
+      if (statusEl) statusEl.textContent = '';
+      const suggestions = ['hrnek', 'auto', 'jablko', 'kočka']
+        .filter((w) => !global.KlidnaMedia || !global.KlidnaMedia.hasImage(global.KlidnaMedia.makeWordKey(w)))
+        .slice(0, 2);
+      const btnsHtml = suggestions.map((w) => {
+        const label = w.charAt(0).toUpperCase() + w.slice(1);
+        return `<button type="button" class="btn btn-primary" data-match-quick-photo="${escapeHtml(w)}">📷 Vyfotit ${escapeHtml(label)}</button>`;
+      }).join('');
+      const hasOne = matchable.length === 1
+        ? `Už máš 1 vyfocenou věc (<strong>${escapeHtml(matchable[0].slovo)}</strong>) — vyfoť ještě 1 další a hra se hned spustí.`
+        : 'Vyfoť aspoň 2 známé věci z domova (třeba hrnek a auto) — aplikace z nich hned vytvoří klidnou párovací hru.';
+      bodyEl.innerHTML = `
+        <div class="aac-match-empty">
+          <div style="font-size: 2.2rem;" aria-hidden="true">📷 ➜ 🎨</div>
+          <h3 style="margin: 0; color: var(--primary);">Trénink „Fotka → Symbol“</h3>
+          <p>${hasOne}</p>
+          <div class="action-group">${btnsHtml}</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (!matchState.currentQ || !global.KlidnaMedia.hasImage(matchState.currentQ.target.key)) {
+      generateMatchQuestion();
+    }
+
+    if (starEl && global.KlidnaStarGoal) {
+      starEl.innerHTML = global.KlidnaStarGoal.renderStarsHtml(matchState.solved, matchState.goalCount);
+    }
+
+    const q = matchState.currentQ;
+    if (!q) return;
+
+    const photoUrl = global.KlidnaMedia.getImageUrl(q.target.key);
+    const needsObserve = !q.observed && !q.solved;
+    const slotInner = q.solved
+      ? `${q.target.svg}<span style="font-size:0.9rem;">${escapeHtml(q.target.slovo)}</span>`
+      : '?';
+
+    const choicesHtml = q.choices.map((ch) => {
+      const isWrong = q.wrongKeys.has(ch.key);
+      const isRight = q.solved && ch.key === q.target.key;
+      const cls = `aac-match-choice-card${isWrong ? ' is-wrong' : ''}${isRight ? ' is-correct' : ''}`;
+      return `
+        <button type="button" class="${cls}" data-match-choice="${escapeHtml(ch.key)}" ${q.solved ? 'disabled' : ''}>
+          ${ch.svg}
+          <span>${escapeHtml(ch.slovo)}</span>
+        </button>
+      `;
+    }).join('');
+
+    const observeBadge = needsObserve
+      ? '<span class="aac-match-observe-pill">👆 Klepni nejdřív sem</span>'
+      : '';
+
+    bodyEl.innerHTML = `
+      <div class="aac-match-prompt-row">
+        <button type="button" class="aac-match-source-card${needsObserve ? ' is-awaiting-tap' : ''}" id="btn-aac-match-source" title="Klepnutím přečteš a odemkneš výběr">
+          ${observeBadge}
+          <img src="${photoUrl}" alt="${escapeHtml(q.target.slovo)}" draggable="false">
+          <span class="aac-match-source-label">${escapeHtml(q.target.slovo)}</span>
+        </button>
+        <span class="aac-match-arrow" aria-hidden="true">➜</span>
+        <div class="aac-match-target-slot${q.solved ? ' is-solved' : ''}" id="aac-match-target-slot" aria-label="Cílový symbol">
+          ${slotInner}
+        </div>
+      </div>
+      <div class="aac-match-choices${needsObserve ? ' is-locked-observe' : ''}" data-count="${q.choices.length}" aria-label="Vyber stejný obrázek">
+        ${choicesHtml}
+      </div>
+    `;
+
+    if (statusEl) {
+      statusEl.textContent = q.solved
+        ? `⭐ Správně! ${q.target.slovo} — fotka i symbol patří k sobě.`
+        : (needsObserve
+          ? '👆 Nejdřív klepni na fotku nahoře, pak vyber stejný obrázek.'
+          : 'Který kreslený obrázek je stejný jako fotka?');
+    }
+  }
+
+  function handleMatchObserveTap() {
+    const q = matchState.currentQ;
+    if (!q) return false;
+    const wasObserved = Boolean(q.observed);
+    q.observed = true;
+    speakMatchPrompt();
+    if (!wasObserved) renderMatchStage();
+    return true;
+  }
+
+  function handleMatchChoice(chosenKey) {
+    const q = matchState.currentQ;
+    if (!q || q.solved) return null;
+
+    // Differential Observing Response (Etapa 5.5): brání slepému klikání bez podívání na fotku
+    if (!q.observed) {
+      const srcEl = document.getElementById('btn-aac-match-source');
+      if (srcEl && srcEl.classList) {
+        srcEl.classList.remove('klidna-nudge-pulse');
+        srcEl.classList.add('klidna-nudge-pulse');
+        setTimeout(() => {
+          try { srcEl.classList.remove('klidna-nudge-pulse'); } catch (err) { /* ignore */ }
+        }, 1600);
+      }
+      const now = Date.now();
+      if (now - lastObserveHintTime > 1500) {
+        lastObserveHintTime = now;
+        if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
+          global.KlidnaAudio.speak('Nejdřív klepni na fotku nahoře.', { kind: 'phrase', rate: 0.94 });
+        }
+      }
+      return { blocked: 'observe' };
+    }
+
+    if (chosenKey !== q.target.key) {
+      // Bezchybové učení pro PAS: žádné červené křížky ani bzučák, karta jen tiše zesvětlá
+      q.wrongKeys.add(chosenKey);
+      if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+      renderMatchStage();
+      return;
+    }
+
+    // Správná shoda!
+    q.solved = true;
+    matchState.solved += 1;
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.recordCardUsage === 'function') {
+      global.KlidnaMedia.recordCardUsage(q.target.key, 1);
+    }
+    if (global.KlidnaAudio) global.KlidnaAudio.playGentleChime();
+    speakMatchPrompt();
+    renderMatchStage();
+
+    if (matchState.advanceTimer) clearTimeout(matchState.advanceTimer);
+    const doneSeries = matchState.solved >= matchState.goalCount;
+
+    matchState.advanceTimer = setTimeout(() => {
+      matchState.advanceTimer = null;
+      if (doneSeries) {
+        const cb = matchState.onComplete;
+        if (typeof cb === 'function') {
+          matchState.onComplete = null;
+          cb();
+          return;
+        }
+        if (global.KlidnaReward) {
+          global.KlidnaReward.celebrate({ playChime: false, speak: true, speakDelayMs: 180 });
+        }
+        matchState.solved = 0;
+        generateMatchQuestion();
+        renderMatchStage();
+      } else {
+        generateMatchQuestion();
+        renderMatchStage();
+      }
+    }, 1100);
+  }
+
+  function setViewMode(mode) {
+    aacViewMode = mode === 'match' ? 'match' : 'comm';
+    if (aacViewMode === 'match') {
+      editMode = false;
+      const st = getAacState();
+      matchState.choiceCount = [2, 3, 4].includes(Number(st.matchChoiceCount)) ? Number(st.matchChoiceCount) : 3;
+      matchState.goalCount = [3, 5].includes(Number(st.matchGoalCount)) ? Number(st.matchGoalCount) : 3;
+      if (!matchState.currentQ) generateMatchQuestion();
+    }
+    renderAll();
+  }
+
+  function startMatchingSession(opts) {
+    const o = opts || {};
+    if (matchState.advanceTimer) {
+      clearTimeout(matchState.advanceTimer);
+      matchState.advanceTimer = null;
+    }
+    aacViewMode = 'match';
+    editMode = false;
+    matchState.goalCount = [3, 5].includes(Number(o.goalCount)) ? Number(o.goalCount) : 3;
+    matchState.choiceCount = [2, 3, 4].includes(Number(o.choiceCount)) ? Number(o.choiceCount) : 3;
+    matchState.solved = 0;
+    matchState.currentQ = null;
+    matchState.onComplete = typeof o.onComplete === 'function' ? o.onComplete : null;
+    generateMatchQuestion();
+    renderAll();
+    if (o.speak && matchState.currentQ) {
+      speakMatchPrompt();
+    }
+  }
+
+  function endMatchingSession() {
+    if (matchState.advanceTimer) {
+      clearTimeout(matchState.advanceTimer);
+      matchState.advanceTimer = null;
+    }
+    matchState.onComplete = null;
+  }
+
+  function getMatchStateSnapshot() {
+    return {
+      viewMode: aacViewMode,
+      solved: matchState.solved,
+      goalCount: matchState.goalCount,
+      choiceCount: matchState.choiceCount,
+      currentQ: matchState.currentQ
+    };
   }
 
   /* ---------- Interakce dítěte a rodiče ---------- */
@@ -469,7 +858,10 @@
       renderSentenceStrip();
     }
 
-    // 2. Okamžitě přečíst (vlastní hlas rodiče -> jinak Kasandra/Jirka)
+    // 2. Okamžitě přečíst (vlastní hlas rodiče -> jinak Kasandra/Jirka) + tiché počítadlo pro Žebřík fotek
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.recordCardUsage === 'function') {
+      global.KlidnaMedia.recordCardUsage(card.key, 1);
+    }
     global.KlidnaMedia.playCardVoice(card.key, card.slovo, { kind: 'word' });
   }
 
@@ -563,6 +955,86 @@
       });
     }
 
+    const modeSeg = document.getElementById('aac-mode-seg');
+    if (modeSeg) {
+      modeSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-aac-view-mode]') : null;
+        if (!btn) return;
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        endMatchingSession();
+        setViewMode(btn.dataset.aacViewMode);
+      });
+    }
+
+    const matchChSeg = document.getElementById('aac-match-choices-seg');
+    if (matchChSeg) {
+      matchChSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-match-ch]') : null;
+        if (!btn) return;
+        const val = Number(btn.dataset.matchCh);
+        if (![2, 3, 4].includes(val)) return;
+        const st = getAacState();
+        st.matchChoiceCount = val;
+        matchState.choiceCount = val;
+        global.KlidnaStorage.save();
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        generateMatchQuestion();
+        renderMatchStage();
+      });
+    }
+
+    const matchObserveBtn = document.getElementById('btn-aac-match-observe');
+    if (matchObserveBtn) {
+      matchObserveBtn.addEventListener('click', () => {
+        const st = getAacState();
+        st.matchRequireTapPhoto = !(st.matchRequireTapPhoto !== false);
+        global.KlidnaStorage.save();
+        if (matchState.currentQ && !st.matchRequireTapPhoto) {
+          matchState.currentQ.observed = true;
+        }
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        renderMatchStage();
+      });
+    }
+
+    const matchSpeakBtn = document.getElementById('btn-aac-match-speak');
+    if (matchSpeakBtn) {
+      matchSpeakBtn.addEventListener('click', handleMatchObserveTap);
+    }
+
+    const matchBody = document.getElementById('aac-match-body');
+    if (matchBody) {
+      matchBody.addEventListener('click', (ev) => {
+        const quickBtn = ev.target && ev.target.closest ? ev.target.closest('[data-match-quick-photo]') : null;
+        if (quickBtn && global.KlidnaCardStudio && global.KlidnaMedia) {
+          const word = quickBtn.dataset.matchQuickPhoto;
+          const key = global.KlidnaMedia.makeWordKey(word);
+          const cat = getCatalog();
+          const entry = cat.svgByKey.get(key);
+          global.KlidnaCardStudio.open({
+            key,
+            word: entry ? entry.slovo : word,
+            fallbackSvg: entry ? entry.svg : '',
+            aacRole: entry ? entry.role : 'noun',
+            onSaved: () => {
+              matchState.currentQ = null;
+              renderMatchStage();
+            }
+          });
+          return;
+        }
+        const srcBtn = ev.target && ev.target.closest ? ev.target.closest('#btn-aac-match-source') : null;
+        if (srcBtn) {
+          handleMatchObserveTap();
+          return;
+        }
+        const chBtn = ev.target && ev.target.closest ? ev.target.closest('[data-match-choice]') : null;
+        if (chBtn) {
+          handleMatchChoice(chBtn.dataset.matchChoice);
+        }
+      });
+    }
+
     const densSeg = document.getElementById('aac-density-seg');
     if (densSeg) {
       densSeg.addEventListener('click', (ev) => {
@@ -581,6 +1053,17 @@
         const st = getAacState();
         st.showSentenceBar = !st.showSentenceBar;
         global.KlidnaStorage.save();
+        renderAll();
+      });
+    }
+
+    const fringeToggle = document.getElementById('btn-aac-toggle-fringe');
+    if (fringeToggle) {
+      fringeToggle.addEventListener('click', () => {
+        const st = getAacState();
+        st.hideFringeFolders = !st.hideFringeFolders;
+        global.KlidnaStorage.save();
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
         renderAll();
       });
     }
@@ -723,6 +1206,7 @@
       onLeave: () => {
         isSpeakingSentence = false;
         editMode = false;
+        endMatchingSession();
       }
     });
   }
@@ -731,6 +1215,13 @@
     init,
     renderAll,
     exitEditMode,
+    setViewMode,
+    getMatchableCards,
+    startMatchingSession,
+    endMatchingSession,
+    handleMatchObserveTap,
+    handleMatchChoice,
+    getMatchState: getMatchStateSnapshot,
     getCatalog,
     getCardsForFolder,
     getSentenceItems: () => sentenceItems.slice(),

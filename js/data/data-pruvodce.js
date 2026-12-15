@@ -31,13 +31,24 @@
     {
       id: 'start-real-photos',
       category: 'start',
-      icon: '📷',
-      title: 'Kdy fotku a kdy kreslený obrázek (Můstek)',
+      icon: '🪜',
+      title: '4 schůdky od fotky k piktogramu (Můstek)',
       situation: 'Dítě nereaguje na kreslený piktogram hrnku, ale svůj modrý hrnek pozná hned.',
-      why: 'Kresba je pro mozek zkratka. Vyfoťte skutečnou věc v CardStudiu, pak přepněte na „📸+🎨 Můstek“ (fotka + malá ikonka v rohu) a postupně mozek sám pochopí i obecný symbol.',
-      actionLabel: 'Nastavit styl fotek (Fading)',
+      why: 'Kresba je pro mozek zkratka. Vyfoťte skutečnou věc v CardStudiu a postupujte po 4 schůdcích: 📸 Fotka → 📸+🎨 Můstek (malý symbol v rohu) → 🎨+📸 Obrácený můstek (velký symbol + fotka v rohu) → 🎨 čistý symbol.',
+      actionLabel: 'Otevřít Žebřík mých fotek',
       actionType: 'parent-focus',
-      actionTarget: 'seg-aac-default-mode'
+      actionTarget: 'parent-photo-ladder-card'
+    },
+    {
+      id: 'start-photo-match',
+      category: 'start',
+      icon: '🔗',
+      title: 'Hra „Fotka → Symbol“ a párování na papíře',
+      situation: 'Dítě se pořád dívá jen na velkou fotku a malý piktogram v rohu ignoruje.',
+      why: 'Samotné koukání někdy nestačí. Krátký bezchybový trénink „Fotka → Symbol“ (2–3 karty) nebo vytištěné párovací dvojice na stole pomůžou mozku aktivně spojit skutečnou věc s kresbou.',
+      actionLabel: 'Vytisknout párovací dvojice A4',
+      actionType: 'print',
+      actionTarget: 'aac-pairs'
     },
     {
       id: 'start-motor-plan',
@@ -95,6 +106,17 @@
       actionLabel: 'Nastavit počet možností (2 / 3 / 4)',
       actionType: 'parent-focus',
       actionTarget: 'seg-math-choices'
+    },
+    {
+      id: 'calm-gentle-nudge',
+      category: 'calm',
+      icon: '🔔',
+      title: 'Když dítě odbíhá — klidný návrat místo napomínání',
+      situation: 'Musíte dítě pořád dokola vracet k úkolu a po páté už zníte unaveně nebo přísně.',
+      why: 'Neutrální hlas tabletu bez emocí připomene po 30–60 s ticha jen 1 malý krok a slíbenou odměnu. Zazní max. 2× a pak ztichne — respektuje čas na přemýšlení i potřebu pauzy.',
+      actionLabel: 'Zapnout Klidný návrat k úkolu',
+      actionType: 'parent-focus',
+      actionTarget: 'seg-nudge-delay'
     },
 
     // --- 3. RITUÁLY, DNY A ZMĚNY ---
@@ -154,6 +176,17 @@
       actionLabel: 'Otevřít tisk AAK kartiček',
       actionType: 'print',
       actionTarget: 'aac-start'
+    },
+    {
+      id: 'calm-tablet-pinning',
+      category: 'calm',
+      icon: '📌',
+      title: 'Jak zamknout tablet jen do této aplikace (15 s)',
+      situation: 'Dítě během učení sjede z obrazovky a vyskočí do YouTube nebo her, takže musíte pořád hlídat displej.',
+      why: 'Android má vestavěné „Připnutí aplikace“ (Nastavení → Zabezpečení → Připnutí aplikací → v Přehledu otevřených oken klepněte na ikonu aplikace → Připnout). Na iPadu stejně funguje „Asistovaný přístup“ (Nastavení → Zpřístupnění → trojklik bočního tlačítka). Během našeho Denního úkolníku má dítě i tak pořád dostupné klidné tlačítko „✋ Pauza“.',
+      actionLabel: 'Otevřít 🧭 Denní úkolník',
+      actionType: 'route',
+      actionTarget: 'planner'
     },
     {
       id: 'paper-grandma-school',

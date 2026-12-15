@@ -105,6 +105,9 @@
     if (preset === 'aac-start') {
       printOpts.template = 'aac';
       printOpts.aacSource = 'start6';
+    } else if (preset === 'aac-pairs') {
+      printOpts.template = 'aac';
+      printOpts.aacSource = 'pairs';
     } else if (preset === 'letter-sheet') {
       printOpts.template = 'letter';
     } else if (preset === 'schedule-week') {
@@ -175,15 +178,25 @@
     if (source === 'core12') {
       return (cat.coreCards || []).slice(0, 12);
     }
+    if (source === 'pairs') {
+      const matchable = typeof mod.getMatchableCards === 'function' ? mod.getMatchableCards() : [];
+      const out = [];
+      matchable.forEach((c) => {
+        out.push({ ...c, _forceMode: 'photo', _pairTag: '📸' });
+        out.push({ ...c, _forceMode: 'svg', _pairTag: '🎨' });
+      });
+      return out;
+    }
     if (typeof mod.getCardsForFolder === 'function') {
       return mod.getCardsForFolder(source) || [];
     }
     return [];
   }
 
-  function renderCardVisual(key, fallbackSvg, label) {
+  function renderCardVisual(key, fallbackSvg, extraOpts) {
     if (global.KlidnaMedia && typeof global.KlidnaMedia.renderVisualHtml === 'function') {
-      return global.KlidnaMedia.renderVisualHtml(key, fallbackSvg || '', label || '', { imgClass: 'card-custom-photo' });
+      const opts = Object.assign({ imgClass: 'card-custom-photo' }, extraOpts || {});
+      return global.KlidnaMedia.renderVisualHtml(key, fallbackSvg || '', opts);
     }
     return fallbackSvg || '';
   }
@@ -194,6 +207,7 @@
     const sourceLabels = {
       start6: 'Start balíček (prvních 6 jádrových slov)',
       core12: 'Jádrová komunikace (12 pevných slov)',
+      pairs: 'Párovací dvojice (Fotka + Symbol vedle sebe)',
       'Moje karty': 'Moje vlastní karty'
     };
     const titleLabel = sourceLabels[o.aacSource] || `Složka: ${o.aacSource}`;
@@ -202,12 +216,15 @@
     const cutCls = o.aacCutMarks ? ' has-cut-marks' : '';
 
     if (cards.length === 0) {
+      const emptyMsg = o.aacSource === 'pairs'
+        ? 'Zatím nemáš vyfocené vlastní věci se symbolem. Vyfoť v CardStudiu aspoň 1 věc (např. hrnek nebo auto) a hned se tu vytvoří dvojice fotka + piktogram.'
+        : 'V této složce zatím nejsou žádné karty. Přidejte vlastní fotku v modulu Slova & AAK nebo zvolte jinou složku.';
       return `
         <div class="ps-sheet">
           <div class="ps-sheet-header">
             <div>
               <h3 class="ps-sheet-title">✂️ AAK komunikační kartičky — ${esc(titleLabel)}</h3>
-              <p class="ps-sheet-sub">V této složce zatím nejsou žádné karty. Přidejte vlastní fotku v modulu Slova & AAK nebo zvolte jinou složku.</p>
+              <p class="ps-sheet-sub">${esc(emptyMsg)}</p>
             </div>
           </div>
         </div>
@@ -220,16 +237,22 @@
         ? ` style="border-color: ${esc(col.border)}; background: ${esc(col.bg)};"`
         : '';
       const noColCls = o.aacRoleColors ? '' : ' no-role-border';
-      const visHtml = renderCardVisual(card.key, card.svg, card.slovo);
+      const visHtml = renderCardVisual(card.key, card.svg, card._forceMode ? { forceMode: card._forceMode } : null);
+      const pairTagHtml = card._pairTag ? `<span class="ps-aac-pair-tag" aria-hidden="true">${card._pairTag}</span>` : '';
       return `
         <div class="ps-aac-cut-wrap${cutCls}">
           <div class="ps-aac-card ${sizeCls}${noColCls}"${styleAttr}>
+            ${pairTagHtml}
             <div class="ps-aac-visual">${visHtml}</div>
             <div class="ps-aac-label">${esc(card.slovo)}</div>
           </div>
         </div>
       `;
     }).join('');
+
+    const footerTip = o.aacSource === 'pairs'
+      ? 'Tip pro trénink u stolu: Rozstříhejte dvojice a nechte dítě přikládat fotku své skutečné věci k nakreslenému symbolu (nebo na suchý zip).'
+      : 'Tip: Po vystřižení zalaminujte (nebo přelepte širokou průhlednou páskou) a na zadní stranu nalepte kolečko suchého zipu.';
 
     return `
       <div class="ps-sheet">
@@ -241,7 +264,7 @@
           <span class="ps-sheet-badge">A4 · Klidná slova v2</span>
         </div>
         <div class="ps-aac-grid">${cardsHtml}</div>
-        <div class="ps-sheet-footer">Tip: Po vystřižení zalaminujte (nebo přelepte širokou průhlednou páskou) a na zadní stranu nalepte kolečko suchého zipu.</div>
+        <div class="ps-sheet-footer">${footerTip}</div>
       </div>
     `;
   }
@@ -306,7 +329,7 @@
 
     const rawSvg = typeof global.getAlphabetWordSvg === 'function' ? global.getAlphabetWordSvg(item.id) : '';
     const wordKey = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(item.word) : '';
-    const heroPicHtml = renderCardVisual(wordKey, rawSvg, item.word);
+    const heroPicHtml = renderCardVisual(wordKey, rawSvg);
 
     const caseMode = o.letterCase || 'both';
     const leftChar = caseMode === 'lower' ? item.lower : item.upper;
@@ -426,7 +449,7 @@
     const days = (cal && Array.isArray(cal.DAYS_OF_WEEK)) ? cal.DAYS_OF_WEEK : [];
     const rowsHtml = days.map((day) => {
       const key = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(day.name) : `word:${day.id}`;
-      const picHtml = renderCardVisual(key, day.svg, day.name);
+      const picHtml = renderCardVisual(key, day.svg);
       const tag = day.isWeekend ? '🏠 Víkend (doma)' : '🎒 Všední den';
       const rowBg = day.color || day.bg || '#f7fafb';
       return `

@@ -13,6 +13,8 @@
   let readingMode = null; // 'slow' | 'normal' | 'syllables' | null
   let wordLookupMap = null;
   let missionSession = null; // { prompt, goalCount, count, onComplete } (Etapa 3.5)
+  let suppressClickUntil = 0;
+  let sfumatoSwipe = null;   // { pointerId, blockIdx, startX, startY, visited: Set<number>, active: boolean }
 
   /* Sestavení vyhledávací mapy kouzelných obrázků ze všech autorských SVG dat */
   function getWordLookup() {
@@ -371,9 +373,14 @@
     const bSlow = document.getElementById('btn-read-slow');
     const bNorm = document.getElementById('btn-read-normal');
     const bSyl = document.getElementById('btn-read-syllables');
-    if (bSlow) bSlow.textContent = readingMode === 'slow' ? '⏹ Zastavit' : '▶ Přečíst pomalu';
-    if (bNorm) bNorm.textContent = readingMode === 'normal' ? '⏹ Zastavit' : '▶▶ Přečíst běžně';
-    if (bSyl) bSyl.textContent = readingMode === 'syllables' ? '⏹ Zastavit' : 'Po slabikách';
+    const setBtn = (el, icon, lbl, fb) => {
+      if (!el) return;
+      if (global.KlidnaIcons) global.KlidnaIcons.setButton(el, icon, lbl);
+      else el.textContent = fb;
+    };
+    setBtn(bSlow, readingMode === 'slow' ? 'stop' : 'play', readingMode === 'slow' ? 'Zastavit' : 'Přečíst pomalu', readingMode === 'slow' ? '⏹ Zastavit' : '▶ Přečíst pomalu');
+    setBtn(bNorm, readingMode === 'normal' ? 'stop' : 'fast-forward', readingMode === 'normal' ? 'Zastavit' : 'Přečíst běžně', readingMode === 'normal' ? '⏹ Zastavit' : '▶▶ Přečíst běžně');
+    setBtn(bSyl, readingMode === 'syllables' ? 'stop' : 'speaker', readingMode === 'syllables' ? 'Zastavit' : 'Po slabikách', readingMode === 'syllables' ? '⏹ Zastavit' : 'Po slabikách');
   }
 
   function stopReading() {
@@ -527,6 +534,26 @@
 
   /* ---------- Vykreslování ---------- */
 
+  function getPictureMode(s) {
+    if (s && ['always', 'peek', 'off'].includes(s.pictureMode)) return s.pictureMode;
+    return (s && s.showPictures === false) ? 'off' : 'always';
+  }
+
+  const peekRevealedBlocks = new Set();
+  const peekTimers = new Map();
+
+  function revealBlockPeek(blockId) {
+    if (!blockId) return;
+    peekRevealedBlocks.add(blockId);
+    if (peekTimers.has(blockId)) clearTimeout(peekTimers.get(blockId));
+    peekTimers.set(blockId, setTimeout(() => {
+      peekRevealedBlocks.delete(blockId);
+      peekTimers.delete(blockId);
+      renderCanvas();
+    }, 3200));
+    renderCanvas();
+  }
+
   function renderCanvas() {
     const canvas = document.getElementById('sentence-canvas');
     if (!canvas) return;
@@ -534,10 +561,11 @@
     const pack = global.KlidnaI18n.getPack();
     const { escapeHtml } = global.KlidnaI18n;
     const isEdit = Boolean(s.editSyllablesMode);
+    const picMode = getPictureMode(s);
 
     canvas.innerHTML = s.blocks.map((block, bIdx) => {
       const wordStr = block.letters.join('');
-      const pic = (s.showPictures && wordStr.length > 0) ? findPictureForWord(wordStr) : null;
+      const pic = (picMode !== 'off' && wordStr.length > 0) ? findPictureForWord(wordStr) : null;
       const role = block.color || (pic && pic.role) || '';
       const activeCls = bIdx === s.activeBlockIndex ? ' is-active' : '';
       const segments = buildBlockSegments(block);
@@ -575,16 +603,25 @@
         }).join('');
       }
 
-      const camBtnHtml = (s.showPictures && wordStr.length >= 2 && global.KlidnaCardStudio)
+      const camBtnHtml = (picMode !== 'off' && wordStr.length >= 2 && global.KlidnaCardStudio)
         ? `<button type="button" class="word-block-cam-btn parent-only-ui" data-action="edit-word-photo" data-block-idx="${bIdx}" title="Přidat nebo upravit vlastní fotku ke slovu „${escapeHtml(wordStr)}“">📷</button>`
         : '';
 
-      const picHtml = pic
-        ? `<div class="word-block-pic-wrap">
+      const isPeekHidden = Boolean(pic && picMode === 'peek' && !peekRevealedBlocks.has(block.id));
+      let picHtml = '';
+      if (pic && isPeekHidden) {
+        picHtml = `<div class="word-block-pic-wrap is-cam-only">
+             <button type="button" class="word-block-peek-btn" data-action="peek-block" data-block-idx="${bIdx}" title="Ukázat obrázek ke slovu ${escapeHtml(pic.label)}">👁 Ukázat obrázek</button>
+             ${camBtnHtml}
+           </div>`;
+      } else if (pic) {
+        picHtml = `<div class="word-block-pic-wrap">
              <button type="button" class="word-block-pic" data-action="speak-block" data-block-idx="${bIdx}" title="Přečíst slovo ${escapeHtml(pic.label)}">${pic.svg}</button>
              ${camBtnHtml}
-           </div>`
-        : (camBtnHtml ? `<div class="word-block-pic-wrap is-cam-only">${camBtnHtml}</div>` : '');
+           </div>`;
+      } else if (camBtnHtml) {
+        picHtml = `<div class="word-block-pic-wrap is-cam-only">${camBtnHtml}</div>`;
+      }
 
       const editBarHtml = (isEdit && block.letters.length > 0)
         ? `<div class="block-edit-bar">
@@ -596,14 +633,15 @@
         : '';
 
       const showInlineEraser = Boolean(s.showChildEraser) && (bIdx === s.activeBlockIndex) && (block.letters.length > 0 || s.blocks.length > 1);
+      const eraserSvg = (global.KlidnaIcons && global.KlidnaIcons.ERASER_CHILD_SVG) ? global.KlidnaIcons.ERASER_CHILD_SVG : SVG_ERASER;
       const inlineEraserHtml = showInlineEraser
-        ? `<button type="button" class="word-inline-eraser" data-action="backspace-block" data-block-idx="${bIdx}" aria-label="Vygumovat poslední písmenko" title="Vygumovat poslední písmenko">${SVG_ERASER}</button>`
+        ? `<button type="button" class="word-inline-eraser" data-action="backspace-block" data-block-idx="${bIdx}" aria-label="Vygumovat poslední písmenko" title="Vygumovat poslední písmenko">${eraserSvg}</button>`
         : '';
 
       return `
         <div class="word-block${activeCls}" data-block-idx="${bIdx}"${role ? ` data-role="${escapeHtml(role)}"` : ''}>
           ${picHtml}
-          <div class="word-letters-row">${lettersHtml}${inlineEraserHtml}</div>
+          <div class="word-letters-row${block.letters.length >= 2 && !isEdit ? ' is-sfumato-ready' : ''}" data-block-idx="${bIdx}">${lettersHtml}${inlineEraserHtml}</div>
           ${editBarHtml}
         </div>
       `;
@@ -769,7 +807,11 @@
     if (btn) {
       btn.setAttribute('aria-pressed', isEdit ? 'true' : 'false');
       btn.classList.toggle('btn-active', isEdit);
-      btn.textContent = isEdit ? '✓ Ukončit úpravy slabik' : '✏️ Upravit slabiky';
+      if (global.KlidnaIcons) {
+        global.KlidnaIcons.setButton(btn, isEdit ? 'check' : 'edit', isEdit ? 'Ukončit úpravy slabik' : 'Upravit slabiky');
+      } else {
+        btn.textContent = isEdit ? '✓ Ukončit úpravy slabik' : '✏️ Upravit slabiky';
+      }
     }
     if (banner) banner.classList.toggle('hidden', !isEdit);
   }
@@ -784,13 +826,164 @@
     updateReadingButtons();
   }
 
+  /* ---------- Sfumato: plynulé přejetí prstem přes celé slovo (Etapa 5.5) ---------- */
+
+  function clearSfumatoVisuals() {
+    document.querySelectorAll('#sentence-canvas .is-sfumato-lit').forEach((el) => el.classList.remove('is-sfumato-lit'));
+    document.querySelectorAll('#sentence-canvas .word-letters-row.is-sfumato-swiping').forEach((el) => {
+      el.classList.remove('is-sfumato-swiping');
+      if (el.style && typeof el.style.removeProperty === 'function') {
+        el.style.removeProperty('--sfumato-pct');
+      }
+    });
+  }
+
+  function speakWholeBlockSfumato(bIdx) {
+    const s = getSentState();
+    const blk = s.blocks[bIdx];
+    if (!blk || !Array.isArray(blk.letters) || blk.letters.length === 0) return '';
+    const word = blk.letters.join('').toLowerCase();
+    if (!word) return '';
+
+    // Okamžité sémantické propojení (print-referencing): v režimu „Nahlédnout“ ihned ukážeme obrázek
+    if (getPictureMode(s) === 'peek' && findPictureForWord(word)) {
+      revealBlockPeek(blk.id);
+    }
+
+    const blockEl = document.querySelector(`#sentence-canvas .word-block[data-block-idx="${bIdx}"]`);
+    if (blockEl && blockEl.classList) {
+      blockEl.classList.add('is-sfumato-done');
+      setTimeout(() => {
+        try { blockEl.classList.remove('is-sfumato-done'); } catch (err) { /* ignore */ }
+      }, 1000);
+    }
+
+    if (global.KlidnaMedia) {
+      const mk = global.KlidnaMedia.makeWordKey(word);
+      if (typeof global.KlidnaMedia.recordCardUsage === 'function') global.KlidnaMedia.recordCardUsage(mk, 1);
+      global.KlidnaMedia.playCardVoice(mk, word, { kind: 'word', rate: 0.92 });
+    } else if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
+      global.KlidnaAudio.speak(word, { kind: 'word', rate: 0.92 });
+    }
+    return word;
+  }
+
+  function findLetterTileAtPoint(canvas, blockIdx, clientX, clientY, fallbackTarget) {
+    let hit = null;
+    if (typeof document !== 'undefined' && typeof document.elementFromPoint === 'function' && Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      const elAt = document.elementFromPoint(clientX, clientY);
+      if (elAt && elAt.closest) {
+        hit = elAt.closest(`.letter-tile[data-block-idx="${blockIdx}"]`);
+      }
+    }
+    if (!hit && fallbackTarget && fallbackTarget.closest) {
+      hit = fallbackTarget.closest(`.letter-tile[data-block-idx="${blockIdx}"]`);
+    }
+    if (!hit && canvas && Number.isFinite(clientX) && Number.isFinite(clientY)) {
+      const tiles = canvas.querySelectorAll(`.letter-tile[data-block-idx="${blockIdx}"]`);
+      for (let i = 0; i < tiles.length; i++) {
+        if (typeof tiles[i].getBoundingClientRect !== 'function') continue;
+        const r = tiles[i].getBoundingClientRect();
+        if (clientX >= r.left - 8 && clientX <= r.right + 8 && clientY >= r.top - 14 && clientY <= r.bottom + 14) {
+          hit = tiles[i];
+          break;
+        }
+      }
+    }
+    return hit;
+  }
+
+  function bindSfumatoSwipe(canvas) {
+    if (!canvas) return;
+
+    const markTileVisited = (tileEl, swipe) => {
+      if (!tileEl || !tileEl.dataset) return;
+      const lIdx = Number(tileEl.dataset.letterIdx);
+      if (!Number.isInteger(lIdx)) return;
+      swipe.visited.add(lIdx);
+      if (swipe.visited.size >= 2) {
+        swipe.active = true;
+        const rowEl = canvas.querySelector(`.word-letters-row[data-block-idx="${swipe.blockIdx}"]`);
+        if (rowEl && rowEl.classList) {
+          rowEl.classList.add('is-sfumato-swiping');
+          const s = getSentState();
+          const total = (s.blocks[swipe.blockIdx] && s.blocks[swipe.blockIdx].letters.length) || 2;
+          const pct = Math.min(100, Math.round((swipe.visited.size / total) * 100));
+          if (rowEl.style && typeof rowEl.style.setProperty === 'function') {
+            rowEl.style.setProperty('--sfumato-pct', `${pct}%`);
+          }
+        }
+        swipe.visited.forEach((idx) => {
+          const el = canvas.querySelector(`.letter-tile[data-block-idx="${swipe.blockIdx}"][data-letter-idx="${idx}"]`);
+          if (el && el.classList) el.classList.add('is-sfumato-lit');
+        });
+      }
+    };
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      const s = getSentState();
+      if (s.editSyllablesMode) return;
+      if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === 'mouse') return;
+      const tile = ev.target && ev.target.closest ? ev.target.closest('.letter-tile[data-block-idx]') : null;
+      if (!tile) return;
+      const bIdx = Number(tile.dataset.blockIdx);
+      const lIdx = Number(tile.dataset.letterIdx);
+      if (!Number.isInteger(bIdx) || !Number.isInteger(lIdx)) return;
+      const blk = s.blocks[bIdx];
+      if (!blk || blk.letters.length < 2) return;
+
+      sfumatoSwipe = {
+        pointerId: ev.pointerId,
+        blockIdx: bIdx,
+        startX: ev.clientX || 0,
+        startY: ev.clientY || 0,
+        visited: new Set([lIdx]),
+        active: false
+      };
+    });
+
+    canvas.addEventListener('pointermove', (ev) => {
+      if (!sfumatoSwipe) return;
+      if (sfumatoSwipe.pointerId !== undefined && ev.pointerId !== undefined && ev.pointerId !== sfumatoSwipe.pointerId) return;
+      const s = getSentState();
+      const dx = (ev.clientX || 0) - sfumatoSwipe.startX;
+      const dy = (ev.clientY || 0) - sfumatoSwipe.startY;
+      // Pokud je zapnutá dětská guma a dítě táhne výrazně svisle dolů, přenecháme tah odlepení kartičky
+      if (s.showChildEraser && !sfumatoSwipe.active && dy > 26 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        clearSfumatoVisuals();
+        sfumatoSwipe = null;
+        return;
+      }
+      const hit = findLetterTileAtPoint(canvas, sfumatoSwipe.blockIdx, ev.clientX, ev.clientY, ev.target);
+      if (hit) markTileVisited(hit, sfumatoSwipe);
+    });
+
+    const finishSwipe = (ev, cancelled) => {
+      if (!sfumatoSwipe) return;
+      if (sfumatoSwipe.pointerId !== undefined && ev && ev.pointerId !== undefined && ev.pointerId !== sfumatoSwipe.pointerId) return;
+      const swipe = sfumatoSwipe;
+      sfumatoSwipe = null;
+      clearSfumatoVisuals();
+
+      if (!cancelled && swipe.active && swipe.visited.size >= 2) {
+        suppressClickUntil = Date.now() + 360;
+        speakWholeBlockSfumato(swipe.blockIdx);
+      }
+    };
+
+    canvas.addEventListener('pointerup', (ev) => finishSwipe(ev, false));
+    canvas.addEventListener('pointercancel', (ev) => finishSwipe(ev, true));
+  }
+
   /* ---------- Eventy ---------- */
 
   function bindEvents() {
     const canvas = document.getElementById('sentence-canvas');
     if (canvas) {
+      bindSfumatoSwipe(canvas);
       canvas.addEventListener('click', (ev) => {
         const s = getSentState();
+        if (Date.now() < suppressClickUntil) return;
         if (global.KlidnaDrag && global.KlidnaDrag.wasJustDragging()) return;
         const actEl = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null;
         if (actEl) {
@@ -833,11 +1026,29 @@
             return;
           }
 
+          if (action === 'peek-block') {
+            const blk = s.blocks[bIdx];
+            const word = blk ? blk.letters.join('').toLowerCase() : '';
+            if (blk) revealBlockPeek(blk.id);
+            if (word) {
+              if (global.KlidnaMedia) {
+                const mk = global.KlidnaMedia.makeWordKey(word);
+                if (typeof global.KlidnaMedia.recordCardUsage === 'function') global.KlidnaMedia.recordCardUsage(mk, 1);
+                global.KlidnaMedia.playCardVoice(mk, word, { kind: 'word' });
+              } else {
+                global.KlidnaAudio.speak(word, { kind: 'word' });
+              }
+            }
+            return;
+          }
+
           if (action === 'speak-block') {
             const word = s.blocks[bIdx] ? s.blocks[bIdx].letters.join('').toLowerCase() : '';
             if (word) {
               if (global.KlidnaMedia) {
-                global.KlidnaMedia.playCardVoice(global.KlidnaMedia.makeWordKey(word), word, { kind: 'word' });
+                const mk = global.KlidnaMedia.makeWordKey(word);
+                if (typeof global.KlidnaMedia.recordCardUsage === 'function') global.KlidnaMedia.recordCardUsage(mk, 1);
+                global.KlidnaMedia.playCardVoice(mk, word, { kind: 'word' });
               } else {
                 global.KlidnaAudio.speak(word, { kind: 'word' });
               }
@@ -1160,6 +1371,26 @@
     });
   }
 
+  function syncSentenceNudge() {
+    if (!global.KlidnaNudge) return;
+    const s = getSentState();
+    const hasGoal = Boolean(missionSession || (Number(s.starGoalTarget) > 0));
+    if (!hasGoal) {
+      global.KlidnaNudge.disarm();
+      return;
+    }
+    global.KlidnaNudge.arm({
+      module: 'sentences',
+      getPrompt: () => {
+        if (missionSession && missionSession.prompt) {
+          return `složíme ještě slovo ${missionSession.prompt.toLowerCase()}`;
+        }
+        return 'složíme ještě další slovo';
+      },
+      highlightSelector: '#sentence-canvas'
+    });
+  }
+
   function init() {
     bindEvents();
     if (global.KlidnaMedia && typeof global.KlidnaMedia.onChange === 'function') {
@@ -1176,6 +1407,7 @@
         if (homeBtn) homeBtn.classList.remove('hidden');
         if (titleEl) titleEl.textContent = `🧩 ${global.KlidnaI18n.t('modSentencesTitle')}`;
         renderAll();
+        syncSentenceNudge();
       },
       onLeave: () => {
         stopReading();
@@ -1205,6 +1437,7 @@
     s.blocks = [{ id: `blk-${Date.now()}`, letters: [], groups: [], color: '', locked: false }];
     s.activeBlockIndex = 0;
     renderAll();
+    syncSentenceNudge();
   }
 
   function endSession() {
@@ -1212,5 +1445,12 @@
     renderStarGoalBar();
   }
 
-  global.KlidnaSentencesModule = { init, renderAll, exitEditMode, startSession, endSession };
+  global.KlidnaSentencesModule = {
+    init,
+    renderAll,
+    exitEditMode,
+    startSession,
+    endSession,
+    speakWholeBlockSfumato
+  };
 })(window);

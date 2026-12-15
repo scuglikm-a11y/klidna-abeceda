@@ -23,7 +23,9 @@
     { id: 'rest',    icon: '🛋', label: 'Pauza',    alphaId: 'm',  wordMatch: 'pauza' }
   ];
 
-  let activePlan = null; // { steps: [], rewardId, rewardLabel, currentIdx: 0, phase: 'running' | 'between' | 'done' }
+  let activePlan = null; // { steps: [], rewardId, rewardLabel, currentIdx: 0, phase: 'running' | 'between' | 'done', isPaused: false }
+  let lastPauseTapAt = 0;
+  const PAUSE_SPAM_MS = 1500;
 
   function getMissionState() {
     const st = global.KlidnaStorage.getState();
@@ -82,10 +84,18 @@
       return `✏️ ${ch}`;
     }
     if (step.module === 'math') {
+      if (step.level === 'hands') {
+        if (step.handsOp === 'add') return '➕ Přidej';
+        if (step.handsOp === 'sub') return '➖ Pryč';
+        return '🧺 Na místa';
+      }
       return '➕ Počty';
     }
     if (step.module === 'calendar') {
       return '📅 Čas';
+    }
+    if (step.module === 'match') {
+      return '🔗 Fotka→Symbol';
     }
     return step.prompt ? `🧩 ${step.prompt}` : '🧩 Slova';
   }
@@ -99,6 +109,12 @@
       return `✏️ Obtáhnout ${caseLbl} „${ch}“ (${step.count}×${layoutTxt})`;
     }
     if (step.module === 'math') {
+      if (step.level === 'hands') {
+        const effRange = Math.min(10, Number(step.range) || 5);
+        const hMap = { fill: 'Dej na místa (1:1)', add: 'Přidej (+)', sub: 'Dej pryč (−)' };
+        const hLbl = hMap[step.handsOp] || hMap.fill;
+        return `🧺 Matematika: ${hLbl} do ${effRange} (${step.count}×)`;
+      }
       const lvlMap = { count: 'Počítání obrázků', visual: 'Obrázkové', numbers: 'Čísla' };
       const opMap = { add: '+', sub: '−', mix: '+ / −' };
       const opPart = step.level === 'count' ? '' : ` ${opMap[step.op] || '+'}`;
@@ -109,6 +125,10 @@
       const lvlMap = { days: 'Dny v týdnu', seasons: 'Roční období', months: 'Měsíce v roce' };
       const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
       return `📅 Čas: ${lvlMap[step.level] || 'Dny v týdnu'} (${step.count}×${chPart})`;
+    }
+    if (step.module === 'match') {
+      const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
+      return `🔗 Fotka → Symbol (${step.count}×${chPart})`;
     }
     const targetTxt = step.prompt ? ` „${step.prompt}“` : '';
     return `🧩 Skládání slov${targetTxt} (${step.count}×)`;
@@ -161,14 +181,34 @@
     }
 
     const rewardMeta = getRewardMeta(activePlan.rewardId, activePlan.rewardLabel);
+    const isPaused = Boolean(activePlan.isPaused);
+    const showPauseBtn = activePlan.phase === 'running';
+    const ico = (name, fb) => (global.KlidnaIcons ? global.KlidnaIcons.svg(name) : fb);
+    const pauseBtnHtml = showPauseBtn
+      ? `<button type="button" class="btn btn-sm mission-pause-btn${isPaused ? ' is-paused' : ''}" id="btn-mission-pause" aria-pressed="${isPaused ? 'true' : 'false'}" title="${isPaused ? 'Pokračovat v rozdělaném úkolu' : 'Klidná chvilka pauzy bez ztráty hvězdiček'}">
+           ${isPaused ? `${ico('play', '▶')} Pokračovat` : `${ico('pause', '✋')} Pauza`}
+         </button>`
+      : '';
+    const pauseNoticeHtml = (showPauseBtn && isPaused)
+      ? `<div class="mission-pause-banner" role="status" aria-live="polite">
+           🌿 Klidná pauza — až budeš připravený, klepni na <strong>Pokračovat</strong> nebo rovnou do úkolu.
+         </div>`
+      : '';
+
     bar.classList.remove('hidden');
     bar.innerHTML = `
-      <div class="mission-wagons-track">
-        ${buildWagonsHtml(activePlan.steps, activePlan.currentIdx, activePlan.phase, rewardMeta)}
+      <div class="mission-bar-main">
+        <div class="mission-wagons-track">
+          ${buildWagonsHtml(activePlan.steps, activePlan.currentIdx, activePlan.phase, rewardMeta)}
+        </div>
+        <div class="mission-bar-controls">
+          ${pauseBtnHtml}
+          <button type="button" class="btn btn-sm parent-only-ui" id="btn-mission-abort" title="Ukončit aktivní plán úkolů">
+            ${ico('close', '✕')} Ukončit plán
+          </button>
+        </div>
       </div>
-      <button type="button" class="btn btn-sm parent-only-ui" id="btn-mission-abort" title="Ukončit aktivní plán úkolů">
-        ✕ Ukončit plán
-      </button>
+      ${pauseNoticeHtml}
     `;
   }
 
@@ -230,12 +270,19 @@
     if (global.KlidnaCalendarModule && typeof global.KlidnaCalendarModule.endSession === 'function') {
       global.KlidnaCalendarModule.endSession();
     }
+    if (global.KlidnaWordsAacModule && typeof global.KlidnaWordsAacModule.endMatchingSession === 'function') {
+      global.KlidnaWordsAacModule.endMatchingSession();
+    }
   }
 
   function launchStepAt(idx) {
     if (!activePlan || !activePlan.steps[idx]) return;
     activePlan.currentIdx = idx;
     activePlan.phase = 'running';
+    activePlan.isPaused = false;
+    if (global.KlidnaNudge && typeof global.KlidnaNudge.setPaused === 'function') {
+      global.KlidnaNudge.setPaused(false);
+    }
     renderProgressBar();
 
     const step = activePlan.steps[idx];
@@ -257,6 +304,7 @@
       if (global.KlidnaMathModule && typeof global.KlidnaMathModule.startSession === 'function') {
         global.KlidnaMathModule.startSession({
           level: step.level,
+          handsOp: step.handsOp,
           range: step.range,
           op: step.op,
           goalCount: step.count,
@@ -270,6 +318,16 @@
       if (global.KlidnaCalendarModule && typeof global.KlidnaCalendarModule.startSession === 'function') {
         global.KlidnaCalendarModule.startSession({
           level: step.level,
+          goalCount: step.count,
+          choiceCount: step.choiceCount,
+          speak: true,
+          onComplete: onDone
+        });
+      }
+    } else if (step.module === 'match') {
+      global.KlidnaRouter.navigate('wordsAac');
+      if (global.KlidnaWordsAacModule && typeof global.KlidnaWordsAacModule.startMatchingSession === 'function') {
+        global.KlidnaWordsAacModule.startMatchingSession({
           goalCount: step.count,
           choiceCount: step.choiceCount,
           speak: true,
@@ -294,6 +352,10 @@
 
     const isLast = stepIdx >= activePlan.steps.length - 1;
     activePlan.phase = isLast ? 'done' : 'between';
+    activePlan.isPaused = false;
+    if (global.KlidnaNudge && typeof global.KlidnaNudge.setPaused === 'function') {
+      global.KlidnaNudge.setPaused(false);
+    }
     renderProgressBar();
     global.KlidnaRouter.navigate('mission-step');
     renderStepOverlay();
@@ -339,7 +401,8 @@
       rewardId: src.rewardId || 'play',
       rewardLabel: src.rewardLabel || '',
       currentIdx: 0,
-      phase: 'running'
+      phase: 'running',
+      isPaused: false
     };
 
     if (lockChildFocus !== false && global.KlidnaApp && typeof global.KlidnaApp.setChildFocus === 'function') {
@@ -350,8 +413,44 @@
     return true;
   }
 
+  function setPaused(nextPaused, opts) {
+    if (!activePlan || activePlan.phase !== 'running') return false;
+    const o = opts || {};
+    const target = Boolean(nextPaused);
+    if (target && !o.bypassSpam) {
+      const now = Date.now();
+      if (now - lastPauseTapAt < PAUSE_SPAM_MS) return activePlan.isPaused;
+      lastPauseTapAt = now;
+    }
+    activePlan.isPaused = target;
+    if (global.KlidnaNudge && typeof global.KlidnaNudge.setPaused === 'function') {
+      global.KlidnaNudge.setPaused(target);
+    }
+    renderProgressBar();
+
+    if (target && !o.silent) {
+      if (global.KlidnaAudio) {
+        if (typeof global.KlidnaAudio.stop === 'function') global.KlidnaAudio.stop();
+        if (typeof global.KlidnaAudio.speak === 'function') {
+          global.KlidnaAudio.speak('Potřebuji chvilku pauzu.', { kind: 'phrase', rate: 0.94 });
+        }
+      }
+    } else if (!target && !o.silent && global.KlidnaAudio && typeof global.KlidnaAudio.playSoftTap === 'function') {
+      global.KlidnaAudio.playSoftTap();
+    }
+    return activePlan.isPaused;
+  }
+
+  function togglePause() {
+    if (!activePlan || activePlan.phase !== 'running') return false;
+    return setPaused(!activePlan.isPaused);
+  }
+
   function stopPlan(goHome) {
     clearModuleSessions();
+    if (global.KlidnaNudge && typeof global.KlidnaNudge.setPaused === 'function') {
+      global.KlidnaNudge.setPaused(false);
+    }
     activePlan = null;
     renderProgressBar();
     if (global.KlidnaApp && typeof global.KlidnaApp.setChildFocus === 'function') {
@@ -366,11 +465,26 @@
     const bar = document.getElementById('mission-progress-bar');
     if (bar) {
       bar.addEventListener('click', (ev) => {
+        const pauseBtn = ev.target && ev.target.closest ? ev.target.closest('#btn-mission-pause') : null;
+        if (pauseBtn) {
+          togglePause();
+          return;
+        }
         const abortBtn = ev.target && ev.target.closest ? ev.target.closest('#btn-mission-abort') : null;
         if (abortBtn) {
           stopPlan(true);
         }
       });
+    }
+
+    // Když je zapnutá klidná pauza a dítě se samo vrátí dotykem do pracovní plochy, pauza se potichu ukončí
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('pointerdown', (ev) => {
+        if (!activePlan || !activePlan.isPaused || activePlan.phase !== 'running') return;
+        const t = ev.target;
+        if (t && t.closest && t.closest('#mission-progress-bar')) return;
+        setPaused(false, { silent: true, bypassSpam: true });
+      }, { passive: true });
     }
 
     const card = document.getElementById('mission-step-card');
@@ -408,6 +522,9 @@
     init,
     startPlan,
     stopPlan,
+    setPaused,
+    togglePause,
+    isPaused: () => Boolean(activePlan && activePlan.isPaused),
     isActive: () => Boolean(activePlan),
     getActivePlan: () => activePlan,
     formatStepShort,

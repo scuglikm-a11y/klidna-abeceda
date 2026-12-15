@@ -1804,6 +1804,16 @@
         if (homeBtn) homeBtn.classList.remove('hidden');
         if (titleEl) titleEl.textContent = `✏️ ${global.KlidnaI18n.t('modTracingTitle')}`;
         loadActiveLetter(false);
+        if (global.KlidnaNudge) {
+          global.KlidnaNudge.arm({
+            module: 'tracing',
+            getPrompt: () => {
+              const it = getCurrentLetterItem();
+              return it ? `podívej, čeká tu písmenko ${it.upper}` : 'podívej, čeká tu písmenko';
+            },
+            highlightSelector: '#tracing-canvas'
+          });
+        }
       },
       onLeave: () => {
         stopDemoAnimation();
@@ -1832,6 +1842,16 @@
       onComplete: typeof cfg.onComplete === 'function' ? cfg.onComplete : null
     };
     loadActiveLetter(true);
+    if (global.KlidnaNudge) {
+      global.KlidnaNudge.arm({
+        module: 'tracing',
+        getPrompt: () => {
+          const it = getCurrentLetterItem();
+          return it ? `čeká tu písmenko ${it.upper}` : 'čeká tu písmenko';
+        },
+        highlightSelector: '#tracing-canvas'
+      });
+    }
   }
 
   function endSession() {

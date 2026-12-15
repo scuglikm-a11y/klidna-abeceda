@@ -20,7 +20,10 @@
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       if (fill) fill.style.width = '0%';
-      if (lbl) lbl.textContent = '⚙ Pro rodiče';
+      if (lbl) {
+        if (global.KlidnaIcons) global.KlidnaIcons.setButton(lbl, 'settings', 'Pro rodiče');
+        else lbl.textContent = '⚙ Pro rodiče';
+      }
     };
 
     const startHold = (ev) => {
@@ -129,7 +132,10 @@
         if (fTimer) { clearTimeout(fTimer); fTimer = null; }
         if (fRaf) { cancelAnimationFrame(fRaf); fRaf = null; }
         if (exitFocusFill) exitFocusFill.style.width = '0%';
-        if (exitFocusLabel) exitFocusLabel.textContent = '🔒';
+        if (exitFocusLabel) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(exitFocusLabel, 'lock', '');
+          else exitFocusLabel.textContent = '🔒';
+        }
       };
 
       const startExitHold = (ev) => {
@@ -174,7 +180,11 @@
       const on = global.KlidnaStorage.getState().soundEnabled !== false;
       if (soundBtn) {
         soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        soundBtn.textContent = on ? '🔊 Zvuk' : '🔇 Ticho';
+        if (global.KlidnaIcons) {
+          global.KlidnaIcons.setButton(soundBtn, on ? 'sound' : 'mute', on ? 'Zvuk' : 'Ticho');
+        } else {
+          soundBtn.textContent = on ? '🔊 Zvuk' : '🔇 Ticho';
+        }
       }
     };
     if (soundBtn) {
@@ -255,6 +265,9 @@
   function boot() {
     global.KlidnaI18n.setLang('cs');
     global.KlidnaStorage.load();
+    if (global.KlidnaIcons && typeof global.KlidnaIcons.hydrate === 'function') {
+      global.KlidnaIcons.hydrate();
+    }
 
     global.KlidnaHomeModule.init();
     global.KlidnaSentencesModule.init();
@@ -269,6 +282,9 @@
 
     if (global.KlidnaMedia && typeof global.KlidnaMedia.init === 'function') {
       global.KlidnaMedia.init();
+    }
+    if (global.KlidnaNudge && typeof global.KlidnaNudge.init === 'function') {
+      global.KlidnaNudge.init();
     }
 
     bindGlobalControls();

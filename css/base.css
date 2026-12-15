@@ -165,6 +165,35 @@ html, body {
   font-size: 0.86rem;
 }
 
+/* Jednotné 2px vektorové UI ikony (Etapa 5.7) */
+.ui-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.ui-svg-icon {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.ui-btn-lbl {
+  display: inline-flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+#parent-gate-label,
+#focus-exit-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 /* Dětská pojistka: progress lišta při podržení 1,5 s */
 .parent-gate-btn {
   position: relative;

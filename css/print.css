@@ -79,6 +79,7 @@
 }
 
 .ps-aac-card {
+  position: relative;
   box-sizing: border-box;
   border-radius: 3mm;
   border: 3px solid #3c5a6e;
@@ -164,6 +165,41 @@
   height: 100% !important;
   max-width: 100% !important;
   max-height: 100% !important;
+}
+
+.ps-aac-card .card-bridge-photo-badge {
+  position: absolute;
+  right: 1mm;
+  bottom: 0;
+  width: 10mm;
+  height: 10mm;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1.5px solid #3c5a6e;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ps-aac-card.size-md .card-bridge-photo-badge {
+  width: 7.5mm;
+  height: 7.5mm;
+}
+
+.ps-aac-card .card-bridge-photo-badge img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  display: block;
+}
+
+.ps-aac-pair-tag {
+  position: absolute;
+  top: 1.2mm;
+  right: 1.6mm;
+  font-size: 7.5pt;
+  opacity: 0.78;
 }
 
 .ps-aac-label {

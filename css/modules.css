@@ -1614,6 +1614,55 @@ body.is-mission-active .mission-hide-during-plan {
   height: 22px;
 }
 
+/* Obrácený můstek 🎨+📸 (Etapa 5.3: velký symbol + malá kulatá fotka v rohu) */
+.card-visual-bridge-rev .card-bridge-svg-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.card-visual-bridge-rev .card-bridge-svg-main svg {
+  max-width: 72px;
+  max-height: 72px;
+}
+
+.card-bridge-photo-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid var(--border-strong);
+  box-shadow: 0 2px 5px rgba(34, 48, 56, 0.16);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-bridge-photo-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cs-bridge-preview.is-photo-badge {
+  overflow: hidden;
+  padding: 0;
+}
+
+.cs-bridge-preview.is-photo-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 /* Kontextové 📷 tlačítko na kartě slova ve Skládání vět a Opisování (skryje se v 🔒 Jen pro dítě) */
 .word-block-pic-wrap {
   position: relative;
@@ -3233,5 +3282,666 @@ body.hide-parent-tips #parent-tip-of-day {
   .tracing-canvas-wrap.is-row-mode {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+}
+
+/* ---------- ETAPA 5.3: OSA ABSTRAKCE, ŽEBŘÍK FOTEK, FOTKA → SYMBOL & NÁHLED ---------- */
+.aac-comm-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aac-match-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.aac-match-prompt-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+
+.aac-match-source-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  min-width: 148px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--primary);
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+
+.aac-match-source-card img {
+  width: 118px;
+  height: 118px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+}
+
+.aac-match-source-label {
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.aac-match-arrow {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.aac-match-target-slot {
+  width: 142px;
+  height: 148px;
+  border-radius: var(--radius-md);
+  border: 2.5px dashed var(--border-strong);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.aac-match-target-slot.is-solved {
+  border-style: solid;
+  border-color: #6b9169;
+  background: #f2f9f1;
+  color: #2f6134;
+}
+
+.aac-match-target-slot svg {
+  width: 86px;
+  height: 86px;
+}
+
+.aac-match-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  contain: content;
+}
+
+.aac-match-choices[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 460px;
+}
+
+.aac-match-choices[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 760px;
+}
+
+.aac-match-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 138px;
+  padding: 12px 10px;
+  border-radius: var(--radius-md);
+  border: 2.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.96rem;
+}
+
+.aac-match-choice-card svg {
+  width: 76px;
+  height: 76px;
+  pointer-events: none;
+}
+
+.aac-match-choice-card.is-wrong {
+  opacity: 0.32;
+}
+
+.aac-match-choice-card.is-correct {
+  border-color: #5f8b67;
+  background: #eef7ed;
+  box-shadow: 0 0 0 3px rgba(95, 139, 103, 0.22);
+}
+
+.aac-match-empty {
+  text-align: center;
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.aac-match-empty p {
+  margin: 0;
+  max-width: 480px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* Žebřík mých fotek v ⚙ Hlas & fotky */
+.photo-ladder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  contain: content;
+}
+
+.photo-ladder-empty {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px dashed var(--border-strong);
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.photo-ladder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface-raised);
+}
+
+.photo-ladder-thumb {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.photo-ladder-thumb .card-custom-photo {
+  max-width: 54px;
+  max-height: 54px;
+}
+
+.photo-ladder-thumb .card-visual-bridge-rev .card-bridge-svg-main svg {
+  max-width: 50px;
+  max-height: 50px;
+}
+
+.photo-ladder-thumb .card-bridge-badge,
+.photo-ladder-thumb .card-bridge-photo-badge {
+  width: 24px;
+  height: 24px;
+}
+
+.photo-ladder-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.photo-ladder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.photo-ladder-usage {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.photo-ladder-promote {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #edf6ec;
+  border: 1.5px solid #8eb38d;
+  color: #2f5b33;
+  font-size: 0.82rem;
+}
+
+.photo-ladder-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Matematika s vlastními fotkami (bez rohového šumu, jemný kulatý rámeček) */
+.math-obj-photo-img {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  display: block;
+  pointer-events: none;
+}
+
+/* Skládání vět: režim „👁 Jen po ťuknutí“ (čisté čtení + náhled jako kontrola) */
+.word-block-peek-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 680px) {
+  .aac-match-choices[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .photo-ladder-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ---------- ETAPA 5.4: KLIDNÝ NÁVRAT K ÚKOLU (pomalé nadechnutí bez blikání) ---------- */
+@keyframes klidnaNudgeBreath {
+  0%   { box-shadow: 0 0 0 0 rgba(79, 128, 88, 0); }
+  45%  { box-shadow: 0 0 0 8px rgba(79, 128, 88, 0.28); }
+  100% { box-shadow: 0 0 0 0 rgba(79, 128, 88, 0); }
+}
+
+.klidna-nudge-pulse {
+  animation: klidnaNudgeBreath 1.75s ease-in-out 1;
+}
+
+/* ---------- ETAPA 5.5 + 5.6: SFUMATO, PAUZA, OBSERVING RESPONSE & MATEMATIKA 0 ---------- */
+
+/* 1. Sfumato přejetí prstem přes slovo (plynulé vázané čtení bez pauz) */
+.word-letters-row.is-sfumato-ready {
+  touch-action: none;
+  position: relative;
+}
+
+.word-letters-row.is-sfumato-swiping::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  bottom: -6px;
+  height: 5px;
+  width: var(--sfumato-pct, 0%);
+  max-width: calc(100% - 8px);
+  border-radius: 999px;
+  background: var(--sage, #5f8b67);
+  pointer-events: none;
+}
+
+.letter-tile.is-sfumato-lit {
+  background: #e6f2e8;
+  border-color: #5f8b67;
+  color: #214429;
+  transform: translateY(-2px);
+}
+
+.word-block.is-sfumato-done {
+  border-color: #5f8b67;
+  box-shadow: 0 0 0 4px rgba(95, 139, 103, 0.22);
+}
+
+/* 2. Stálá klidná ✋ Pauza v liště aktivního Denního úkolníku (vždy na pevném místě) */
+.mission-bar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.mission-bar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.mission-pause-btn {
+  min-height: 48px;
+  min-width: 112px;
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.mission-pause-btn.is-paused {
+  background: #eaf4ea;
+  border-color: #5f8b67;
+  color: #264d2d;
+}
+
+.mission-pause-banner {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: #edf5ee;
+  border: 1.5px solid #8eb38d;
+  color: #264d2d;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* 3. 🔗 Fotka → Symbol: Differential Observing Response (nejdřív klepni na fotku) */
+.aac-match-source-card {
+  position: relative;
+}
+
+.aac-match-source-card.is-awaiting-tap {
+  border-color: #5f8b67;
+  border-width: 3px;
+  box-shadow: 0 0 0 5px rgba(95, 139, 103, 0.18);
+}
+
+.aac-match-observe-pill {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #5f8b67;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.aac-match-choices.is-locked-observe {
+  opacity: 0.48;
+}
+
+/* 4. 🍎 Matematika Úroveň 0 — CRA 1:1 korespondence „Dej na místa“ */
+.math-hands-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  contain: content;
+}
+
+.math-hands-slots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(76px, 98px));
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 2px solid var(--border);
+}
+
+.math-hands-slots.is-single-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.math-hand-slot {
+  position: relative;
+  width: 90px;
+  height: 92px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  border: 2.5px dashed var(--border-strong);
+  background: var(--surface-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.math-hand-slot.is-next {
+  border-color: #5f8b67;
+  background: #f1f8f2;
+}
+
+.math-hand-slot.is-filled {
+  border-style: solid;
+  border-color: #5f8b67;
+  background: #ebf5ec;
+  cursor: default;
+}
+
+.math-hand-slot.is-base {
+  border-color: var(--primary);
+  background: #eef4f7;
+}
+
+.math-hand-slot.is-removable {
+  cursor: grab;
+  touch-action: none;
+  border-color: #c28e5c;
+  background: #fbf5ee;
+}
+
+.math-hand-slot.is-removable:active {
+  transform: scale(0.95);
+}
+
+.math-hand-slot.is-taken-away {
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+  opacity: 0.55;
+  cursor: default;
+}
+
+.math-hand-slot-minus {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #b67643;
+  line-height: 1;
+}
+
+.math-hands-plus-sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #4f7e58;
+  padding: 0 4px;
+}
+
+.math-hands-tray.is-remove-bin {
+  border: 2.5px dashed #c8915d;
+  background: #fbf4ec;
+  align-items: center;
+  min-height: 88px;
+}
+
+.math-hands-tray.is-remove-bin.is-done {
+  border-style: solid;
+  border-color: #5f8b67;
+  background: #edf6ee;
+}
+
+.math-hand-bin-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #d5b290;
+  opacity: 0.82;
+}
+
+.math-hand-bin-chip svg,
+.math-hand-bin-chip .math-obj-photo-img {
+  width: 40px;
+  height: 40px;
+  max-width: 40px;
+  max-height: 40px;
+}
+
+.math-hand-bin-hint {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #935c2e;
+  padding: 4px 10px;
+}
+
+.math-hand-bin-hint.is-done {
+  color: #2f5b33;
+}
+
+.math-eq-plus {
+  color: #4a7c54;
+  font-weight: 800;
+}
+
+.math-eq-minus {
+  color: #b67643;
+  font-weight: 800;
+}
+
+.math-answer-slot.is-op-add {
+  border-color: #5f8b67;
+  color: #2f5b33;
+  background: #edf6ee;
+}
+
+.math-answer-slot.is-op-sub {
+  border-color: #c8915d;
+  color: #8f5728;
+  background: #fbf4ec;
+}
+
+.math-hand-slot-pic svg,
+.math-hand-slot-pic .math-obj-photo-img {
+  width: 54px;
+  height: 54px;
+  max-width: 54px;
+  max-height: 54px;
+}
+
+.math-hand-slot-plus {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: #5f8b67;
+  line-height: 1;
+}
+
+.math-hand-slot-num {
+  position: absolute;
+  bottom: 3px;
+  right: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.math-hand-slot.is-filled .math-hand-slot-num {
+  color: #2f5b33;
+}
+
+.math-hands-tray-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.math-hands-tray-lbl {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.math-hands-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  min-height: 84px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 2px solid var(--border);
+  width: 100%;
+  max-width: 620px;
+}
+
+.math-hand-item {
+  width: 78px;
+  height: 78px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+}
+
+.math-hand-item svg,
+.math-hand-item .math-obj-photo-img {
+  width: 54px;
+  height: 54px;
+  max-width: 54px;
+  max-height: 54px;
+}
+
+.math-hand-item:active {
+  transform: scale(0.95);
+}
+
+@media (max-width: 640px) {
+  .math-hands-slots {
+    grid-template-columns: repeat(3, minmax(72px, 1fr));
+  }
+  .math-hand-slot {
+    width: 78px;
+    height: 82px;
+  }
+  .math-hand-item {
+    width: 70px;
+    height: 70px;
   }
 }
