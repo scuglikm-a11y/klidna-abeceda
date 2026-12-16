@@ -95,6 +95,12 @@
         if (step.handsOp === 'sub') return '➖ Pryč';
         return '🧺 Na místa';
       }
+      if ((step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'line') {
+        return '🛣 Dráha';
+      }
+      if ((step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'beads') {
+        return '🧮 Korálky';
+      }
       return '➕ Počty';
     }
     if (step.module === 'calendar') {
@@ -102,6 +108,18 @@
     }
     if (step.module === 'match') {
       return '🔗 Fotka→Symbol';
+    }
+    if (step.module === 'colorsShapes') {
+      if (step.csMode === 'trace') {
+        const sObj = global.COLORS_SHAPES_DATA ? global.COLORS_SHAPES_DATA.getShapeById(step.shapeId) : null;
+        return `🎨 ${sObj ? sObj.symbol : '○'} Tvar`;
+      }
+      if (step.focus === 'shapes') return '🔷 Tvary';
+      if (step.focus === 'both') return '🎨 Barva+tvar';
+      return '🎨 Barvy';
+    }
+    if (step.sentMode === 'magnet') {
+      return step.prompt ? `🧲 ${step.prompt}` : '🧲 Magnet';
     }
     return step.prompt ? `🧩 ${step.prompt}` : '🧩 Slova';
   }
@@ -122,14 +140,19 @@
         const hLbl = hMap[step.handsOp] || hMap.fill;
         return `🧺 Matematika: ${hLbl} do ${effRange} (${step.count}×)`;
       }
-      const lvlMap = { count: 'Počítání obrázků', visual: 'Obrázkové', numbers: 'Čísla' };
+      const lvlMap = { count: 'Počítání obrázků', visual: 'Příklady', numbers: 'Z hlavy' };
       const opMap = { add: '+', sub: '−', mix: '+ / −' };
       const opPart = step.level === 'count' ? '' : ` ${opMap[step.op] || '+'}`;
-      const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
+      const isLine = (step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'line';
+      const isBeads = (step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'beads';
+      const isNums = step.level === 'numbers' || (step.level === 'visual' && step.visualMode === 'numbers');
+      const isSpecialVis = isLine || isBeads;
+      const linePart = isLine ? ', 🛣 dráha' : (isBeads ? ', 🧮 korálky' : (isNums ? ', z hlavy' : ''));
+      const chPart = (!isSpecialVis && [2, 3, 4].includes(Number(step.choiceCount))) ? `, ${step.choiceCount} volby` : '';
       const visMap = { objects: 'obrázky', dots: 'tečky', number: 'jen čísla' };
-      const visPart = step.choiceVisual && visMap[step.choiceVisual] ? `, ${visMap[step.choiceVisual]}` : '';
+      const visPart = (!isSpecialVis && step.choiceVisual && visMap[step.choiceVisual]) ? `, ${visMap[step.choiceVisual]}` : '';
       const trPart = step.traceResult !== false ? ', + obtah' : '';
-      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${chPart}${visPart}${trPart})`;
+      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${linePart}${chPart}${visPart}${trPart})`;
     }
     if (step.module === 'calendar') {
       const lvlMap = { days: 'Dny v týdnu', seasons: 'Roční období', months: 'Měsíce v roce' };
@@ -140,7 +163,21 @@
       const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
       return `🔗 Fotka → Symbol (${step.count}×${chPart})`;
     }
+    if (step.module === 'colorsShapes') {
+      if (step.csMode === 'trace') {
+        const sObj = global.COLORS_SHAPES_DATA ? global.COLORS_SHAPES_DATA.getShapeById(step.shapeId) : null;
+        return `🎨 Obtáhnout tvar ${sObj ? sObj.name.toLowerCase() : 'kruh'} (${step.count}×)`;
+      }
+      const fMap = { colors: 'Barvy', shapes: 'Tvary', both: 'Barva + tvar' };
+      const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
+      return `🎨 Barvy a tvary: ${fMap[step.focus] || 'Barvy'} (${step.count}×${chPart})`;
+    }
     const targetTxt = step.prompt ? ` „${step.prompt}“` : '';
+    if (step.sentMode === 'magnet') {
+      const mLvlMap = { phonemes: 'Hlásky → Slabika', words2: '2slabičná slova', words3: 'Delší slova' };
+      const lvlTxt = targetTxt ? '' : ` (${mLvlMap[step.magnetLevel] || '2slabičná slova'})`;
+      return `🧲 Slabičný magnet${targetTxt}${lvlTxt} (${step.count}×)`;
+    }
     return `🧩 Skládání slov${targetTxt} (${step.count}×)`;
   }
 
@@ -283,6 +320,9 @@
     if (global.KlidnaWordsAacModule && typeof global.KlidnaWordsAacModule.endMatchingSession === 'function') {
       global.KlidnaWordsAacModule.endMatchingSession();
     }
+    if (global.KlidnaColorsShapesModule && typeof global.KlidnaColorsShapesModule.endSession === 'function') {
+      global.KlidnaColorsShapesModule.endSession();
+    }
   }
 
   function launchStepAt(idx) {
@@ -321,6 +361,7 @@
           choiceCount: step.choiceCount,
           choiceVisual: step.choiceVisual,
           traceResult: step.traceResult !== false,
+          visualMode: ['objects', 'line', 'beads'].includes(step.visualMode) ? step.visualMode : 'objects',
           speak: true,
           onComplete: onDone
         });
@@ -334,6 +375,7 @@
           choiceCount: step.choiceCount,
           choiceVisual: step.choiceVisual,
           traceResult: step.traceResult !== false,
+          visualMode: ['objects', 'line', 'beads'].includes(step.visualMode) ? step.visualMode : 'objects',
           speak: true,
           onComplete: onDone
         });
@@ -346,6 +388,20 @@
           choiceCount: step.choiceCount,
           choiceVisual: step.choiceVisual,
           traceResult: step.traceResult !== false,
+          visualMode: ['objects', 'line', 'beads'].includes(step.visualMode) ? step.visualMode : 'objects',
+          speak: true,
+          onComplete: onDone
+        });
+      }
+    } else if (step.module === 'colorsShapes') {
+      global.KlidnaRouter.navigate('colorsShapes');
+      if (global.KlidnaColorsShapesModule && typeof global.KlidnaColorsShapesModule.startSession === 'function') {
+        global.KlidnaColorsShapesModule.startSession({
+          mode: step.csMode === 'trace' ? 'trace' : 'find',
+          focus: step.focus,
+          shapeId: step.shapeId,
+          goalCount: step.count,
+          choiceCount: step.choiceCount,
           speak: true,
           onComplete: onDone
         });
@@ -354,6 +410,8 @@
       global.KlidnaRouter.navigate('sentences');
       if (global.KlidnaSentencesModule && typeof global.KlidnaSentencesModule.startSession === 'function') {
         global.KlidnaSentencesModule.startSession({
+          sentMode: step.sentMode === 'magnet' ? 'magnet' : 'builder',
+          magnetLevel: step.magnetLevel,
           prompt: step.prompt,
           goalCount: step.count,
           onComplete: onDone
@@ -384,7 +442,9 @@
         global.KlidnaAudio.playGentleChime();
         const rewardMeta = getRewardMeta(activePlan.rewardId, activePlan.rewardLabel);
         const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
-        const childName = String((st && st.childName) || '').trim();
+        const childName = (global.KlidnaStorage && typeof global.KlidnaStorage.getSpokenChildName === 'function')
+          ? global.KlidnaStorage.getSpokenChildName()
+          : String((st && st.childName) || '').trim();
         const helloName = childName ? `, ${childName}` : '';
         setTimeout(() => {
           if (activePlan && activePlan.phase === 'done' && global.KlidnaAudio) {

@@ -42,7 +42,49 @@
     }
   ];
 
-  const SPEECH_RATES = { slow: 0.78, calm: 0.90, normal: 1.02 };
+  const SPEECH_RATES = { slow: 0.84, calm: 0.92, normal: 1.02 };
+
+  // Centrální český čistič textu pro ONNX i Web Speech (Etapa 5.11):
+  // odstraní emoji/symboly, přeloží +, −, = na čistou češtinu a změkčí ostrý vykřičník
+  function normalizeCzechSpeech(text, kind) {
+    let s = String(text || '');
+    // Odstranit emoji, piktogramy a variační selektory
+    s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D]/gu, ' ');
+    // Operátory v rovnicích -> přirozená čeština
+    s = s.replace(/\s*\+\s*/g, ' plus ');
+    s = s.replace(/\s*[−–]\s*/g, ' mínus ');
+    s = s.replace(/\s*=\s*/g, ' je ');
+    // Změkčit ostrý vykřičník a násobnou interpunkci (Piper/espeak jinak láme intonaci)
+    s = s.replace(/\?+/g, '?');
+    s = s.replace(/!+/g, '.');
+    s = s.replace(/\.{2,}/g, '.');
+    s = s.replace(/\s+([.,?])/g, '$1');
+    s = s.replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+
+    if (kind === 'sentence') {
+      const endsWithQ = s.endsWith('?');
+      const body = s.replace(/[.!?]+$/g, '').trim();
+      if (!body) return '';
+      const first = body.charAt(0).toUpperCase();
+      const rest = body.slice(1);
+      // Pokud je celý řetězec VELKÝMI PÍSMENY (např. složená věta „MÁMA MÁ MÍČ“), znormalizujeme na přirozenou větu
+      const hasLower = /[a-záčďéěíňóřšťúůýž]/.test(body);
+      const normBody = hasLower ? `${first}${rest}` : `${first}${rest.toLowerCase()}`;
+      return `${normBody}${endsWithQ ? '?' : '.'}`;
+    }
+    if (kind === 'word' && s.length >= 3 && !/[.!?]$/.test(s)) {
+      // Tečka u izolovaných slov dá Piper ONNX klesající intonaci a prostor pro koncové souhlásky (např. „Trojúhelník.“)
+      return `${s}.`;
+    }
+    return s;
+  }
+
+  function makeClipId(voiceId, speed, text) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    const rateKey = String(Math.round((Number(speed) || 0.92) * 100));
+    return `${voiceId}|${rateKey}|${clean.toLowerCase()}`;
+  }
 
   let modelsDbPromise = null;
   let clipsDbPromise = null;
@@ -63,9 +105,14 @@
 
   let currentStatus = { state: 'idle', label: 'Hlas: kontroluji…' };
   let playbackToken = 0;
+  let liveSpeakDepth = 0;
+  let lastLiveSpeakAt = 0;
+  let corePrewarmedVoiceId = null;
   let activeAudioEl = null;
   let activeUtterance = null;
   let audioCtx = null;
+  const systemVoicesListeners = new Set();
+  let systemVoicesBound = false;
 
   // Normalizované mapy pro 332 MP3 manifest
   const nodiaWords = {};
@@ -515,25 +562,53 @@
     return loadingModelPromise;
   }
 
+  const CORE_PREWARM_NUMBERS = [
+    'Nula.', 'Jedna.', 'Dva.', 'Tři.', 'Čtyři.', 'Pět.',
+    'Šest.', 'Sedm.', 'Osm.', 'Devět.', 'Deset.'
+  ];
+  const CORE_PREWARM_WORDS = [
+    'Já', 'Chci', 'Nechci', 'Ano', 'Ne', 'Ještě',
+    'Pomoc', 'Pauza', 'Pití', 'Jídlo', 'Záchod', 'Hotovo',
+    'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle'
+  ];
+  const CORE_PREWARM_PRAISE = ['Výborně.', 'Skvěle.', 'Hotovo.'];
+
+  function scheduleCorePrewarm(voiceId) {
+    if (!voiceId || voiceId === 'system' || corePrewarmedVoiceId === voiceId) return;
+    corePrewarmedVoiceId = voiceId;
+    setTimeout(() => {
+      const curSt = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true, voiceId: 'kasandra' };
+      if (!curSt.soundEnabled || curSt.voiceId !== voiceId) return;
+      prewarmTexts(CORE_PREWARM_NUMBERS, { kind: 'sentence', rate: 0.94 });
+      prewarmTexts(CORE_PREWARM_WORDS, { kind: 'word' });
+      prewarmTexts(CORE_PREWARM_PRAISE, { kind: 'sentence', rate: 0.94 });
+    }, 900);
+  }
+
   /* Zahřátí (warm-up) aktivního ONNX hlasu hned po startu aplikace */
   function warmupActiveVoice() {
     const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { voiceId: 'kasandra' };
     const voiceId = st.voiceId || 'kasandra';
     if (voiceId === 'system') {
+      ensureSystemVoicesListener();
       setStatus('ready', 'Hlas: systémový ✓');
       return Promise.resolve(false);
     }
     if (warmupPromise && loadedWorkerVoiceId === voiceId) return warmupPromise;
-    warmupPromise = ensureModelLoaded(voiceId).catch(() => false);
+    warmupPromise = ensureModelLoaded(voiceId).then((ok) => {
+      if (ok) scheduleCorePrewarm(voiceId);
+      return ok;
+    }).catch(() => false);
     return warmupPromise;
   }
 
-  async function synthesizeAndCacheUrl(voiceId, text, speed) {
-    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  async function synthesizeAndCacheUrl(voiceId, text, speed, opts) {
+    const o = opts || {};
+    const clean = normalizeCzechSpeech(text, o.kind || 'word');
     if (!clean || !voiceId || voiceId === 'system') return null;
 
-    const rateKey = String(Math.round((speed || 0.90) * 100));
-    const clipId = `${voiceId}|${rateKey}|${clean.toLowerCase()}`;
+    const effSpeed = Number(speed) || 0.92;
+    const clipId = makeClipId(voiceId, effSpeed, clean);
 
     if (clipObjectUrls.has(clipId)) return clipObjectUrls.get(clipId);
 
@@ -550,10 +625,12 @@
       try {
         const ready = await ensureModelLoaded(voiceId);
         if (!ready) return null;
-        setStatus('synthesizing', 'Připravuji větu…');
-        const res = await callWorker('synthesize', { text: clean, speed }, [], 30000);
-        const slot = VOICE_SLOTS.find((s) => s.id === voiceId);
-        setStatus('ready', `Hlas ${slot ? slot.label.split(' ')[0] : voiceId} připraven ✓`);
+        if (!o.silent) setStatus('synthesizing', 'Připravuji větu…');
+        const res = await callWorker('synthesize', { text: clean, speed: effSpeed }, [], 30000);
+        if (!o.silent) {
+          const slot = VOICE_SLOTS.find((s) => s.id === voiceId);
+          setStatus('ready', `Hlas ${slot ? slot.label.split(' ')[0] : voiceId} připraven ✓`);
+        }
 
         if (!res || !res.wavBuffer) return null;
         const blob = new Blob([res.wavBuffer], { type: 'audio/wav' });
@@ -637,38 +714,105 @@
     });
   }
 
-  function speakWebSpeech(text, rate, token) {
+  function ensureSystemVoicesListener() {
+    if (systemVoicesBound || typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) return;
+    systemVoicesBound = true;
+    const notify = () => {
+      const list = listSystemCzechVoices();
+      systemVoicesListeners.forEach((fn) => {
+        try { fn(list); } catch (_e) { /* ignore */ }
+      });
+    };
+    if (typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', notify);
+    } else {
+      window.speechSynthesis.onvoiceschanged = notify;
+    }
+  }
+
+  function onSystemVoicesChange(fn) {
+    if (typeof fn !== 'function') return () => {};
+    ensureSystemVoicesListener();
+    systemVoicesListeners.add(fn);
+    return () => systemVoicesListeners.delete(fn);
+  }
+
+  function scoreSystemVoice(v) {
+    let score = 0;
+    if (v && v.localService) score += 100;
+    if (v && /google|natural|neural|vlasta|zuzana|jakub/i.test(v.name || '')) score += 25;
+    if (v && /^cs[-_]cz$/i.test(v.lang || '')) score += 10;
+    return score;
+  }
+
+  function listSystemCzechVoices() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) return [];
+    ensureSystemVoicesListener();
+    const all = (typeof window.speechSynthesis.getVoices === 'function' ? window.speechSynthesis.getVoices() : []) || [];
+    return all
+      .filter((v) => v && /^cs/i.test(v.lang || ''))
+      .sort((a, b) => scoreSystemVoice(b) - scoreSystemVoice(a))
+      .map((v) => ({
+        voiceURI: String(v.voiceURI || v.name || ''),
+        name: String(v.name || 'Český hlas'),
+        lang: String(v.lang || 'cs-CZ'),
+        localService: Boolean(v.localService)
+      }));
+  }
+
+  function pickSystemCzechVoice(preferredUri) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) return null;
+    const all = (typeof window.speechSynthesis.getVoices === 'function' ? window.speechSynthesis.getVoices() : []) || [];
+    const cs = all.filter((v) => v && /^cs/i.test(v.lang || '')).sort((a, b) => scoreSystemVoice(b) - scoreSystemVoice(a));
+    if (cs.length === 0) return null;
+    if (preferredUri) {
+      const exact = cs.find((v) => v.voiceURI === preferredUri || v.name === preferredUri);
+      if (exact) return exact;
+    }
+    return cs[0];
+  }
+
+  function speakWebSpeech(text, rate, token, opts) {
+    const o = opts || {};
+    const clean = normalizeCzechSpeech(text, o.kind || 'word');
     return new Promise((resolve) => {
-      if (token !== playbackToken || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      if (!clean || token !== playbackToken || typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
         resolve(false);
         return;
       }
       try {
+        ensureSystemVoicesListener();
+        const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
+        const preferredUri = o.systemVoiceUri !== undefined ? o.systemVoiceUri : (st.systemVoiceUri || '');
+        const csVoice = pickSystemCzechVoice(preferredUri);
+        // Pokud prohlížeč v režimu letadlo nehlásí žádný český hlas a jsme v přísném offline režimu, dovolíme fallback na ONNX
+        if (o.requireCzechVoice && !csVoice) {
+          resolve(false);
+          return;
+        }
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(String(text || ''));
-        utter.lang = 'cs-CZ';
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = (csVoice && csVoice.lang) ? csVoice.lang : 'cs-CZ';
         utter.pitch = 1.0;
         utter.volume = 1.0;
-        utter.rate = rate || 0.88;
-
-        const voices = window.speechSynthesis.getVoices() || [];
-        const csVoice = voices.find((v) => /^cs/i.test(v.lang || '') && /google|natural|neural|vlasta|zuzana/i.test(v.name || ''))
-          || voices.find((v) => /^cs/i.test(v.lang || ''));
+        utter.rate = Number(rate) || 0.90;
         if (csVoice) utter.voice = csVoice;
 
         activeUtterance = utter;
         let settled = false;
-        const finish = () => {
+        let safetyTimer = null;
+        const finish = (ok) => {
           if (settled) return;
           settled = true;
+          if (safetyTimer) clearTimeout(safetyTimer);
           if (activeUtterance === utter) activeUtterance = null;
-          resolve(true);
+          resolve(Boolean(ok));
         };
-        utter.onend = finish;
-        utter.onerror = finish;
+        utter.onend = () => finish(true);
+        utter.onerror = () => finish(false);
         window.speechSynthesis.speak(utter);
         // Pojistka jen pro zablokovaný prohlížeč až po rozumné době (min 5 s)
-        setTimeout(finish, Math.max(5000, String(text || '').length * 220));
+        safetyTimer = setTimeout(() => finish(true), Math.max(5000, clean.length * 220));
       } catch (e) {
         resolve(false);
       }
@@ -688,9 +832,7 @@
   }
 
   function formatSentence(text) {
-    const clean = String(text || '').replace(/\s+/g, ' ').replace(/[.!?]+$/g, '').trim();
-    if (!clean) return '';
-    return `${clean.charAt(0).toUpperCase()}${clean.slice(1).toLowerCase()}.`;
+    return normalizeCzechSpeech(text, 'sentence');
   }
 
   async function speakItemInternal(text, opts, token) {
@@ -698,15 +840,17 @@
     if (!st.soundEnabled || !text) return true;
     if (token !== playbackToken) return false;
 
-    const voiceId = st.voiceId || 'kasandra';
-    const rate = (opts && opts.rate) ? opts.rate : (SPEECH_RATES[st.speechRate] || 0.90);
+    const voiceId = (opts && opts.voiceIdOverride) || st.voiceId || 'kasandra';
+    const rate = (opts && opts.rate) ? opts.rate : (SPEECH_RATES[st.speechRate] || 0.92);
     const kind = (opts && opts.kind) || 'word';
+    const cleanedText = normalizeCzechSpeech(text, kind);
+    if (!cleanedText) return true;
     const slot = VOICE_SLOTS.find((s) => s.id === voiceId);
 
     if (voiceId !== 'system') {
       // 1) Přímé čisté MP3 přesně pro zvolený hlas (0 ms), jen pokud složka existuje
       if (kind !== 'sentence' && await hasDirectMp3Pack(voiceId)) {
-        const directMp3 = resolveMp3Url(voiceId, text, kind);
+        const directMp3 = resolveMp3Url(voiceId, cleanedText, kind);
         if (directMp3) {
           const ok = await playHtmlAudioUrl(directMp3, st.speechRate === 'slow' ? 0.90 : 1.0, token);
           if (ok || token !== playbackToken) return ok;
@@ -714,8 +858,7 @@
       }
 
       // 2) 100 % jednotný offline ONNX hlas (všechna slova, slabiky, věty i písmenka jedním hlasem!)
-      const spokenText = kind === 'sentence' ? formatSentence(text) : String(text).trim();
-      const wavUrl = await synthesizeAndCacheUrl(voiceId, spokenText, rate);
+      const wavUrl = await synthesizeAndCacheUrl(voiceId, cleanedText, rate, { kind });
       if (token !== playbackToken) return false;
       if (wavUrl) {
         const ok = await playHtmlAudioUrl(wavUrl, 1.0, token);
@@ -725,22 +868,61 @@
       // 3) Starší záložní MP3 (vlasta/antonin) JEN když ONNX motor není vůbec dostupný (např. otevřeno přes file://)
       const probe = await probeRuntime(false);
       if (!probe.available && kind !== 'sentence' && slot && slot.legacyMp3Dir) {
-        const legacyMp3 = resolveMp3Url(voiceId, text, kind, slot.legacyMp3Dir);
+        const legacyMp3 = resolveMp3Url(voiceId, cleanedText, kind, slot.legacyMp3Dir);
         if (legacyMp3) {
           const ok = await playHtmlAudioUrl(legacyMp3, st.speechRate === 'slow' ? 0.90 : 1.0, token);
           if (ok || token !== playbackToken) return ok;
         }
       }
+      return speakWebSpeech(cleanedText, rate, token, { kind });
     }
 
-    // 4) Záchranný Web Speech API hlas tabletu
-    return speakWebSpeech(kind === 'sentence' ? formatSentence(text) : text, rate, token);
+    // Režim „Systémový hlas tabletu“: zkusí lokální/zvolený český Web Speech, při selhání v režimu letadlo tichý fallback na ONNX Kasandru!
+    const sysOk = await speakWebSpeech(cleanedText, rate, token, {
+      kind,
+      requireCzechVoice: !(opts && opts.noFallback)
+    });
+    if (sysOk || token !== playbackToken || (opts && opts.noFallback)) return sysOk;
+
+    const probe = await probeRuntime(false);
+    if (probe && probe.available) {
+      const fbUrl = await synthesizeAndCacheUrl('kasandra', cleanedText, rate, { kind, silent: true });
+      if (token !== playbackToken) return false;
+      if (fbUrl) return playHtmlAudioUrl(fbUrl, 1.0, token);
+    }
+    return false;
   }
 
   async function speak(text, opts) {
     stopAll();
     const myToken = playbackToken;
-    return speakItemInternal(text, opts || {}, myToken);
+    liveSpeakDepth += 1;
+    lastLiveSpeakAt = Date.now();
+    try {
+      return await speakItemInternal(text, opts || {}, myToken);
+    } finally {
+      liveSpeakDepth = Math.max(0, liveSpeakDepth - 1);
+      lastLiveSpeakAt = Date.now();
+    }
+  }
+
+  /* 1klik srovnávací ukázka v ⚙ Hlas & fotky bez přepnutí aktivního hlasu */
+  async function speakPreview(voiceId, text) {
+    stopAll();
+    const myToken = playbackToken;
+    liveSpeakDepth += 1;
+    lastLiveSpeakAt = Date.now();
+    try {
+      const sample = text || 'Ahoj, dneska nám to půjde skvěle.';
+      return await speakItemInternal(sample, {
+        kind: 'sentence',
+        voiceIdOverride: voiceId || 'kasandra',
+        noFallback: voiceId === 'system'
+      }, myToken);
+    } finally {
+      liveSpeakDepth = Math.max(0, liveSpeakDepth - 1);
+      lastLiveSpeakAt = Date.now();
+    }
   }
 
   async function speakLetter(letterToken) {
@@ -752,33 +934,59 @@
     return speak(spoken, { kind: 'letter' });
   }
 
-  /* Tiché předehřátí krátkých častých slov/čísel na pozadí (0 ms odezva na tabletu) */
+  /* Tiché předehřátí častých slov/čísel na pozadí s prioritní frontou (živý klik má vždy přednost!) */
   let prewarmRunning = false;
-  async function prewarmTexts(texts, opts) {
-    if (prewarmRunning || !Array.isArray(texts) || texts.length === 0) return;
-    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true, voiceId: 'kasandra', speechRate: 'calm' };
-    if (!st.soundEnabled || !st.voiceId || st.voiceId === 'system') return;
-    const probe = await probeRuntime(false);
-    if (!probe || !probe.available) return;
+  const prewarmQueue = [];
 
-    const voiceId = st.voiceId;
-    const rate = (opts && opts.rate) ? opts.rate : (SPEECH_RATES[st.speechRate] || 0.90);
-    const kind = (opts && opts.kind) || 'sentence';
+  async function waitForLiveIdle() {
+    while (liveSpeakDepth > 0 || (Date.now() - lastLiveSpeakAt) < 650) {
+      await new Promise((r) => setTimeout(r, 140));
+    }
+  }
+
+  async function drainPrewarmQueue() {
+    if (prewarmRunning) return;
     prewarmRunning = true;
     try {
-      for (let i = 0; i < texts.length; i++) {
-        const raw = texts[i];
-        if (!raw) continue;
-        const spokenText = kind === 'sentence' ? formatSentence(raw) : String(raw).trim();
-        if (!spokenText) continue;
-        const clipId = `${voiceId}|${rate.toFixed(2)}|${spokenText.toLowerCase()}`;
-        if (clipObjectUrls.has(clipId)) continue;
-        await synthesizeAndCacheUrl(voiceId, spokenText, rate);
-        await new Promise((r) => setTimeout(r, 60));
+      while (prewarmQueue.length > 0) {
+        const job = prewarmQueue.shift();
+        const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true, voiceId: 'kasandra', speechRate: 'calm' };
+        if (!st.soundEnabled || !st.voiceId || st.voiceId === 'system') continue;
+        const probe = await probeRuntime(false);
+        if (!probe || !probe.available) break;
+
+        const voiceId = st.voiceId;
+        const rate = (job.opts && job.opts.rate) ? job.opts.rate : (SPEECH_RATES[st.speechRate] || 0.92);
+        const kind = (job.opts && job.opts.kind) || 'sentence';
+
+        for (let i = 0; i < job.texts.length; i++) {
+          // Pokud uživatel mezitím změnil hlas nebo ztišil zvuk, ukončíme starou dávku
+          const curSt = global.KlidnaStorage ? global.KlidnaStorage.getState() : st;
+          if (!curSt.soundEnabled || curSt.voiceId !== voiceId) break;
+
+          await waitForLiveIdle();
+          const raw = job.texts[i];
+          if (!raw) continue;
+          const spokenText = normalizeCzechSpeech(raw, kind);
+          if (!spokenText) continue;
+
+          const clipId = makeClipId(voiceId, rate, spokenText);
+          if (clipObjectUrls.has(clipId)) continue;
+          await synthesizeAndCacheUrl(voiceId, spokenText, rate, { kind, silent: true });
+          await new Promise((r) => setTimeout(r, 90));
+        }
       }
     } catch (_e) { /* tichý background warm-up */ } finally {
       prewarmRunning = false;
     }
+  }
+
+  async function prewarmTexts(texts, opts) {
+    if (!Array.isArray(texts) || texts.length === 0) return;
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true, voiceId: 'kasandra' };
+    if (!st.soundEnabled || !st.voiceId || st.voiceId === 'system') return;
+    prewarmQueue.push({ texts: texts.slice(), opts: opts || {} });
+    return drainPrewarmQueue();
   }
 
   /* Sekvenční čtení (Přečíst pomalu / Po slabikách): čeká poctivě na každý krok, nikdy neutíná! */
@@ -786,22 +994,28 @@
     stopAll();
     const myToken = playbackToken;
     const pauseMs = (callbacks && typeof callbacks.pauseMs === 'number') ? callbacks.pauseMs : 220;
-
-    for (let i = 0; i < items.length; i++) {
-      if (myToken !== playbackToken) break;
-      const item = items[i];
-      if (callbacks && typeof callbacks.onStep === 'function') {
-        callbacks.onStep(item, i);
+    liveSpeakDepth += 1;
+    lastLiveSpeakAt = Date.now();
+    try {
+      for (let i = 0; i < items.length; i++) {
+        if (myToken !== playbackToken) break;
+        const item = items[i];
+        if (callbacks && typeof callbacks.onStep === 'function') {
+          callbacks.onStep(item, i);
+        }
+        await speakItemInternal(item.text, { kind: item.kind || 'word', rate: item.rate }, myToken);
+        if (myToken !== playbackToken) break;
+        if (i < items.length - 1 && pauseMs > 0) {
+          await new Promise((r) => setTimeout(r, pauseMs));
+        }
       }
-      await speakItemInternal(item.text, { kind: item.kind || 'word', rate: item.rate }, myToken);
-      if (myToken !== playbackToken) break;
-      if (i < items.length - 1 && pauseMs > 0) {
-        await new Promise((r) => setTimeout(r, pauseMs));
-      }
-    }
 
-    if (myToken === playbackToken && callbacks && typeof callbacks.onDone === 'function') {
-      callbacks.onDone();
+      if (myToken === playbackToken && callbacks && typeof callbacks.onDone === 'function') {
+        callbacks.onDone();
+      }
+    } finally {
+      liveSpeakDepth = Math.max(0, liveSpeakDepth - 1);
+      lastLiveSpeakAt = Date.now();
     }
   }
 
@@ -894,8 +1108,13 @@
 
   global.KlidnaAudio = {
     VOICE_SLOTS,
+    SPEECH_RATES,
     formatMB,
+    normalizeCzechSpeech,
+    makeClipId,
     onStatusChange,
+    onSystemVoicesChange,
+    listSystemCzechVoices,
     probeRuntime,
     getLastError,
     warmupActiveVoice,
@@ -906,6 +1125,7 @@
     countCachedClips,
     deleteAllDatabases,
     speak,
+    speakPreview,
     speakLetter,
     speakSequence,
     prewarmTexts,

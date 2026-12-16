@@ -69,7 +69,7 @@
       icon: '💛',
       title: 'Proč v aplikaci nejsou červené křížky',
       situation: 'Dítě s PAS klepne vedle a čekáte, že ho aplikace „opraví“ bzučákem.',
-      why: 'Hlasitá chyba a červený křížek dokážou citlivý mozek okamžitě zablokovat. Tady špatná volba jen tiše zesvětlá — dítě bez stresu zkusí druhou a zažije úspěch.',
+      why: 'Hlasitá chyba a červený křížek dokážou citlivý mozek okamžitě zablokovat. Tady špatná volba jen tiše zesvětlá — dítě bez stresu zkusí druhou a zažije úspěch. V Matematice navíc vedou oko společné barvy (první číslo modře, přidání/ubrání jantarově, výsledek zeleně) napříč obrázky, dráhou i korálky — a pro pokročilejší je snadno vypnete v Nastavení.',
       actionLabel: 'Vyzkoušet klidnou Matematiku',
       actionType: 'route',
       actionTarget: 'math'

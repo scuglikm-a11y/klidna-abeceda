@@ -485,9 +485,10 @@
       line(35, 20, 69, 20, 14)
     ],
     '6': () => [
+      // Plynulý 1 školní tah: shora zprava obloukem doleva dolů a hladce proti směru hodinových ručiček kolem bříška
       joinPaths(
         quad(66, 22, 34, 24, 28.1, 62.4, 20),
-        arc(50, 64, 22, 18, 185, 545, 34)
+        arc(50, 64, 22, 18, 185, -175, 34)
       )
     ],
     '7': () => [

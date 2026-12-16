@@ -144,7 +144,9 @@
   function buildNudgePhrase(attemptNumber, ctxOverride) {
     const ctx = ctxOverride || activeContext;
     const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
-    const childName = String((st && st.childName) || '').trim();
+    const childName = (global.KlidnaStorage && typeof global.KlidnaStorage.getSpokenChildName === 'function')
+      ? global.KlidnaStorage.getSpokenChildName()
+      : String((st && st.childName) || '').trim();
     const prefix = childName ? `${childName}, ` : '';
     const rewardLabel = getActiveMissionRewardLabel();
 

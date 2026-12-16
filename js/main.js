@@ -5,55 +5,117 @@
 (function (global) {
   'use strict';
 
-  function bindParentGateButton() {
-    const btn = document.getElementById('btn-open-parent');
-    const fill = document.getElementById('parent-gate-fill');
-    const lbl = document.getElementById('parent-gate-label');
-    if (!btn) return;
+  // Sdílená 1,5s rodičovská pojistka (Etapa 5.12): chrání „Pro rodiče“, „Úkolník“ i „⚙ Nastavení“ každé karty
+  function attachHoldGate(btn, opts) {
+    if (!btn || btn.dataset.holdGateBound === '1') return;
+    const cfg = opts || {};
+    const holdMs = Number(cfg.holdMs) || 1500;
+    btn.dataset.holdGateBound = '1';
+    if (btn.classList) btn.classList.add('parent-gate-btn');
+
+    let fill = (cfg.fillId ? document.getElementById(cfg.fillId) : null) || btn.querySelector('.parent-gate-fill');
+    if (!fill && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      fill = document.createElement('span');
+      fill.className = 'parent-gate-fill';
+      fill.setAttribute('aria-hidden', 'true');
+      btn.insertBefore(fill, btn.firstChild);
+    }
+
+    const customLbl = cfg.labelId ? document.getElementById(cfg.labelId) : null;
+    const lblSpan = customLbl || btn.querySelector('.ui-btn-lbl');
+    const origText = cfg.defaultLabel || (lblSpan ? lblSpan.textContent : '');
+    const origIcon = cfg.defaultIcon || '';
 
     let holdTimer = null;
     let rafId = null;
     let holdStart = 0;
-    const HOLD_MS = 1500;
 
     const resetVisual = () => {
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       if (fill) fill.style.width = '0%';
-      if (lbl) {
-        if (global.KlidnaIcons) global.KlidnaIcons.setButton(lbl, 'settings', 'Pro rodiče');
-        else lbl.textContent = '⚙ Pro rodiče';
+      if (customLbl) {
+        if (origIcon && global.KlidnaIcons) global.KlidnaIcons.setButton(customLbl, origIcon, origText);
+        else customLbl.textContent = origText;
+      } else if (lblSpan) {
+        lblSpan.textContent = origText;
       }
     };
 
     const startHold = (ev) => {
-      if (ev.type === 'pointerdown' && ev.button !== 0) return;
-      const st = global.KlidnaStorage.getState();
-      if (!st.parentGateEnabled || global.KlidnaRouter.getCurrent() === 'parent') {
-        global.KlidnaRouter.navigate('parent');
+      if (ev.type === 'pointerdown' && ev.button !== undefined && ev.button !== 0 && ev.pointerType === 'mouse') return;
+      const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { parentGateEnabled: true };
+      const bypass = Boolean(!st.parentGateEnabled || (typeof cfg.bypassIf === 'function' && cfg.bypassIf()));
+      if (bypass) {
+        resetVisual();
+        if (typeof cfg.onUnlock === 'function') cfg.onUnlock();
         return;
       }
 
-      holdStart = performance.now();
-      if (lbl) lbl.textContent = 'Drž 1,5 s…';
+      holdStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (customLbl) customLbl.textContent = 'Drž 1,5 s…';
+      else if (lblSpan) lblSpan.textContent = 'Drž 1,5 s…';
 
       const tick = (now) => {
-        const pct = Math.min(100, ((now - holdStart) / HOLD_MS) * 100);
+        const curNow = typeof now === 'number' ? now : Date.now();
+        const pct = Math.min(100, ((curNow - holdStart) / holdMs) * 100);
         if (fill) fill.style.width = `${pct}%`;
-        if (pct < 100) rafId = requestAnimationFrame(tick);
+        if (pct < 100 && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
       };
-      rafId = requestAnimationFrame(tick);
+      if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
 
       holdTimer = setTimeout(() => {
         resetVisual();
-        global.KlidnaRouter.navigate('parent');
-      }, HOLD_MS);
+        if (typeof cfg.onUnlock === 'function') cfg.onUnlock();
+      }, holdMs);
     };
 
     btn.addEventListener('pointerdown', startHold);
     btn.addEventListener('pointerup', resetVisual);
     btn.addEventListener('pointerleave', resetVisual);
     btn.addEventListener('pointercancel', resetVisual);
+  }
+
+  function bindParentGateButtons() {
+    const parentBtn = document.getElementById('btn-open-parent');
+    if (parentBtn) {
+      attachHoldGate(parentBtn, {
+        fillId: 'parent-gate-fill',
+        labelId: 'parent-gate-label',
+        defaultIcon: 'settings',
+        defaultLabel: 'Pro rodiče',
+        bypassIf: () => global.KlidnaRouter.getCurrent() === 'parent',
+        onUnlock: () => global.KlidnaRouter.navigate('parent')
+      });
+    }
+
+    const plannerBtn = document.getElementById('btn-open-planner');
+    if (plannerBtn) {
+      attachHoldGate(plannerBtn, {
+        defaultLabel: 'Úkolník',
+        bypassIf: () => global.KlidnaRouter.getCurrent() === 'planner',
+        onUnlock: () => {
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          global.KlidnaRouter.navigate('planner');
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-open-module-drawer]').forEach((btn) => {
+      const modId = btn.dataset.openModuleDrawer;
+      attachHoldGate(btn, {
+        defaultLabel: 'Nastavení',
+        bypassIf: () => Boolean(global.KlidnaModuleDrawer && global.KlidnaModuleDrawer.getActiveModuleId() === modId),
+        onUnlock: () => {
+          if (!global.KlidnaModuleDrawer) return;
+          if (global.KlidnaModuleDrawer.getActiveModuleId() === modId) {
+            global.KlidnaModuleDrawer.close();
+          } else {
+            global.KlidnaModuleDrawer.open(modId);
+          }
+        }
+      });
+    });
   }
 
   function registerPlaceholders() {
@@ -73,13 +135,7 @@
       });
     }
 
-    const plannerBtn = document.getElementById('btn-open-planner');
-    if (plannerBtn) {
-      plannerBtn.addEventListener('click', () => {
-        global.KlidnaAudio.playSoftTap();
-        global.KlidnaRouter.navigate('planner');
-      });
-    }
+    // Tlačítko Úkolníku je napojené přes sdílenou 1,5s rodičovskou pojistku v bindParentGateButtons()
 
     const parentBackBtn = document.getElementById('btn-parent-back');
     if (parentBackBtn) {
@@ -142,7 +198,7 @@
       if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
     };
 
-    global.KlidnaApp = { setChildFocus };
+    global.KlidnaApp = { setChildFocus, attachHoldGate };
 
     if (focusBtn) {
       focusBtn.addEventListener('click', () => setChildFocus(true));
@@ -282,7 +338,7 @@
     updatePwaInstallUI();
   }
 
-  const APP_VERSION = 'e5-13';
+  const APP_VERSION = 'e5-19';
   let swRegistration = null;
 
   function registerServiceWorker() {
@@ -342,6 +398,7 @@
     global.KlidnaMathModule.init();
     if (global.KlidnaWordsAacModule) global.KlidnaWordsAacModule.init();
     if (global.KlidnaCalendarModule) global.KlidnaCalendarModule.init();
+    if (global.KlidnaColorsShapesModule) global.KlidnaColorsShapesModule.init();
     if (global.KlidnaGuidePrintModule) global.KlidnaGuidePrintModule.init();
     global.KlidnaMissionPlan.init();
     global.KlidnaParentModule.init();
@@ -358,7 +415,7 @@
     }
 
     bindGlobalControls();
-    bindParentGateButton();
+    bindParentGateButtons();
     bindPwaInstallPrompt();
     registerServiceWorker();
 

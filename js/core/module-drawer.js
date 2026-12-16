@@ -53,6 +53,14 @@
     return activeModuleId;
   }
 
+  function syncTriggerAria() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('[data-open-module-drawer]').forEach((btn) => {
+      const isThisOpen = Boolean(activeModuleId && btn.dataset.openModuleDrawer === activeModuleId);
+      btn.setAttribute('aria-expanded', isThisOpen ? 'true' : 'false');
+    });
+  }
+
   function close() {
     const { backdrop } = getEls();
     activeModuleId = null;
@@ -60,6 +68,10 @@
       backdrop.classList.add('hidden');
       backdrop.setAttribute('aria-hidden', 'true');
     }
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.remove('is-drawer-open');
+    }
+    syncTriggerAria();
   }
 
   function renderBody() {
@@ -160,6 +172,10 @@
       backdrop.classList.remove('hidden');
       backdrop.setAttribute('aria-hidden', 'false');
     }
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.add('is-drawer-open');
+    }
+    syncTriggerAria();
     if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
     return true;
   }
@@ -288,15 +304,10 @@
   function init() {
     if (initialized) return;
     initialized = true;
-    const { backdrop, closeBtn, doneBtn } = getEls();
+    const { closeBtn, doneBtn } = getEls();
 
     if (closeBtn) closeBtn.addEventListener('click', close);
     if (doneBtn) doneBtn.addEventListener('click', close);
-    if (backdrop) {
-      backdrop.addEventListener('click', (ev) => {
-        if (ev.target === backdrop) close();
-      });
-    }
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape' && activeModuleId) close();
     });
@@ -305,8 +316,23 @@
       if (!t) return;
       if (t.dataset.gotoDrawer) {
         openForRoute(t.dataset.gotoDrawer);
-      } else if (t.dataset.openModuleDrawer) {
-        open(t.dataset.openModuleDrawer);
+        return;
+      }
+      if (t.dataset.openModuleDrawer) {
+        const modId = t.dataset.openModuleDrawer;
+        // Pokud už je živý inspektor pro tuto kartu otevřený, 1 klik ho čistě zavře
+        if (activeModuleId === modId) {
+          close();
+          return;
+        }
+        // Pokud je zapnutá rodičovská 1,5s pojistka a tlačítko má hold-gate, prostý 1 klik neotevře
+        const st = global.KlidnaStorage && typeof global.KlidnaStorage.getState === 'function'
+          ? global.KlidnaStorage.getState()
+          : null;
+        if (st && st.parentGateEnabled && t.dataset.holdGateBound === '1') {
+          return;
+        }
+        open(modId);
       }
     });
   }

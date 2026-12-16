@@ -8,7 +8,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'klidna-v2-e5-13';
+const CACHE_VERSION = 'klidna-v2-e5-19';
 const CORE_CACHE = `${CACHE_VERSION}-core`;
 const MEDIA_CACHE = `${CACHE_VERSION}-media`;
 const TTS_CACHE = 'klidna-v2-tts-v1';
@@ -28,6 +28,7 @@ const CORE_ASSETS = [
   './js/data/data-balicky.js',
   './js/data/data-aac.js',
   './js/data/data-cas.js',
+  './js/data/data-barvy-tvary.js',
   './js/data/data-pruvodce.js',
   './js/data/data-hlasy.js',
   './js/core/i18n.js',
@@ -46,11 +47,13 @@ const CORE_ASSETS = [
   './js/core/module-drawer.js',
   './js/core/router.js',
   './js/modules/home.js',
+  './js/modules/syllable-magnet.js',
   './js/modules/sentences.js',
   './js/modules/tracing.js',
   './js/modules/math.js',
   './js/modules/words-aac.js',
   './js/modules/calendar.js',
+  './js/modules/colors-shapes.js',
   './js/modules/guide-print.js',
   './js/modules/parent-zone.js',
   './js/main.js',

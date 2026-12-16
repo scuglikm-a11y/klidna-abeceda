@@ -403,20 +403,29 @@
 
   function drawRiderDot(ctx, pt, fillColor, radius, auraColor) {
     if (!pt) return;
+    const riderId = (global.KlidnaIcons && typeof global.KlidnaIcons.getActiveRiderId === 'function')
+      ? global.KlidnaIcons.getActiveRiderId()
+      : 'dot';
+    const isIllustrated = riderId !== 'dot';
+    const r = isIllustrated ? (radius + 3.5) : radius;
+
     ctx.save();
     if (auraColor) {
       ctx.fillStyle = auraColor;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, radius + 9, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, r + 8, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = fillColor;
+    ctx.fillStyle = isIllustrated ? '#ffffff' : fillColor;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = isIllustrated ? fillColor : '#ffffff';
     ctx.lineWidth = 3;
     ctx.stroke();
+    if (isIllustrated && global.KlidnaIcons && typeof global.KlidnaIcons.drawRiderGlyph === 'function') {
+      global.KlidnaIcons.drawRiderGlyph(ctx, pt.x, pt.y, r, riderId);
+    }
     ctx.restore();
   }
 

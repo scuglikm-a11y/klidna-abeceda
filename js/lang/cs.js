@@ -150,11 +150,15 @@
       modSentencesTitle: 'Skládání slov a vět',
       modSentencesDesc: 'Písmenka, spojování slabik a čtení vět',
       modTracingTitle: 'Abeceda a opisování',
-      modTracingDesc: '42 písmen a tah prstem po šabloně (Etapa 2)',
+      modTracingDesc: '42 písmen, čísla 0–9 a tah prstem',
       modWordsTitle: 'Slova a komunikátor',
-      modWordsDesc: 'Obrázkové kartičky AAK a slova (Etapa 4)',
-      modMathTitle: 'Počítání (+ a -)',
-      modMathDesc: 'Obrázkové sčítání a odčítání (Etapa 3)'
+      modWordsDesc: 'Obrázkové kartičky AAK a vlastní fotky',
+      modMathTitle: 'Počítání (+ a −)',
+      modMathDesc: 'Obrázkové sčítání, odčítání a 1:1',
+      modCalendarTitle: 'Čas, dny a rok',
+      modCalendarDesc: 'Dny v týdnu, roční období a procvičování',
+      modColorsShapesTitle: 'Barvy a tvary',
+      modColorsShapesDesc: 'Objevování, hledání a obtahování tvarů'
     }
   };
 })(window);

@@ -40,7 +40,9 @@
   function buildPraisePhrase(customText) {
     if (customText && String(customText).trim()) return String(customText).trim();
     const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
-    const childName = String((st && st.childName) || '').trim();
+    const childName = (global.KlidnaStorage && typeof global.KlidnaStorage.getSpokenChildName === 'function')
+      ? global.KlidnaStorage.getSpokenChildName()
+      : String((st && st.childName) || '').trim();
     praiseIdx += 1;
     if (childName) {
       const fn = PRAISE_WITH_NAME[praiseIdx % PRAISE_WITH_NAME.length];

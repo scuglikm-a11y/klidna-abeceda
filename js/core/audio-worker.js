@@ -14,11 +14,19 @@ let currentSession = null;
 let currentConfig = null;
 let loadedVoiceId = null;
 
+// Etapa 5.11: 1× přednačtený a předkompilovaný fonetizátor v RAM workeru (konec opakovaného načítání 2–3 MB u každého slova!)
+let phonemizeAssetsPromise = null;
+let compiledPhonemizeWasm = null;
+let cachedPhonemizeWasmBytes = null;
+let cachedEspeakDataBuffer = null;
+const phonemeCache = new Map();
+const MAX_PHONEME_CACHE = 500;
+
 function encodeWav16BitMono(samples, sampleRate) {
   // Krátký tichý náběh (20 ms) + doběh (120 ms), aby prohlížeč nikdy neusekl
   // konec krátkých slov a 1slabičných písmen (např. „Zet.“, „Té.“, „Kvé.“)
   const leadPad = Math.round(sampleRate * 0.02);
-  const tailPad = Math.round(sampleRate * 0.12);
+  const tailPad = Math.round(sampleRate * 0.16);
   const numSamples = leadPad + samples.length + tailPad;
   const buffer = new ArrayBuffer(44 + numSamples * 2);
   const view = new DataView(buffer);
@@ -75,21 +83,102 @@ function ensureRuntimeLoaded() {
   }
 }
 
-async function phonemizeText(text, config) {
-  const voice = (config && config.espeak && config.espeak.voice) ? config.espeak.voice : 'cs';
-  const lines = [];
+function preloadPhonemizeAssets() {
+  if (phonemizeAssetsPromise) return phonemizeAssetsPromise;
+  phonemizeAssetsPromise = (async () => {
+    try {
+      const [wasmRes, dataRes] = await Promise.all([
+        fetch(LIB_TTS_BASE + 'piper_phonemize.wasm', { cache: 'force-cache' }).catch(() => null),
+        fetch(LIB_TTS_BASE + 'piper_phonemize.data', { cache: 'force-cache' }).catch(() => null)
+      ]);
+      if (wasmRes && wasmRes.ok) {
+        const wasmBuf = await wasmRes.arrayBuffer();
+        if (wasmBuf && wasmBuf.byteLength > 10000) {
+          cachedPhonemizeWasmBytes = new Uint8Array(wasmBuf);
+          if (typeof WebAssembly !== 'undefined' && typeof WebAssembly.compile === 'function') {
+            try {
+              compiledPhonemizeWasm = await WebAssembly.compile(wasmBuf);
+            } catch (_e) {
+              compiledPhonemizeWasm = null;
+            }
+          }
+        }
+      }
+      if (dataRes && dataRes.ok) {
+        const dataBuf = await dataRes.arrayBuffer();
+        if (dataBuf && dataBuf.byteLength > 10000) {
+          cachedEspeakDataBuffer = dataBuf;
+        }
+      }
+    } catch (_e) {
+      // Bezpečný tichý fallback — Emscripten si načte soubory standardně přes locateFile
+    }
+  })();
+  return phonemizeAssetsPromise;
+}
 
-  const mod = await self.createPiperPhonemize({
+async function runPiperPhonemize(text, voice, useRamCache) {
+  const lines = [];
+  const modOpts = {
     locateFile: (p) => LIB_TTS_BASE + p,
     print: (line) => { if (line) lines.push(String(line)); },
     printErr: () => {}
-  });
+  };
 
+  if (useRamCache) {
+    if (compiledPhonemizeWasm) {
+      modOpts.instantiateWasm = (imports, receiveInstance) => {
+        WebAssembly.instantiate(compiledPhonemizeWasm, imports)
+          .then((instance) => receiveInstance(instance, compiledPhonemizeWasm));
+        return {};
+      };
+    } else if (cachedPhonemizeWasmBytes) {
+      modOpts.wasmBinary = cachedPhonemizeWasmBytes;
+    }
+    if (cachedEspeakDataBuffer) {
+      modOpts.getPreloadedPackage = (remoteName) => {
+        if (String(remoteName || '').includes('piper_phonemize.data') && cachedEspeakDataBuffer) {
+          return cachedEspeakDataBuffer.slice(0);
+        }
+        return null;
+      };
+    }
+  }
+
+  const mod = await self.createPiperPhonemize(modOpts);
   mod.callMain([
     '-l', voice,
     '--input', JSON.stringify([{ text: String(text || '') }]),
     '--espeak_data', '/espeak-ng-data'
   ]);
+  return lines;
+}
+
+async function phonemizeText(text, config) {
+  const voice = (config && config.espeak && config.espeak.voice) ? config.espeak.voice : 'cs';
+  const cleanStr = String(text || '').trim();
+  const cacheKey = `${voice}|${loadedVoiceId || ''}|${cleanStr}`;
+  if (phonemeCache.has(cacheKey)) {
+    return phonemeCache.get(cacheKey);
+  }
+
+  await preloadPhonemizeAssets();
+
+  let lines;
+  const hasRamAssets = Boolean(compiledPhonemizeWasm || cachedPhonemizeWasmBytes || cachedEspeakDataBuffer);
+  if (hasRamAssets) {
+    try {
+      lines = await runPiperPhonemize(cleanStr, voice, true);
+    } catch (_e) {
+      // Kdyby jakýkoli prohlížeč odmítl preloaded hook, přepneme jednou provždy na standardní cestu
+      compiledPhonemizeWasm = null;
+      cachedPhonemizeWasmBytes = null;
+      cachedEspeakDataBuffer = null;
+      lines = await runPiperPhonemize(cleanStr, voice, false);
+    }
+  } else {
+    lines = await runPiperPhonemize(cleanStr, voice, false);
+  }
 
   let parsed = null;
   for (let i = 0; i < lines.length; i++) {
@@ -103,6 +192,7 @@ async function phonemizeText(text, config) {
   }
   if (!parsed) throw new Error('Fonetizátor nevrátil data.');
 
+  let resultIds = null;
   const idMap = config && config.phoneme_id_map;
   if (idMap && Array.isArray(parsed.phonemes) && parsed.phonemes.length > 0) {
     const bos = Array.isArray(idMap['^']) ? idMap['^'] : [1];
@@ -119,13 +209,20 @@ async function phonemizeText(text, config) {
     }
     pad.forEach((n) => ids.push(n));
     eos.forEach((n) => ids.push(n));
-    if (ids.length > 3) return ids;
+    if (ids.length > 3) resultIds = ids;
   }
 
-  if (Array.isArray(parsed.phoneme_ids) && parsed.phoneme_ids.length > 0) {
-    return parsed.phoneme_ids;
+  if (!resultIds && Array.isArray(parsed.phoneme_ids) && parsed.phoneme_ids.length > 0) {
+    resultIds = parsed.phoneme_ids;
   }
-  throw new Error('Prázdná sekvence fonémů.');
+  if (!resultIds) throw new Error('Prázdná sekvence fonémů.');
+
+  if (phonemeCache.size >= MAX_PHONEME_CACHE) {
+    const oldestKey = phonemeCache.keys().next().value;
+    if (oldestKey !== undefined) phonemeCache.delete(oldestKey);
+  }
+  phonemeCache.set(cacheKey, resultIds);
+  return resultIds;
 }
 
 async function initModel(msg) {
@@ -143,9 +240,14 @@ async function initModel(msg) {
     try { cfg = JSON.parse(msg.configText); } catch (e) { cfg = {}; }
   }
 
-  currentSession = await self.ort.InferenceSession.create(new Uint8Array(msg.onnxBuffer), {
-    executionProviders: ['wasm']
-  });
+  // Paralelně zkompilujeme WASM fonetizátor + načteme espeak-ng-data do RAM hned s modelem
+  const [session] = await Promise.all([
+    self.ort.InferenceSession.create(new Uint8Array(msg.onnxBuffer), {
+      executionProviders: ['wasm']
+    }),
+    preloadPhonemizeAssets()
+  ]);
+  currentSession = session;
   currentConfig = cfg;
   loadedVoiceId = msg.voiceId;
 }

@@ -27,21 +27,27 @@
       theme: 'haven-pas',
       soundEnabled: true,
       voiceId: 'kasandra',       // 'kasandra' | 'jirka' | 'detsky' | 'system'
+      systemVoiceUri: '',        // preferovaný lokální český hlas tabletu (Web Speech, Etapa 5.11)
       speechRate: 'calm',        // 'slow' | 'calm' | 'normal'
       letterPronunciation: 'phonetic', // 'phonetic' | 'name'
       parentGateEnabled: true,
       showParentTips: true,
       rewardStyle: 'pas',        // 'calm' (🌿 Tichá) | 'pas' (⭐ Veselá PAS) | 'playful' (🎉 Hravá)
+      riderIcon: 'dot',          // 'dot' (● výchozí PAS) | 'car' | 'train' | 'ladybug' (Etapa 5.12)
+      reverseScrubEnabled: true, // true = obousměrné opakování přejetím zpět (věty, slabiky, počítání)
       nudge: {
         delaySec: 0,             // 0 = vypnuto | 30 | 45 | 60 (Etapa 5.4: Klidný návrat k úkolu)
         mode: 'voice'            // 'tone' (🔔 jen tón) | 'voice' (🗣 klidný hlas se jménem)
       },
       childName: '',
+      childNameSpeech: '',       // volitelná fonetická výslovnost jména jen pro hlas (na obrazovce zůstává childName)
       visibleModules: {
         sentences: true,
         tracing: true,
         wordsAac: true,
-        math: true
+        math: true,
+        calendar: true,
+        colorsShapes: true
       },
       // Sdílená sada aktivních písmen pro Věty i Opisování ([] = všech 42 českých písmen)
       learning: {
@@ -62,6 +68,10 @@
         colorVowels: true,
         keyboardLayout: 'az',     // 'az' | 'qwerty'
         letterCase: 'upper',      // 'upper' | 'lower'
+        viewMode: 'builder',      // 'builder' (🧩 Věty) | 'magnet' (🧲 Slabičný magnet — Etapa 5.16)
+        magnetLevel: 'words2',    // 'phonemes' | 'words2' | 'words3'
+        magnetStarTarget: 0,      // 0 (volně) | 3 | 5
+        magnetCustomWords: [],    // vlastní slova rodiče s pomlčkou (např. ['MÁ-MA', 'DĚ-DA'])
         savedSentences: [
           {
             id: 'demo-1',
@@ -99,7 +109,17 @@
         showResultVisual: true,   // po splnění příkladu ukáže v rovnici i sjednocený obrázek výsledku
         traceResult: true,        // po výběru správné odpovědi (0–9) nabídne kolejnicové obtahování číslice
         useCustomPhotos: true,    // true = v Úrovni 0, 1 a 2 míchá i vlastní fotky z CardStudia (bez rohového šumu)
-        showDotsHint: true,       // Fading vypínač pomocných teček v Úrovni 3
+        showDotsHint: true,       // Zpětná kompatibilita (řídí numbersHintMode)
+        numbersHintMode: 'peek',  // Z hlavy: 'peek' (Na vyžádání — výchozí) | 'always' (Vždy vidět) | 'off' (Vypnuto)
+        visualMode: 'objects',    // 'objects' (Obrázky) | 'beads' (Korálky) | 'line' (Dráha) | 'numbers' (Jen čísla)
+        mathHints: true,          // Sdílené barevné a směrové nápovědy (modrá a, jantarová b, šipky) — pro pokročilé lze vypnout
+        lineTwoStep: true,        // Stavba příkladu od 0 vč. + / − (platí pro Obrázky, Korálky i Dráhu)
+        cardLockMode: 'after',    // 'after' (Po poskládání — výchozí) | 'always' (Hned aktivní) | 'off' (Bez karet pro Korálky/Dráhu)
+        lineShowArcs: true,       // Dráha: zobrazit oblouky skoků
+        lineShowDots: true,       // Dráha: zobrazit tečky množství pod zastávkami 0–10
+        lineAutoCheck: false,     // Zpětná kompatibilita (řídí cardLockMode)
+        beadsMode: 'problem',     // Korálky: 'problem' (Příklady +/-) | 'explore' (Volný rozklad)
+        beadsAutoCheck: false,    // Zpětná kompatibilita (řídí cardLockMode)
         totalSolved: 0
       },
       // Nastavení Denního plánu úkolů — TEACCH vagónky 1–5 kroků (Etapa 3.5)
@@ -132,6 +152,19 @@
         goalCount: 5,                // 3 | 5
         choiceCount: 4               // 2 | 3 | 4 (Field Size)
       },
+      // Nastavení modulu 🎨 Barvy a tvary (Etapa 5.13)
+      colorsShapes: {
+        mode: 'explore',             // 'explore' | 'find' | 'trace'
+        exploreTab: 'colors',        // 'colors' | 'shapes'
+        findFocus: 'colors',         // 'colors' | 'shapes' | 'both'
+        choiceCount: 3,              // 2 | 3 | 4 (Field Size)
+        goalCount: 5,                // 3 | 5 | 10
+        traceTargetStars: 3,         // 1 | 2 | 3 | 5
+        currentShapeId: 'circle',    // 'circle' | 'square' | 'triangle' | 'rectangle' | 'diamond' | 'heart'
+        useCustomPhotos: true,       // automaticky použije fotky z CardStudia u příkladů barev
+        activeColors: ['red', 'blue', 'yellow', 'green', 'orange', 'purple'],
+        activeShapes: ['circle', 'square', 'triangle', 'rectangle', 'diamond', 'heart', 'star']
+      },
       customWords: []
     };
   }
@@ -145,7 +178,7 @@
 
   function sanitizeMissionStep(step, idx) {
     if (!step || typeof step !== 'object') return null;
-    const mod = ['tracing', 'math', 'sentences', 'calendar', 'match'].includes(step.module) ? step.module : null;
+    const mod = ['tracing', 'math', 'sentences', 'calendar', 'match', 'colorsShapes'].includes(step.module) ? step.module : null;
     if (!mod) return null;
     const id = (typeof step.id === 'string' && step.id.trim()) ? step.id.trim().slice(0, 24) : `ms-${Date.now()}-${idx}`;
 
@@ -160,7 +193,7 @@
       return { id, module: 'tracing', letterId, letterCase, count, layoutMode };
     }
     if (mod === 'math') {
-      const level = ['hands', 'count', 'visual', 'numbers'].includes(step.level) ? step.level : 'visual';
+      let level = ['hands', 'count', 'visual', 'numbers'].includes(step.level) ? step.level : 'visual';
       const handsOp = ['fill', 'add', 'sub'].includes(step.handsOp) ? step.handsOp : 'fill';
       const range = [5, 10, 20].includes(Number(step.range)) ? Number(step.range) : 5;
       const op = ['add', 'sub', 'mix'].includes(step.op) ? step.op : 'add';
@@ -168,7 +201,13 @@
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
       const choiceVisual = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
       const traceResult = typeof step.traceResult === 'boolean' ? step.traceResult : true;
-      return { id, module: 'math', level, handsOp, range, op, count, choiceCount, choiceVisual, traceResult };
+      let visualMode = ['objects', 'line', 'beads', 'numbers'].includes(step.visualMode) ? step.visualMode : 'objects';
+      // Bezztrátová migrace starého level='numbers' na sjednocenou Úroveň 2 (visual) + pomůcku 'numbers'
+      if (level === 'numbers') {
+        level = 'visual';
+        if (visualMode === 'objects') visualMode = 'numbers';
+      }
+      return { id, module: 'math', level, handsOp, range, op, count, choiceCount, choiceVisual, traceResult, visualMode };
     }
     if (mod === 'calendar') {
       const level = ['days', 'seasons', 'months'].includes(step.level) ? step.level : 'days';
@@ -181,9 +220,20 @@
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 3;
       return { id, module: 'match', count, choiceCount };
     }
+    if (mod === 'colorsShapes') {
+      const csMode = step.csMode === 'trace' ? 'trace' : 'find';
+      const focus = ['colors', 'shapes', 'both'].includes(step.focus) ? step.focus : 'colors';
+      const shapeId = ['circle', 'square', 'triangle', 'rectangle', 'diamond', 'heart'].includes(step.shapeId) ? step.shapeId : 'circle';
+      const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 3;
+      const validCounts = csMode === 'trace' ? [1, 2, 3, 5] : [3, 5, 10];
+      const count = validCounts.includes(Number(step.count)) ? Number(step.count) : 3;
+      return { id, module: 'colorsShapes', csMode, focus, shapeId, choiceCount, count };
+    }
     const prompt = typeof step.prompt === 'string' ? step.prompt.trim().slice(0, 24) : '';
     const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
-    return { id, module: 'sentences', prompt, count };
+    const sentMode = step.sentMode === 'magnet' ? 'magnet' : 'builder';
+    const magnetLevel = ['phonemes', 'words2', 'words3'].includes(step.magnetLevel) ? step.magnetLevel : 'words2';
+    return { id, module: 'sentences', sentMode, magnetLevel, prompt, count };
   }
 
   function sanitizeBlocks(rawBlocks) {
@@ -220,6 +270,9 @@
     if (typeof raw.voiceId === 'string' && ['kasandra', 'jirka', 'detsky', 'system'].includes(raw.voiceId)) {
       next.voiceId = raw.voiceId;
     }
+    if (typeof raw.systemVoiceUri === 'string') {
+      next.systemVoiceUri = raw.systemVoiceUri.trim().slice(0, 140);
+    }
     if (typeof raw.speechRate === 'string' && ['slow', 'calm', 'normal'].includes(raw.speechRate)) {
       next.speechRate = raw.speechRate;
     }
@@ -231,15 +284,22 @@
     if (typeof raw.rewardStyle === 'string' && ['calm', 'pas', 'playful'].includes(raw.rewardStyle)) {
       next.rewardStyle = raw.rewardStyle;
     }
+    if (typeof raw.riderIcon === 'string' && ['dot', 'car', 'train', 'ladybug'].includes(raw.riderIcon)) {
+      next.riderIcon = raw.riderIcon;
+    }
+    if (typeof raw.reverseScrubEnabled === 'boolean') {
+      next.reverseScrubEnabled = raw.reverseScrubEnabled;
+    }
     if (raw.nudge && typeof raw.nudge === 'object') {
       const d = Number(raw.nudge.delaySec);
       if ([0, 30, 45, 60].includes(d)) next.nudge.delaySec = d;
       if (raw.nudge.mode === 'tone' || raw.nudge.mode === 'voice') next.nudge.mode = raw.nudge.mode;
     }
     if (typeof raw.childName === 'string') next.childName = raw.childName.trim().slice(0, 24);
+    if (typeof raw.childNameSpeech === 'string') next.childNameSpeech = raw.childNameSpeech.trim().slice(0, 32);
 
     if (raw.visibleModules && typeof raw.visibleModules === 'object') {
-      ['sentences', 'tracing', 'wordsAac', 'math'].forEach((k) => {
+      ['sentences', 'tracing', 'wordsAac', 'math', 'calendar', 'colorsShapes'].forEach((k) => {
         if (typeof raw.visibleModules[k] === 'boolean') {
           next.visibleModules[k] = raw.visibleModules[k];
         }
@@ -288,6 +348,16 @@
       if (typeof s.colorVowels === 'boolean') next.sentences.colorVowels = s.colorVowels;
       if (['az', 'qwerty'].includes(s.keyboardLayout)) next.sentences.keyboardLayout = s.keyboardLayout;
       if (['upper', 'lower'].includes(s.letterCase)) next.sentences.letterCase = s.letterCase;
+      if (['builder', 'magnet'].includes(s.viewMode)) next.sentences.viewMode = s.viewMode;
+      if (['phonemes', 'words2', 'words3'].includes(s.magnetLevel)) next.sentences.magnetLevel = s.magnetLevel;
+      if ([0, 3, 5].includes(Number(s.magnetStarTarget))) next.sentences.magnetStarTarget = Number(s.magnetStarTarget);
+      if (Array.isArray(s.magnetCustomWords)) {
+        next.sentences.magnetCustomWords = Array.from(new Set(
+          s.magnetCustomWords
+            .filter((x) => typeof x === 'string' && x.trim().length >= 2)
+            .map((x) => x.trim().toUpperCase().slice(0, 28))
+        )).slice(0, 20);
+      }
       if (Array.isArray(s.savedSentences)) {
         next.sentences.savedSentences = s.savedSentences
           .filter((entry) => entry && Array.isArray(entry.blocks) && entry.blocks.length > 0)
@@ -343,6 +413,25 @@
       if (typeof m.traceResult === 'boolean') next.math.traceResult = m.traceResult;
       if (typeof m.useCustomPhotos === 'boolean') next.math.useCustomPhotos = m.useCustomPhotos;
       if (typeof m.showDotsHint === 'boolean') next.math.showDotsHint = m.showDotsHint;
+      if (['peek', 'always', 'off'].includes(m.numbersHintMode)) {
+        next.math.numbersHintMode = m.numbersHintMode;
+      } else if (typeof m.showDotsHint === 'boolean') {
+        next.math.numbersHintMode = m.showDotsHint ? 'peek' : 'off';
+      }
+      if (['objects', 'line', 'beads', 'numbers'].includes(m.visualMode)) next.math.visualMode = m.visualMode;
+      // Bezztrátová migrace starého level='numbers' -> level='visual' + visualMode='numbers'
+      if (next.math.level === 'numbers') {
+        next.math.level = 'visual';
+        if (next.math.visualMode === 'objects') next.math.visualMode = 'numbers';
+      }
+      if (typeof m.mathHints === 'boolean') next.math.mathHints = m.mathHints;
+      if (typeof m.lineTwoStep === 'boolean') next.math.lineTwoStep = m.lineTwoStep;
+      if (['after', 'always', 'off'].includes(m.cardLockMode)) next.math.cardLockMode = m.cardLockMode;
+      if (typeof m.lineShowArcs === 'boolean') next.math.lineShowArcs = m.lineShowArcs;
+      if (typeof m.lineShowDots === 'boolean') next.math.lineShowDots = m.lineShowDots;
+      if (typeof m.lineAutoCheck === 'boolean') next.math.lineAutoCheck = m.lineAutoCheck;
+      if (['problem', 'explore'].includes(m.beadsMode)) next.math.beadsMode = m.beadsMode;
+      if (typeof m.beadsAutoCheck === 'boolean') next.math.beadsAutoCheck = m.beadsAutoCheck;
       if (Number.isFinite(Number(m.totalSolved)) && Number(m.totalSolved) >= 0) {
         next.math.totalSolved = Math.min(99999, Math.floor(Number(m.totalSolved)));
       }
@@ -365,10 +454,10 @@
       if (Array.isArray(ms.savedRoutines)) {
         next.mission.savedRoutines = ms.savedRoutines
           .filter((r) => r && Array.isArray(r.steps) && r.steps.length > 0)
-          .slice(0, 3)
+          .slice(0, 6)
           .map((r, idx) => ({
             id: typeof r.id === 'string' && r.id.trim() ? r.id.trim().slice(0, 24) : `rt-${idx}`,
-            name: typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 24) : `Rutina ${idx + 1}`,
+            name: typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 28) : `Šablona ${idx + 1}`,
             steps: r.steps.slice(0, 5).map((s, i) => sanitizeMissionStep(s, i)).filter(Boolean),
             rewardId: ['play', 'story', 'snack', 'outside', 'book', 'rest'].includes(r.rewardId) ? r.rewardId : 'play',
             rewardLabel: typeof r.rewardLabel === 'string' ? r.rewardLabel.trim().slice(0, 28) : ''
@@ -418,6 +507,30 @@
       if (['days', 'seasons', 'months'].includes(c.level)) next.calendar.level = c.level;
       if ([3, 5].includes(Number(c.goalCount))) next.calendar.goalCount = Number(c.goalCount);
       if ([2, 3, 4].includes(Number(c.choiceCount))) next.calendar.choiceCount = Number(c.choiceCount);
+    }
+
+    if (raw.colorsShapes && typeof raw.colorsShapes === 'object') {
+      const cs = raw.colorsShapes;
+      if (['explore', 'find', 'trace'].includes(cs.mode)) next.colorsShapes.mode = cs.mode;
+      if (['colors', 'shapes'].includes(cs.exploreTab)) next.colorsShapes.exploreTab = cs.exploreTab;
+      if (['colors', 'shapes', 'both'].includes(cs.findFocus)) next.colorsShapes.findFocus = cs.findFocus;
+      if ([2, 3, 4].includes(Number(cs.choiceCount))) next.colorsShapes.choiceCount = Number(cs.choiceCount);
+      if ([3, 5, 10].includes(Number(cs.goalCount))) next.colorsShapes.goalCount = Number(cs.goalCount);
+      if ([1, 2, 3, 5].includes(Number(cs.traceTargetStars))) next.colorsShapes.traceTargetStars = Number(cs.traceTargetStars);
+      if (['circle', 'square', 'triangle', 'rectangle', 'diamond', 'heart'].includes(cs.currentShapeId)) {
+        next.colorsShapes.currentShapeId = cs.currentShapeId;
+      }
+      if (typeof cs.useCustomPhotos === 'boolean') next.colorsShapes.useCustomPhotos = cs.useCustomPhotos;
+      const validColors = new Set(['red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink', 'brown', 'black', 'white']);
+      if (Array.isArray(cs.activeColors)) {
+        const cleaned = Array.from(new Set(cs.activeColors.filter((x) => validColors.has(x))));
+        if (cleaned.length >= 2) next.colorsShapes.activeColors = cleaned;
+      }
+      const validShapes = new Set(['circle', 'square', 'triangle', 'rectangle', 'diamond', 'heart', 'star']);
+      if (Array.isArray(cs.activeShapes)) {
+        const cleaned = Array.from(new Set(cs.activeShapes.filter((x) => validShapes.has(x))));
+        if (cleaned.length >= 2) next.colorsShapes.activeShapes = cleaned;
+      }
     }
 
     if (Array.isArray(raw.customWords)) {
@@ -510,10 +623,22 @@
     window.location.reload();
   }
 
+  function getSpokenChildName() {
+    const sp = String((state && state.childNameSpeech) || '').trim();
+    if (sp) return sp;
+    return String((state && state.childName) || '').trim();
+  }
+
+  function isReverseScrubEnabled() {
+    return !(state && state.reverseScrubEnabled === false);
+  }
+
   global.KlidnaStorage = {
     load,
     save,
     getState,
+    getSpokenChildName,
+    isReverseScrubEnabled,
     subscribe,
     applyTheme,
     sanitizeImageDataUrl,

@@ -15,6 +15,9 @@
     const canvasH = Number(cfg.height) || (canvasEl && canvasEl.height) || 220;
     let penColor = cfg.penColor || '#3c5a6e';
     let endGoalCue = cfg.endGoalCue !== false;
+    const showLines = cfg.showLines !== false;
+    const strokesProvider = typeof cfg.strokesProvider === 'function' ? cfg.strokesProvider : null;
+    let customStrokesOverride = Array.isArray(cfg.customStrokes) ? cfg.customStrokes : null;
     let currentChar = String(cfg.char || '0');
 
     let activeStrokes = [];
@@ -117,12 +120,24 @@
       hintPulseRaf = requestAnimationFrame(step);
     }
 
-    function buildStrokes(charStr) {
+    function buildStrokes(charStr, overrideStrokes) {
       currentChar = String(charStr || '0');
-      const api = global.LETTER_STROKES_API;
-      const raw = (api && typeof api.getLetterStrokes === 'function')
-        ? api.getLetterStrokes(currentChar, canvasW, canvasH)
-        : [];
+      if (Array.isArray(overrideStrokes)) {
+        customStrokesOverride = overrideStrokes;
+      } else if (overrideStrokes === null) {
+        customStrokesOverride = null;
+      }
+      let raw = [];
+      if (Array.isArray(customStrokesOverride) && customStrokesOverride.length > 0) {
+        raw = customStrokesOverride;
+      } else if (strokesProvider) {
+        raw = strokesProvider(currentChar, canvasW, canvasH) || [];
+      } else {
+        const api = global.LETTER_STROKES_API;
+        raw = (api && typeof api.getLetterStrokes === 'function')
+          ? api.getLetterStrokes(currentChar, canvasW, canvasH)
+          : [];
+      }
 
       activeStrokes = raw.map((pts) => {
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, pathLen = 0;
@@ -178,20 +193,29 @@
 
     function drawRiderDot(ctx, pt, fillColor, radius, auraColor) {
       if (!pt) return;
+      const riderId = (global.KlidnaIcons && typeof global.KlidnaIcons.getActiveRiderId === 'function')
+        ? global.KlidnaIcons.getActiveRiderId()
+        : 'dot';
+      const isIllustrated = riderId !== 'dot';
+      const r = isIllustrated ? (radius + 3) : radius;
+
       ctx.save();
       if (auraColor) {
         ctx.fillStyle = auraColor;
         ctx.beginPath();
-        ctx.arc(pt.x, pt.y, radius + 7, 0, Math.PI * 2);
+        ctx.arc(pt.x, pt.y, r + 6, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = fillColor;
+      ctx.fillStyle = isIllustrated ? '#ffffff' : fillColor;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = isIllustrated ? fillColor : '#ffffff';
+      ctx.lineWidth = 2.6;
       ctx.stroke();
+      if (isIllustrated && global.KlidnaIcons && typeof global.KlidnaIcons.drawRiderGlyph === 'function') {
+        global.KlidnaIcons.drawRiderGlyph(ctx, pt.x, pt.y, r, riderId);
+      }
       ctx.restore();
     }
 
@@ -204,27 +228,29 @@
       ctx.fillStyle = '#fcfbfa';
       ctx.fillRect(0, 0, canvasW, canvasH);
 
-      // Jemné školní linky sešitu (horní 20 %, základní 82 %)
-      const boxSize = Math.min(canvasW - 52, canvasH - 22);
-      const padY = (canvasH - boxSize) / 2;
-      const yTop = padY + 0.20 * boxSize;
-      const yBase = padY + 0.82 * boxSize;
-      ctx.save();
-      ctx.strokeStyle = '#e7edf1';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.moveTo(18, yTop);
-      ctx.lineTo(canvasW - 18, yTop);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = '#d3dfe7';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(18, yBase);
-      ctx.lineTo(canvasW - 18, yBase);
-      ctx.stroke();
-      ctx.restore();
+      if (showLines) {
+        // Jemné školní linky sešitu (horní 20 %, základní 82 %)
+        const boxSize = Math.min(canvasW - 52, canvasH - 22);
+        const padY = (canvasH - boxSize) / 2;
+        const yTop = padY + 0.20 * boxSize;
+        const yBase = padY + 0.82 * boxSize;
+        ctx.save();
+        ctx.strokeStyle = '#e7edf1';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(18, yTop);
+        ctx.lineTo(canvasW - 18, yTop);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#d3dfe7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(18, yBase);
+        ctx.lineTo(canvasW - 18, yBase);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 1) Neprůhledná šablona všech tahů (žádné tmavé překryvy!)
       ctx.save();
@@ -667,9 +693,11 @@
     buildStrokes(currentChar);
 
     return {
-      setChar: (ch) => buildStrokes(ch),
+      setChar: (ch) => buildStrokes(ch, null),
+      setCustomStrokes: (id, strokes) => buildStrokes(id, strokes),
       setPenColor: (hex) => { penColor = hex || '#3c5a6e'; render(); },
       setEndGoalCue: (on) => { endGoalCue = Boolean(on); render(); },
+      redraw: () => render(),
       reset: () => buildStrokes(currentChar),
       playDemo,
       stopDemo,

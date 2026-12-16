@@ -2420,17 +2420,19 @@ body.is-dragging-card {
 
 /* ---------- 5. RANNÍ KALENDÁŘ & 📅 ČAS, DNY A ROK (ETAPA 4.5) ---------- */
 .home-morning-banner {
-  max-width: 780px;
-  margin: 0 auto 16px;
-  padding: 10px 14px;
-  border-radius: var(--radius-md);
-  border: 2px solid var(--border-strong);
-  background: var(--surface-raised);
+  width: 100%;
+  max-width: none;
+  margin: 10px 0 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 
 .home-morning-open {
@@ -2443,7 +2445,7 @@ body.is-dragging-card {
   text-align: left;
   cursor: pointer;
   color: var(--on-surface);
-  flex: 1 1 260px;
+  flex: 0 1 auto;
 }
 
 .home-morning-badge {
@@ -3956,11 +3958,13 @@ body.hide-parent-tips #parent-tip-of-day {
   color: var(--text-main);
 }
 
+/* Sdílený živý nemodální inspektor nastavení karty (Etapa 5.8 + 5.12: 0 tmavého závoje, 0 backdrop-filter) */
 .module-drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 920;
-  background: rgba(28, 42, 52, 0.28);
+  background: transparent;
+  pointer-events: none;
   display: flex;
   justify-content: flex-end;
   align-items: stretch;
@@ -3971,15 +3975,83 @@ body.hide-parent-tips #parent-tip-of-day {
 }
 
 .module-drawer-panel {
-  width: min(440px, 92vw);
-  max-width: 100%;
+  pointer-events: auto;
+  width: 332px;
+  max-width: 92vw;
   height: 100%;
-  background: var(--bg-app);
+  background: var(--bg-app, var(--bg));
   border-left: 2px solid var(--border-strong);
-  box-shadow: -8px 0 28px rgba(24, 38, 48, 0.18);
+  box-shadow: -6px 0 22px rgba(24, 38, 48, 0.14);
   display: flex;
   flex-direction: column;
   contain: content;
+}
+
+.module-drawer-handle {
+  display: none;
+}
+
+/* Na šířku (>= 900 px): push layout — pracovní plocha vlevo zůstane plně viditelná a klikatelná! */
+@media (min-width: 900px) {
+  body.is-drawer-open .app-shell {
+    padding-right: 348px;
+  }
+}
+
+/* Na výšku (< 900 px — tablet na výšku): kompaktní spodní pruh (~42 %), horní polovina se cvičením 100 % volná */
+@media (max-width: 899px) {
+  .module-drawer-backdrop {
+    justify-content: center;
+    align-items: flex-end;
+  }
+
+  .module-drawer-panel {
+    width: 100%;
+    max-width: 100%;
+    height: min(44vh, 360px);
+    border-left: none;
+    border-top: 2px solid var(--border-strong);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 26px rgba(24, 38, 48, 0.16);
+  }
+
+  .module-drawer-handle {
+    display: block;
+    width: 46px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    margin: 8px auto 0;
+    flex-shrink: 0;
+  }
+
+  .module-drawer-header {
+    padding: 8px 14px 8px;
+  }
+
+  .module-drawer-body {
+    padding: 10px 14px 14px;
+    gap: 10px;
+  }
+
+  .module-drawer-footer {
+    padding: 8px 14px;
+  }
+
+  body.is-drawer-open .app-shell {
+    padding-bottom: min(46vh, 380px);
+  }
+}
+
+/* Čisté zalomení horní lišty Opisování na užších tabletech (aby „Velká (A) | Malá (a) | Čísla (0–9)“ neutíkaly) */
+#view-tracing .sentences-actions {
+  max-width: 100%;
+}
+
+#view-tracing .sentences-actions .action-group,
+#view-tracing .sentences-actions .segmented {
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .module-drawer-header {
@@ -4336,4 +4408,2479 @@ body.hide-parent-tips #parent-tip-of-day {
   .is-guide-highlight {
     outline: 3px solid rgba(201, 136, 76, 0.55);
   }
+}
+
+/* ---------- 14. ETAPA 5.12: VIDITELNÁ SFUMATO KOLEJNICE, BARVA V MATICE & UNDO TOAST ---------- */
+.sfumato-rail {
+  --sfumato-pct: 0%;
+  --sfumato-t: 0;
+  position: relative;
+  width: 100%;
+  min-width: 112px;
+  height: 42px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  padding: 0 18px;
+}
+
+.sfumato-rail.is-dragging {
+  cursor: grabbing;
+}
+
+.sfumato-rail-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1.5px dashed var(--border-strong);
+  display: flex;
+  align-items: center;
+}
+
+.sfumato-rail-fill {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  bottom: -1px;
+  width: var(--sfumato-pct);
+  border-radius: 999px;
+  background: var(--sage, #4e7a5d);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.sfumato-rail-end {
+  position: absolute;
+  right: -13px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.sfumato-rail-rider {
+  position: absolute;
+  left: calc(18px + (100% - 36px) * var(--sfumato-t));
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(34, 48, 56, 0.22);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.sfumato-rail.is-dragging .sfumato-rail-rider {
+  background: var(--sage, #4e7a5d);
+}
+
+.sfumato-rail-rider.is-illustrated {
+  width: 40px;
+  height: 40px;
+  background: #ffffff;
+  border: 2.5px solid var(--primary);
+  box-shadow: 0 2px 8px rgba(34, 48, 56, 0.2);
+}
+
+.sfumato-rail.is-dragging .sfumato-rail-rider.is-illustrated {
+  background: #ffffff;
+  border-color: var(--sage, #4e7a5d);
+}
+
+@keyframes klidna-sfumato-nudge {
+  0%, 100% { transform: translate(-50%, -50%); }
+  45% { transform: translate(calc(-50% + 18px), -50%); }
+}
+
+.sfumato-rail.is-nudge-hint .sfumato-rail-rider {
+  animation: klidna-sfumato-nudge 460ms ease-in-out 1;
+}
+
+.sfumato-sentence-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.sfumato-sentence-lbl {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+.sfumato-rail.is-sentence-rail {
+  margin-top: 0;
+  flex: 1 1 auto;
+}
+
+.word-block.is-sfumato-lit {
+  border-color: var(--sage, #4e7a5d);
+  background: var(--sage-soft, #edf5ef);
+}
+
+.word-block.is-sfumato-current {
+  border-color: var(--primary, #3c5a6e);
+  box-shadow: 0 0 0 4px rgba(60, 90, 110, 0.22);
+}
+
+.letter-tile.is-sfumato-current {
+  border-color: var(--primary, #3c5a6e);
+  background: #dcebf5;
+  color: var(--primary, #3c5a6e);
+  box-shadow: 0 0 0 3px rgba(60, 90, 110, 0.2);
+}
+
+.math-items-grid {
+  touch-action: none;
+}
+
+.math-item-btn.is-scrub-active {
+  border-color: var(--primary, #3c5a6e);
+  background: var(--secondary-soft, #e7f1ec);
+  box-shadow: 0 0 0 3px rgba(60, 90, 110, 0.22);
+}
+
+/* 1klik přepínač barvy tužky v hlavičce obtahování výsledku v Matematice */
+.math-trace-color-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.math-trace-color-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #3c5a6e;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(34, 48, 56, 0.22);
+  pointer-events: none;
+}
+
+/* Klidný 4,5s pruh „↶ Vrátit zpět“ a zvýraznění aktivní šablony v Úkolníku */
+.undo-toast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  border: 1.5px solid var(--primary);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.parent-syl-chip.is-active-routine {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+  color: var(--secondary);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfumato-rail.is-nudge-hint .sfumato-rail-rider {
+    animation: none;
+  }
+}
+
+/* Ranní kokpit na rozcestníku: dnešní den + živé vagónky dnešního Úkolníku (e5-17) */
+.home-morning-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  flex: 1 1 300px;
+}
+
+.home-morning-wagons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.home-morning-wagon-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.home-morning-wagon-chip.is-reward {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+  color: var(--secondary);
+}
+
+.home-morning-wagon-arr {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   ETAPA 5.13: 6dlaždicový rozcestník (3×2 na šířku / 2×3 na výšku)
+               & Modul 🎨 Barvy a tvary (Haven PAS, 0 backdrop-filter)
+   ========================================================================== */
+
+@media (min-width: 860px) {
+  .home-grid.is-six-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .home-grid.is-six-grid .home-card {
+    min-height: 156px;
+    padding: 18px 14px;
+    gap: 8px;
+  }
+
+  .home-grid.is-six-grid .home-card-icon {
+    font-size: 2.5rem;
+  }
+
+  .home-grid.is-six-grid .home-card-title {
+    font-size: 1.15rem;
+  }
+
+  .home-grid.is-six-grid .home-card-desc {
+    font-size: 0.86rem;
+  }
+}
+
+.cs-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cs-stage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cs-sub-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cs-sub-hint {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.cs-explore-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 12px;
+}
+
+.cs-explore-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 148px;
+  padding: 14px 12px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border);
+  background: var(--cs-soft, var(--surface));
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-explore-card.is-shape {
+  background: var(--surface);
+  min-height: 142px;
+}
+
+.cs-explore-card.is-active-pulse {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(60, 90, 110, 0.16);
+}
+
+.cs-color-swatch {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-color-swatch.is-light {
+  box-shadow: inset 0 0 0 1px rgba(60, 90, 110, 0.14);
+}
+
+.cs-explore-name {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.cs-explore-example {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.cs-explore-example-pic {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.cs-explore-example-pic img,
+.cs-explore-example-pic svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cs-explore-shape-pic {
+  width: 78px;
+  height: 78px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cs-find-prompt {
+  margin: 4px 0 2px;
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--primary);
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.cs-find-prompt.is-prompt-hint {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+}
+
+.cs-find-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+  max-width: 760px;
+  width: 100%;
+  margin: 4px auto;
+}
+
+.cs-choice-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 148px;
+  padding: 16px 12px;
+  border-radius: var(--radius-lg);
+  border: 3px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-choice-btn.is-correct {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+}
+
+.cs-choice-swatch {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 4px solid transparent;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-choice-hint-pic {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  padding: 2px;
+}
+
+.cs-choice-hint-pic img,
+.cs-choice-hint-pic svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cs-choice-shape-pic {
+  width: 104px;
+  height: 104px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cs-trace-header-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cs-trace-mini-pic {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cs-trace-shape-title {
+  font-size: 1.25rem;
+  color: var(--primary);
+}
+
+.cs-trace-board-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.cs-trace-nav-btn {
+  min-width: 52px;
+  min-height: 64px;
+  font-size: 1.35rem;
+}
+
+.cs-trace-canvas-wrap {
+  flex: 0 1 460px;
+  max-width: 100%;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border-strong);
+  background: #fcfbfa;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.cs-trace-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.cs-trace-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cs-drawer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cs-drawer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cs-drawer-chip.is-selected {
+  border-color: var(--primary);
+  background: var(--secondary-soft);
+  color: var(--primary);
+}
+
+.cs-drawer-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  display: inline-block;
+}
+
+/* ==========================================================================
+   ETAPA 5.14: 🛣 Živá číselná dráha s autíčkem (Matematika Úroveň 2 a 3)
+   - Bezjednotkové --nline-t (0..1) a --stop-t (0..1) pro čisté CSS calc()
+   - 0 backdrop-filter, touch-action: none, čísla a oblouky NAD kolejnicí (leváci!)
+   ========================================================================== */
+.math-visual-area.is-number-line {
+  width: 100%;
+  display: block;
+  padding: 6px 4px 10px;
+}
+
+.math-nline-stage {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 14px 18px 16px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: content;
+}
+
+.math-nline-stage.is-solved {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+}
+
+.math-nline-inner {
+  position: relative;
+  width: calc(100% - 56px);
+  margin: 0 auto;
+}
+
+.math-nline-arcs-wrap {
+  position: relative;
+  width: 100%;
+  height: 60px;
+  margin-bottom: 2px;
+  pointer-events: none;
+}
+
+.math-nline-arcs-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  display: block;
+}
+
+.math-nline-arc-path {
+  fill: none;
+  stroke: #9ab3c2;
+  stroke-width: 3.4;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+}
+
+.math-nline-arc-head {
+  fill: none;
+  stroke: #9ab3c2;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.math-nline-arc-lbl {
+  font-size: 20px;
+  font-weight: 800;
+  fill: var(--primary);
+  font-family: inherit;
+}
+
+.math-nline-arc-group.is-sub .math-nline-arc-path,
+.math-nline-arc-group.is-sub .math-nline-arc-head {
+  stroke: #cfa284;
+}
+
+.math-nline-arc-group.is-sub .math-nline-arc-lbl {
+  fill: #a05d3a;
+}
+
+.math-nline-arc-group.is-passed .math-nline-arc-path {
+  stroke: var(--secondary);
+  stroke-width: 4.2;
+  stroke-dasharray: none;
+}
+
+.math-nline-arc-group.is-passed .math-nline-arc-head {
+  stroke: var(--secondary);
+}
+
+.math-nline-arc-group.is-sub.is-passed .math-nline-arc-path,
+.math-nline-arc-group.is-sub.is-passed .math-nline-arc-head {
+  stroke: #c87d55;
+  stroke-dasharray: none;
+}
+
+/* Řada čísel NAD kolejnicí (pravák i levák vidí všechna čísla nad rukou) */
+.math-nline-nums-row {
+  position: relative;
+  width: 100%;
+  height: 50px;
+  margin-bottom: 8px;
+}
+
+.math-nline-num {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--stop-t) * 100%);
+  transform: translate(-50%, -50%);
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 4px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 1.38rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-nline-stage.is-wide .math-nline-num {
+  min-width: 40px;
+  min-height: 44px;
+  font-size: 1.18rem;
+}
+
+.math-nline-num.is-start {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.math-nline-num.is-current {
+  border-color: var(--primary);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 1.56rem;
+  box-shadow: 0 3px 10px rgba(60, 90, 110, 0.18);
+}
+
+.math-nline-stage.is-wide .math-nline-num.is-current {
+  font-size: 1.34rem;
+}
+
+.math-nline-num.is-answer-hit {
+  border-color: var(--secondary);
+  background: var(--secondary);
+  color: #ffffff;
+}
+
+/* Samotná kolejnice + jezdec */
+.math-nline-rail {
+  position: relative;
+  width: 100%;
+  height: 56px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.math-nline-rail:active {
+  cursor: grabbing;
+}
+
+.math-nline-track-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 12px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: #dde5ea;
+  border: 1px solid var(--border);
+}
+
+.math-nline-track-fill {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--nline-fill-left) * 100%);
+  width: calc(var(--nline-fill-span) * 100%);
+  height: 12px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--secondary);
+  pointer-events: none;
+}
+
+.math-nline-stage.is-sub .math-nline-track-fill {
+  background: #c87d55;
+}
+
+.math-nline-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.math-nline-tick {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--stop-t) * 100%);
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid #9db2be;
+}
+
+.math-nline-tick.is-start {
+  width: 18px;
+  height: 18px;
+  border-color: var(--primary);
+}
+
+.math-nline-tick.is-current {
+  border-color: var(--primary);
+}
+
+.math-nline-tick.is-answer-hit {
+  border-color: var(--secondary);
+  background: var(--secondary);
+}
+
+.math-nline-rider {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--nline-t) * 100%);
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid var(--primary);
+  box-shadow: 0 4px 12px rgba(34, 48, 56, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.math-nline-rider.is-solved {
+  border-color: var(--secondary);
+  box-shadow: 0 0 0 4px rgba(78, 122, 93, 0.22);
+}
+
+.math-nline-rider .sfumato-rider-svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.math-nline-rider.is-rider-dot .sfumato-rider-svg {
+  width: 24px;
+  height: 24px;
+}
+
+.math-nline-rider.is-facing-left .sfumato-rider-svg {
+  transform: scaleX(-1);
+}
+
+/* Klidný směrový pulz při puštění mimo cíl (0 červených křížků!) */
+.math-nline-stage.is-nudge-right .math-nline-rider {
+  box-shadow: 10px 0 0 2px rgba(78, 122, 93, 0.28), 0 4px 12px rgba(34, 48, 56, 0.16);
+}
+
+.math-nline-stage.is-nudge-left .math-nline-rider {
+  box-shadow: -10px 0 0 2px rgba(200, 125, 85, 0.30), 0 4px 12px rgba(34, 48, 56, 0.16);
+}
+
+/* Volitelné tečky množství pod každou zastávkou */
+.math-nline-dots-row-wrap {
+  position: relative;
+  width: 100%;
+  min-height: 34px;
+  margin-top: 8px;
+  pointer-events: none;
+}
+
+.math-nline-dots-col {
+  position: absolute;
+  top: 0;
+  left: calc(var(--stop-t) * 100%);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.math-nline-dots {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 3px;
+  border-radius: 6px;
+}
+
+.math-nline-dots.is-zero {
+  color: var(--text-muted);
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.math-nline-dots-row {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.math-nline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8aa3b2;
+}
+
+.math-nline-stage.is-wide .math-nline-dot {
+  width: 5px;
+  height: 5px;
+}
+
+.math-nline-dots-col.is-current .math-nline-dot {
+  background: var(--primary);
+}
+
+@media (max-width: 720px) {
+  .math-nline-stage {
+    padding: 12px 10px 14px;
+  }
+  .math-nline-inner {
+    width: calc(100% - 42px);
+  }
+  .math-nline-rider {
+    width: 46px;
+    height: 46px;
+  }
+  .math-nline-rider .sfumato-rider-svg {
+    width: 30px;
+    height: 30px;
+  }
+  .math-nline-stage.is-wide .math-nline-num {
+    min-width: 30px;
+    font-size: 1.02rem;
+  }
+}
+
+/* ETAPA 5.14b: Rodičovský přepínač Dráhy v .math-top-row & jemná hmatatelnost obrázků */
+.math-visual-mode-seg {
+  margin: 0 auto;
+}
+
+.math-visual-mode-seg .seg-btn {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 0.88rem;
+}
+
+.math-nline-parent-hint {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.math-item-btn.is-tap-cue {
+  border-style: dashed;
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(60, 90, 110, 0.14);
+}
+
+.math-item-cue-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--primary);
+  border: 2px dashed var(--primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.math-touch-cue-hint {
+  flex: 1 0 100%;
+  text-align: center;
+  margin-top: 4px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   ETAPA 5.15: 🧮 Posuvné korálky Rekenrek & rozklad čísla (Haven PAS)
+   - Barevný zlom po 5 (břidlicová modř + pískový jantar) pro subitizing
+   - Blokové řazení: první pravý korálek má margin-left: auto (0 přetečení!)
+   - 0 backdrop-filter, touch-action: none, čísla NAD tyčemi
+   ========================================================================== */
+.math-visual-area.is-beads {
+  width: 100%;
+  display: block;
+  padding: 6px 4px 10px;
+}
+
+.math-beads-stage {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 14px 18px 16px;
+  border-radius: var(--radius-lg);
+  border: 2px solid var(--border);
+  background: var(--surface-soft);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: content;
+}
+
+.math-beads-stage.is-solved {
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+}
+
+.math-beads-submode-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.math-beads-submode-row .seg-btn {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 0.86rem;
+}
+
+.math-beads-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.math-beads-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.math-beads-pill strong {
+  font-size: 1.12rem;
+  color: var(--primary);
+}
+
+.math-beads-pill.is-solved {
+  border-color: var(--secondary);
+  background: #edf6f0;
+}
+
+.math-beads-pill.is-solved strong {
+  color: var(--secondary);
+}
+
+.math-beads-pill-op {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--text-muted);
+}
+
+.math-beads-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 14px;
+  border-radius: var(--radius-md);
+  border: 3px solid #cbbda9;
+  background: #f8f4ee;
+  box-shadow: inset 0 2px 6px rgba(44, 62, 68, 0.06);
+}
+
+.math-beads-stage.is-nudge-left .math-beads-frame {
+  border-color: var(--secondary);
+}
+
+.math-beads-stage.is-nudge-right .math-beads-frame {
+  border-color: #c87d55;
+}
+
+.math-beads-rod-wrap {
+  width: 100%;
+}
+
+.math-beads-rod {
+  position: relative;
+  width: 100%;
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  touch-action: none;
+}
+
+.math-beads-wire {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 8px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: #b7c4cc;
+  border: 1px solid #96a8b4;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.math-bead {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 3px solid #2c4b5e;
+  background: radial-gradient(circle at 34% 30%, #83afc9 0%, #4e7a94 62%, #3a6078 100%);
+  box-shadow: 0 3px 6px rgba(34, 48, 56, 0.22);
+  cursor: pointer;
+  padding: 0;
+  touch-action: none;
+}
+
+.math-bead.is-group-b {
+  border-color: #7d532a;
+  background: radial-gradient(circle at 34% 30%, #e4b988 0%, #c9935b 62%, #a6723e 100%);
+}
+
+.math-bead.is-right-start {
+  margin-left: auto;
+}
+
+.math-bead.is-resting {
+  opacity: 0.54;
+}
+
+.math-beads-rod.is-ten .math-bead {
+  width: 48px;
+  height: 48px;
+}
+
+.math-beads-eq-part.is-left {
+  color: var(--primary);
+}
+
+.math-beads-eq-part.is-right {
+  color: #9e6a37;
+}
+
+.math-explore-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--secondary-soft);
+  border: 1.5px solid var(--secondary);
+  color: var(--secondary);
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+@media (max-width: 720px) {
+  .math-beads-stage {
+    padding: 10px 10px 12px;
+  }
+  .math-beads-frame {
+    padding: 12px 8px;
+  }
+  .math-beads-rod {
+    gap: 4px;
+    padding: 4px 2px;
+  }
+  .math-bead {
+    width: 46px;
+    height: 46px;
+  }
+  .math-beads-rod.is-ten .math-bead {
+    width: 34px;
+    height: 44px;
+    border-radius: 16px;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5.16: 🧲 Slabičný magnet („Délka dráhy = délka hlásky“)
+   - Bezjednotkové --magnet-t (0..1), 0 backdrop-filter, touch-action: none
+   - Vagónky i obrázek NAD kolejnicí (pravák i levák nic nezakrývá!)
+   ========================================================================== */
+.magnet-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.magnet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  contain: content;
+}
+
+.magnet-card.is-merged-done {
+  border-color: var(--secondary);
+}
+
+.magnet-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.magnet-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.magnet-counter {
+  font-weight: 800;
+  font-size: 0.94rem;
+  color: var(--text-muted);
+  min-width: 48px;
+  text-align: center;
+}
+
+.magnet-hint-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.magnet-arena {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.magnet-main-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.magnet-wagons-row {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 104px;
+  gap: 0;
+}
+
+.magnet-wagon {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 98px;
+  padding: 14px 10px 18px;
+  border-radius: var(--radius-lg);
+  border: 3px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--on-surface);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+.magnet-wagon.is-long-vowel {
+  background: #f4f8fb;
+  border-color: #7ca5be;
+}
+
+.magnet-wagon.is-lit {
+  border-color: var(--primary);
+  background: #edf5fa;
+}
+
+.magnet-wagon.is-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(60, 90, 110, 0.16);
+}
+
+.magnet-wagon-txt {
+  font-size: 2.35rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+  color: var(--primary);
+}
+
+.magnet-long-bar {
+  display: block;
+  width: 64%;
+  max-width: 92px;
+  height: 6px;
+  border-radius: 999px;
+  background: #6a9ab8;
+}
+
+.magnet-gap {
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  opacity: 0.85;
+}
+
+.magnet-gap.is-closed {
+  flex: 0 0 0;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.magnet-wagons-row.is-merged .magnet-wagon {
+  border-radius: 0;
+  border-left-width: 0;
+  border-right-width: 0;
+  border-color: var(--secondary);
+  background: var(--secondary-soft);
+  box-shadow: none;
+}
+
+.magnet-wagons-row.is-merged .magnet-wagon:first-of-type {
+  border-left-width: 3px;
+  border-top-left-radius: var(--radius-lg);
+  border-bottom-left-radius: var(--radius-lg);
+}
+
+.magnet-wagons-row.is-merged .magnet-wagon:last-of-type {
+  border-right-width: 3px;
+  border-top-right-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+}
+
+.magnet-wagons-row.is-merged .magnet-wagon-txt {
+  color: var(--secondary);
+}
+
+.magnet-wagons-row.is-merged .magnet-long-bar {
+  background: var(--secondary);
+}
+
+/* Magnetická vodicí kolejnice pod vagónky */
+.magnet-rail {
+  position: relative;
+  width: 100%;
+  height: 58px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.magnet-rail:active {
+  cursor: grabbing;
+}
+
+.magnet-rail-track {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 50%;
+  height: 14px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: #dde5ea;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.magnet-rail-fill {
+  height: 100%;
+  width: var(--magnet-pct, 0%);
+  background: var(--primary);
+  border-radius: 999px;
+}
+
+.magnet-rail.is-merged .magnet-rail-fill {
+  background: var(--secondary);
+}
+
+.magnet-rail-rider {
+  position: absolute;
+  top: 50%;
+  left: calc(22px + (100% - 44px) * var(--magnet-t, 0));
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid var(--primary);
+  box-shadow: 0 4px 12px rgba(34, 48, 56, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.magnet-rail.is-merged .magnet-rail-rider {
+  border-color: var(--secondary);
+  box-shadow: 0 0 0 4px rgba(78, 122, 93, 0.22);
+}
+
+.magnet-rail-rider .sfumato-rider-svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+
+.magnet-rail-rider.is-rider-dot .sfumato-rider-svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Obrázek / vlastní fotka vpravo (stín -> plné rozsvícení po scvaknutí!) */
+.magnet-pic-box {
+  flex: 0 0 154px;
+  min-height: 154px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  border: 2px dashed var(--border-strong);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.magnet-pic-box.is-shadow-hint .magnet-pic-inner {
+  opacity: 0.22;
+  filter: grayscale(0.8);
+}
+
+.magnet-pic-box.is-revealed {
+  border-style: solid;
+  border-color: var(--secondary);
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(78, 122, 93, 0.16);
+}
+
+.magnet-pic-inner svg,
+.magnet-pic-inner .card-custom-photo {
+  width: 96px;
+  height: 96px;
+  max-width: 96px;
+  max-height: 96px;
+  display: block;
+}
+
+.magnet-pic-cap {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--secondary);
+  letter-spacing: 0.04em;
+}
+
+.magnet-bottom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.magnet-status-txt {
+  flex: 1 1 220px;
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.magnet-custom-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.magnet-custom-lbl {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.magnet-custom-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-basis: 100%;
+}
+
+.magnet-custom-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.magnet-custom-del {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+@media (max-width: 720px) {
+  .magnet-arena {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .magnet-pic-box {
+    flex: 0 0 auto;
+    min-height: 112px;
+    flex-direction: row;
+  }
+  .magnet-wagon-txt {
+    font-size: 1.75rem;
+  }
+  .magnet-gap {
+    flex: 0 0 28px;
+    font-size: 1rem;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5.17: Korálková dráha (2 kroky), sémantické barvy (a/b/výsledek),
+   směrové šipky korálků, kontextový stepper vlastního příkladu & čisté ikony
+   ========================================================================== */
+.math-visual-mode-seg .seg-btn,
+.math-beads-submode-row .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.math-explore-badge {
+  gap: 6px;
+}
+
+/* Sdílené sémantické barvy rolí v rovnici (Haven PAS vysoký kontrast) */
+.math-eq-role-a {
+  color: #325e78;
+  padding: 2px 10px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+}
+
+.math-eq-role-a.is-active-step {
+  background: #e6f0f6;
+  border-color: #4e7a94;
+}
+
+.math-eq-role-b {
+  color: #a66224;
+  padding: 2px 10px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+}
+
+.math-eq-role-b.is-active-step {
+  background: #f9eee0;
+  border-color: #c98642;
+}
+
+.math-eq-role-op {
+  color: var(--text-muted);
+}
+
+/* Kontextový stepper vlastního příkladu (jen rodič, 0 klávesnice na tabletu) */
+.math-custom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.math-custom-lbl {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.math-custom-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.math-custom-stepper.is-role-a {
+  border-color: #5b859e;
+}
+
+.math-custom-stepper.is-role-b {
+  border-color: #c98642;
+}
+
+.math-step-btn {
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--on-surface);
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-step-val {
+  min-width: 32px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--on-surface);
+}
+
+.math-custom-stepper.is-role-a .math-step-val {
+  color: #325e78;
+}
+
+.math-custom-stepper.is-role-b .math-step-val {
+  color: #a66224;
+}
+
+.math-custom-op-seg .seg-btn {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 4px 10px;
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.math-custom-preview {
+  min-width: 50px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--secondary);
+}
+
+/* Korálková číselná dráha (Beaded Number Line + 2krokový režim) */
+.math-nline-step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 auto 8px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--on-surface);
+}
+
+.math-nline-stage {
+  text-align: center;
+}
+
+.math-nline-stage .math-nline-inner {
+  text-align: left;
+}
+
+.math-nline-step-pill.is-step-a {
+  border-color: #4e7a94;
+  background: #eaf2f7;
+  color: #2c5269;
+}
+
+.math-nline-step-pill.is-step-b {
+  border-color: #c98642;
+  background: #fbf1e5;
+  color: #8f521c;
+}
+
+.math-nline-step-pill.is-step-milestone {
+  border-color: #36637d;
+  background: #dcebF4;
+  color: #1f4459;
+  box-shadow: 0 0 0 3px rgba(78, 122, 148, 0.22);
+}
+
+.math-nline-stage.is-milestone-flash {
+  border-color: #4e7a94;
+  background: #eef5f9;
+}
+
+.math-nline-stage.is-milestone-flash .math-nline-seg.is-part-a {
+  box-shadow: 0 0 0 3px rgba(78, 122, 148, 0.30);
+}
+
+.math-nline-num.is-milestone-hit {
+  border: 2.5px solid #2d5166;
+  background: #48738d;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(78, 122, 148, 0.26);
+}
+
+.math-nline-tick.is-milestone-hit {
+  width: 20px;
+  height: 20px;
+  border-color: #2d5166;
+  background: #48738d;
+}
+
+.math-nline-beads-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.math-nline-seg {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--seg-left) * 100% + 2px);
+  width: calc(var(--seg-w) * 100% - 4px);
+  height: 18px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: transparent;
+  border: 2px solid transparent;
+  box-sizing: border-box;
+}
+
+.math-nline-seg.is-part-a {
+  background: linear-gradient(180deg, #6b99b5 0%, #48738d 100%);
+  border-color: #2d5166;
+}
+
+.math-nline-seg.is-part-b {
+  background: linear-gradient(180deg, #e0a767 0%, #c6843f 100%);
+  border-color: #8f5821;
+}
+
+.math-nline-seg.is-part-sub-removed {
+  background: rgba(201, 134, 66, 0.16);
+  border: 2px dashed #c07f3d;
+}
+
+.math-nline-seg.is-over {
+  background: rgba(130, 148, 160, 0.28);
+  border-color: #8ba0ad;
+}
+
+.math-nline-seg.is-neutral {
+  background: #6c8a9e;
+  border-color: #435e70;
+}
+
+.math-nline-seg.is-neutral-removed {
+  background: rgba(108, 138, 158, 0.16);
+  border: 2px dashed #7f9aab;
+}
+
+.math-nline-num.is-build-target {
+  border: 2.5px dashed #3c6b86;
+  background: #eaf2f7;
+  color: #2c5269;
+}
+
+.math-nline-tick.is-build-target {
+  width: 18px;
+  height: 18px;
+  border-color: #3c6b86;
+  background: #eaf2f7;
+}
+
+/* Sémantická jantarová barva oblouků skoků (sladěná s barvou druhého čísla „b“) */
+.math-nline-stage.has-hints .math-nline-arc-path,
+.math-nline-stage.has-hints .math-nline-arc-head {
+  stroke: #c6843f;
+}
+
+.math-nline-stage.has-hints .math-nline-arc-lbl {
+  fill: #9b5c1e;
+}
+
+.math-nline-stage.has-hints .math-nline-arc-group.is-passed .math-nline-arc-path,
+.math-nline-stage.has-hints .math-nline-arc-group.is-passed .math-nline-arc-head {
+  stroke: #a66224;
+  stroke-width: 5.5;
+}
+
+/* Sémantické barvy a směrová šipka korálků Rekenrek */
+.math-bead.is-role-a {
+  border-color: #2c4b5e;
+  background: radial-gradient(circle at 34% 30%, #83afc9 0%, #4e7a94 62%, #3a6078 100%);
+}
+
+.math-bead.is-role-b {
+  border-color: #8a541f;
+  background: radial-gradient(circle at 34% 30%, #ebc088 0%, #d2904a 62%, #a86a2b 100%);
+}
+
+.math-bead.is-role-rest {
+  border-color: #9e978c;
+  background: radial-gradient(circle at 34% 30%, #e4dfd6 0%, #cbc4b8 65%, #b3ab9e 100%);
+}
+
+.math-bead.is-move-cue {
+  box-shadow: 0 0 0 3.5px rgba(210, 144, 74, 0.45), 0 3px 8px rgba(34, 48, 56, 0.2);
+}
+
+.math-bead-cue-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(44, 30, 14, 0.45);
+  pointer-events: none;
+}
+
+.math-beads-rod.is-ten .math-bead-cue-arrow {
+  font-size: 1.2rem;
+}
+
+@media (max-width: 720px) {
+  .math-nline-seg {
+    height: 15px;
+  }
+  .math-custom-bar {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5.18: 2patrová Sčítací deska s korálky zleva doprava (Cesta A)
+   & sdílené sémantické barvy v Obrázcích (Úroveň 2) a Úrovni 0
+   - 0 backdrop-filter, touch-action: none, pevný předěl po 5 (subitizing)
+   ========================================================================== */
+.math-beads-pill.is-rest-cnt {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.math-beads-pill.is-rest-cnt strong {
+  color: var(--on-surface);
+}
+
+.math-beads-tray-board {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.math-tray-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid #d4c9b8;
+  background: #f5f1e9;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.math-tray-zone.is-result {
+  border: 2.5px solid #9ab2c0;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(34, 48, 56, 0.06);
+}
+
+.math-tray-zone.is-result.is-solved {
+  border-color: var(--secondary);
+  background: #f1f8f3;
+}
+
+.math-tray-zone-lbl {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.math-tray-supply-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 58px;
+  width: 100%;
+}
+
+.math-tray-supply-bead {
+  width: 52px;
+  height: 52px;
+}
+
+.math-tray-supply-row.is-ten .math-tray-supply-bead {
+  width: 46px;
+  height: 46px;
+}
+
+.math-tray-supply-bead.is-taken-up {
+  opacity: 0.85;
+}
+
+.math-tray-empty-msg {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.math-tray-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.math-tray-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.math-tray-cell.is-five-break {
+  margin-right: 10px;
+  padding-right: 12px;
+  border-right: 2.5px dashed #c4b8a6;
+}
+
+.math-tray-num {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+.math-tray-num.is-role-a {
+  color: #325e78;
+}
+
+.math-tray-num.is-role-b {
+  color: #a66224;
+}
+
+.math-tray-slot {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 2px solid #cbd3d8;
+  background: #f0ece4;
+  box-shadow: inset 0 2px 5px rgba(44, 62, 68, 0.10);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.math-tray-row.is-ten .math-tray-slot {
+  width: 48px;
+  height: 48px;
+}
+
+.math-tray-slot.is-filled {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.math-tray-slot.is-target-slot {
+  border: 2.5px dashed #c98642;
+  background: #fdf6ec;
+}
+
+.math-tray-slot.is-removed-slot {
+  border: 2.5px dashed #c98642;
+  background: #fbf3e8;
+  opacity: 0.78;
+}
+
+.math-tray-result-bead {
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* Sdílené sémantické barvy v Obrázcích (Úroveň 2) a Úrovni 0 */
+.math-group-box.is-role-a {
+  border-color: #8ab0c7;
+  background: #f2f7fa;
+}
+
+.math-group-box.is-role-b {
+  border-color: #dcb282;
+  background: #fcf6ee;
+}
+
+.math-group-caption.is-role-a {
+  color: #325e78;
+}
+
+.math-group-caption.is-role-b {
+  color: #a66224;
+}
+
+.math-item-btn.is-role-a.is-counted {
+  border-color: #3b6984;
+  background: #e5f1f8;
+}
+
+.math-item-btn.is-role-a.is-counted .math-item-badge {
+  background: #3b6984;
+  color: #ffffff;
+}
+
+.math-item-btn.is-role-b.is-counted {
+  border-color: #c6843f;
+  background: #faefe0;
+}
+
+.math-item-btn.is-role-b.is-counted .math-item-badge {
+  background: #b87129;
+  color: #ffffff;
+}
+
+.math-item-btn.is-role-b-removed {
+  border: 2px dashed #c6843f;
+  background: #fbf3e8;
+}
+
+.math-hand-slot.is-role-a {
+  border-color: #5c87a1;
+  background: #eef5f9;
+}
+
+.math-hand-slot.is-role-a .math-hand-slot-num {
+  color: #325e78;
+}
+
+.math-hand-slot.is-role-b {
+  border-color: #c98642;
+  background: #fcf4e9;
+}
+
+.math-hand-slot.is-role-b .math-hand-slot-num {
+  color: #a66224;
+}
+
+.math-hand-slot.is-role-b-removed {
+  border: 2px dashed #c98642;
+  background: #fbf3e8;
+}
+
+@media (max-width: 720px) {
+  .math-tray-zone {
+    padding: 10px 6px;
+  }
+  .math-tray-row {
+    gap: 4px;
+  }
+  .math-tray-cell.is-five-break {
+    margin-right: 4px;
+    padding-right: 6px;
+  }
+  .math-tray-slot {
+    width: 46px;
+    height: 46px;
+  }
+  .math-tray-row.is-ten .math-tray-slot {
+    width: 32px;
+    height: 36px;
+    border-radius: 14px;
+  }
+  .math-tray-supply-row.is-ten .math-tray-supply-bead {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5.19: 3taktové korálky — modrý Takt 1 + aktivní brána [ + ] / [ − ]
+   - 0 backdrop-filter, 56px jasná dotyková brána mezi deskami i v rovnici
+   ========================================================================== */
+.math-bead.is-move-cue-a {
+  box-shadow: 0 0 0 3.5px rgba(78, 122, 148, 0.42), 0 3px 8px rgba(34, 48, 56, 0.2);
+}
+
+.math-tray-slot.is-target-slot-a {
+  border: 2.5px dashed #4e7a94;
+  background: #edf5fa;
+}
+
+.math-tray-zone.is-supply.is-gate-locked {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.math-tray-supply-bead.is-gate-locked {
+  opacity: 0.62;
+  cursor: pointer;
+}
+
+.math-beads-gate-row {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.math-beads-gate-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 176px;
+  min-height: 56px;
+  padding: 8px 24px;
+  border-radius: 999px;
+  border: 3px solid #9e6224;
+  background: linear-gradient(180deg, #e5ad6e 0%, #c98642 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 1.2rem;
+  font-weight: 900;
+  box-shadow: 0 0 0 4px rgba(201, 134, 66, 0.28), 0 6px 14px rgba(44, 30, 14, 0.18);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.math-beads-gate-btn.is-op-sub {
+  border-color: #9e533c;
+  background: linear-gradient(180deg, #d99178 0%, #bf7156 100%);
+  box-shadow: 0 0 0 4px rgba(191, 113, 86, 0.28), 0 6px 14px rgba(44, 30, 14, 0.18);
+}
+
+.math-beads-gate-btn:active {
+  transform: scale(0.96);
+}
+
+.math-beads-gate-btn.is-gate-nudge {
+  box-shadow: 0 0 0 7px rgba(201, 134, 66, 0.42), 0 6px 16px rgba(44, 30, 14, 0.22);
+}
+
+.math-beads-gate-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.math-eq-op-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 14px;
+  border: 2.5px solid #9e6224;
+  background: #f9eee0;
+  color: #9e5c1e;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 0 0 4px rgba(201, 134, 66, 0.28);
+}
+
+.math-eq-op-btn.is-op-sub {
+  border-color: #9e533c;
+  background: #faeae5;
+  color: #964932;
+  box-shadow: 0 0 0 4px rgba(191, 113, 86, 0.28);
+}
+
+/* ==========================================================================
+   ETAPA 5.20: Velké sjednocení Matematiky — 1 klikatelné [+] / [−] v rovnici,
+   3taktové Obrázky (+ i opravené −) & ztlumené karty dole do doskládání
+   ========================================================================== */
+.math-eq-op-btn.is-gate-active {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid #9e6224;
+  background: linear-gradient(180deg, #e5ad6e 0%, #c98642 100%);
+  color: #ffffff;
+  font-size: 1.7rem;
+  font-weight: 900;
+  box-shadow: 0 0 0 5px rgba(201, 134, 66, 0.28), 0 5px 12px rgba(44, 30, 14, 0.16);
+}
+
+.math-eq-op-btn.is-gate-active.is-op-sub {
+  border-color: #9e533c;
+  background: linear-gradient(180deg, #d99178 0%, #bf7156 100%);
+  color: #ffffff;
+  box-shadow: 0 0 0 5px rgba(191, 113, 86, 0.28), 0 5px 12px rgba(44, 30, 14, 0.16);
+}
+
+.math-eq-op-btn.is-gate-active.is-gate-nudge {
+  box-shadow: 0 0 0 8px rgba(201, 134, 66, 0.44), 0 6px 14px rgba(44, 30, 14, 0.22);
+}
+
+.math-eq-op-sign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.math-eq-op-lbl {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.math-answer-slot.is-ready-choice {
+  border-color: var(--secondary);
+  background: #edf6f0;
+  box-shadow: 0 0 0 4px rgba(78, 122, 93, 0.22);
+}
+
+/* Ztlumené karty odpovědí během stavby příkladu (0 px poskok plochy!) */
+.math-choices-grid.is-locked-until-built {
+  opacity: 0.46;
+}
+
+.math-choice-btn.is-locked {
+  border-style: dashed;
+  cursor: default;
+  box-shadow: none;
+}
+
+/* 3taktové Obrázky: čekající pravá skupina & interaktivní odčítání */
+.math-group-box.is-waiting-group {
+  opacity: 0.48;
+  border-style: dashed;
+}
+
+.math-item-btn.is-waiting {
+  cursor: default;
+}
+
+.math-item-btn.is-sub-removable {
+  border-color: #c98642;
+  box-shadow: 0 2px 8px rgba(201, 134, 66, 0.16);
+}
+
+.math-item-badge.is-removed-badge {
+  background: #c6843f;
+  color: #ffffff;
+}
+
+/* ETAPA 5.20b: Režim „Z hlavy“ — tlačítko 💡 Ukaž kostky & klikatelné subitizing kostky */
+.math-dice-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.math-peek-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 2px dashed var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.math-peek-hide-btn {
+  font-size: 0.8rem;
+  min-height: 32px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.math-dice-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.math-die-group-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  cursor: pointer;
+  color: var(--on-surface);
+  font-family: inherit;
+  box-shadow: var(--shadow-sm);
+}
+
+.math-die-group-btn.is-role-a {
+  border-color: #7ea6be;
+  background: #f2f7fa;
+}
+
+.math-die-group-btn.is-role-b {
+  border-color: #d9ae7e;
+  background: #fcf6ee;
+}
+
+.math-die-group-btn.is-die-ping {
+  box-shadow: 0 0 0 4px rgba(78, 122, 148, 0.28);
+}
+
+.math-die-group-btn.is-role-b.is-die-ping {
+  box-shadow: 0 0 0 4px rgba(201, 134, 66, 0.30);
+}
+
+.math-die-faces {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.math-die-face {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 66px;
+  height: 66px;
+  padding: 9px;
+  border-radius: 14px;
+  border: 2.5px solid #96a8b4;
+  background: #ffffff;
+  box-shadow: inset 0 -2px 4px rgba(34, 48, 56, 0.08);
+}
+
+.math-die-face.is-role-a {
+  border-color: #4e7a94;
+}
+
+.math-die-face.is-role-b {
+  border-color: #c6843f;
+}
+
+.math-die-face.is-zero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.math-die-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-die-pip {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #3a5c72;
+}
+
+.math-die-face.is-role-b .math-die-pip {
+  background: #b87129;
+}
+
+.math-die-pip.is-removed {
+  background: transparent;
+  border: 2px dashed #c6843f;
+  opacity: 0.65;
+}
+
+.math-die-tenbox {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid #7ea6be;
+  background: #ffffff;
+}
+
+.math-die-val {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.math-die-group-btn.is-role-a .math-die-val {
+  color: #325e78;
+}
+
+.math-die-group-btn.is-role-b .math-die-val {
+  color: #a66224;
 }
