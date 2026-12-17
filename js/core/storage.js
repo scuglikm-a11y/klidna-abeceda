@@ -20,6 +20,28 @@
     return '';
   }
 
+  const DEFAULT_MODULE_ORDER = ['tracing', 'sentences', 'math', 'colorsShapes', 'calendar', 'wordsAac'];
+
+  function sanitizeModuleOrder(rawOrder) {
+    const out = [];
+    const seen = new Set();
+    if (Array.isArray(rawOrder)) {
+      rawOrder.forEach((id) => {
+        if (typeof id === 'string' && DEFAULT_MODULE_ORDER.includes(id) && !seen.has(id)) {
+          seen.add(id);
+          out.push(id);
+        }
+      });
+    }
+    DEFAULT_MODULE_ORDER.forEach((id) => {
+      if (!seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    });
+    return out;
+  }
+
   function createDefaultState() {
     return {
       version: 2,
@@ -42,13 +64,14 @@
       childName: '',
       childNameSpeech: '',       // volitelná fonetická výslovnost jména jen pro hlas (na obrazovce zůstává childName)
       visibleModules: {
-        sentences: true,
         tracing: true,
-        wordsAac: true,
+        sentences: true,
         math: true,
+        colorsShapes: true,
         calendar: true,
-        colorsShapes: true
+        wordsAac: true
       },
+      moduleOrder: DEFAULT_MODULE_ORDER.slice(),
       // Sdílená sada aktivních písmen pro Věty i Opisování ([] = všech 42 českých písmen)
       learning: {
         activeLetters: []
@@ -107,11 +130,13 @@
         choiceCount: 4,           // 2 | 3 | 4 (Field Size — počet možností odpovědí)
         choiceVisual: 'objects',  // 'objects' (🐱+3) | 'dots' (•••+3) | 'number' (3) — CRA schůdky odpovědí
         showResultVisual: true,   // po splnění příkladu ukáže v rovnici i sjednocený obrázek výsledku
-        traceResult: true,        // po výběru správné odpovědi (0–9) nabídne kolejnicové obtahování číslice
-        useCustomPhotos: true,    // true = v Úrovni 0, 1 a 2 míchá i vlastní fotky z CardStudia (bez rohového šumu)
+        traceResult: true,        // Zpětná kompatibilita (synchronizováno s traceDepth !== 'off')
+        traceDepth: 'full',       // 'full' (a, b i výsledek) | 'result' (jen výsledek) | 'off' (vypnuto) — Etapa 5.22
+        useCustomPhotos: true,    // true = v Úrovni 1 a 2 míchá i vlastní fotky z CardStudia (bez rohového šumu)
         showDotsHint: true,       // Zpětná kompatibilita (řídí numbersHintMode)
         numbersHintMode: 'peek',  // Z hlavy: 'peek' (Na vyžádání — výchozí) | 'always' (Vždy vidět) | 'off' (Vypnuto)
-        visualMode: 'objects',    // 'objects' (Obrázky) | 'beads' (Korálky) | 'line' (Dráha) | 'numbers' (Jen čísla)
+        mentalFallback: 'beads',  // Záchranná pomoc v Ú5 (2. klik na 💡): 'beads' | 'line' | 'dice' | 'off' — Etapa 5.22
+        visualMode: 'objects',    // 'objects' (Ú2 Obrázky) | 'beads' (Ú3 Korálky) | 'line' (Ú4 Dráha) | 'numbers' (Ú5 Z hlavy)
         mathHints: true,          // Sdílené barevné a směrové nápovědy (modrá a, jantarová b, šipky) — pro pokročilé lze vypnout
         lineTwoStep: true,        // Stavba příkladu od 0 vč. + / − (platí pro Obrázky, Korálky i Dráhu)
         cardLockMode: 'after',    // 'after' (Po poskládání — výchozí) | 'always' (Hned aktivní) | 'off' (Bez karet pro Korálky/Dráhu)
@@ -200,14 +225,17 @@
       const count = [3, 5, 10].includes(Number(step.count)) ? Number(step.count) : 3;
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
       const choiceVisual = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
-      const traceResult = typeof step.traceResult === 'boolean' ? step.traceResult : true;
+      const traceDepth = ['full', 'result', 'off'].includes(step.traceDepth)
+        ? step.traceDepth
+        : (step.traceResult === false ? 'off' : 'full');
+      const traceResult = traceDepth !== 'off';
       let visualMode = ['objects', 'line', 'beads', 'numbers'].includes(step.visualMode) ? step.visualMode : 'objects';
-      // Bezztrátová migrace starého level='numbers' na sjednocenou Úroveň 2 (visual) + pomůcku 'numbers'
+      // Bezztrátová migrace starého level='numbers' na sjednocenou Úroveň 5 (visual + visualMode='numbers')
       if (level === 'numbers') {
         level = 'visual';
         if (visualMode === 'objects') visualMode = 'numbers';
       }
-      return { id, module: 'math', level, handsOp, range, op, count, choiceCount, choiceVisual, traceResult, visualMode };
+      return { id, module: 'math', level, handsOp, range, op, count, choiceCount, choiceVisual, traceResult, traceDepth, visualMode };
     }
     if (mod === 'calendar') {
       const level = ['days', 'seasons', 'months'].includes(step.level) ? step.level : 'days';
@@ -299,12 +327,16 @@
     if (typeof raw.childNameSpeech === 'string') next.childNameSpeech = raw.childNameSpeech.trim().slice(0, 32);
 
     if (raw.visibleModules && typeof raw.visibleModules === 'object') {
-      ['sentences', 'tracing', 'wordsAac', 'math', 'calendar', 'colorsShapes'].forEach((k) => {
+      DEFAULT_MODULE_ORDER.forEach((k) => {
         if (typeof raw.visibleModules[k] === 'boolean') {
           next.visibleModules[k] = raw.visibleModules[k];
         }
       });
+      if (!DEFAULT_MODULE_ORDER.some((k) => next.visibleModules[k] !== false)) {
+        next.visibleModules.tracing = true;
+      }
     }
+    next.moduleOrder = sanitizeModuleOrder(raw.moduleOrder);
 
     if (raw.learning && typeof raw.learning === 'object' && Array.isArray(raw.learning.activeLetters)) {
       const pack = global.KlidnaI18n ? global.KlidnaI18n.getPack() : null;
@@ -410,13 +442,24 @@
       if ([2, 3, 4].includes(Number(m.choiceCount))) next.math.choiceCount = Number(m.choiceCount);
       if (['objects', 'dots', 'number'].includes(m.choiceVisual)) next.math.choiceVisual = m.choiceVisual;
       if (typeof m.showResultVisual === 'boolean') next.math.showResultVisual = m.showResultVisual;
-      if (typeof m.traceResult === 'boolean') next.math.traceResult = m.traceResult;
+      if (['full', 'result', 'off'].includes(m.traceDepth)) {
+        next.math.traceDepth = m.traceDepth;
+        next.math.traceResult = m.traceDepth !== 'off';
+      } else if (typeof m.traceResult === 'boolean') {
+        next.math.traceResult = m.traceResult;
+        next.math.traceDepth = m.traceResult ? 'full' : 'off';
+      }
       if (typeof m.useCustomPhotos === 'boolean') next.math.useCustomPhotos = m.useCustomPhotos;
       if (typeof m.showDotsHint === 'boolean') next.math.showDotsHint = m.showDotsHint;
       if (['peek', 'always', 'off'].includes(m.numbersHintMode)) {
         next.math.numbersHintMode = m.numbersHintMode;
       } else if (typeof m.showDotsHint === 'boolean') {
         next.math.numbersHintMode = m.showDotsHint ? 'peek' : 'off';
+      }
+      if (['beads', 'line', 'dice', 'off'].includes(m.mentalFallback)) {
+        next.math.mentalFallback = m.mentalFallback;
+      } else if (next.math.numbersHintMode === 'off') {
+        next.math.mentalFallback = 'off';
       }
       if (['objects', 'line', 'beads', 'numbers'].includes(m.visualMode)) next.math.visualMode = m.visualMode;
       // Bezztrátová migrace starého level='numbers' -> level='visual' + visualMode='numbers'
@@ -634,6 +677,8 @@
   }
 
   global.KlidnaStorage = {
+    DEFAULT_MODULE_ORDER,
+    sanitizeModuleOrder,
     load,
     save,
     getState,

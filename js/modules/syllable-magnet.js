@@ -247,7 +247,7 @@
       const longBar = seg.isLong ? '<span class="magnet-long-bar" aria-hidden="true"></span>' : '';
       const cls = `magnet-wagon${seg.isLong ? ' is-long-vowel' : ''}${isAct ? ' is-active' : ''}${isLit ? ' is-lit' : ''}${isMerged ? ' is-merged' : ''}`;
       const gapHtml = idx < segments.length - 1
-        ? `<span class="magnet-gap${isMerged ? ' is-closed' : ''}" aria-hidden="true"><span class="magnet-icon">🧲</span></span>`
+        ? `<span class="magnet-gap${isMerged ? ' is-closed' : ''}" aria-hidden="true"><span class="magnet-icon">${ico('magnet', '')}</span></span>`
         : '';
       return `
         <button type="button" class="${cls}" data-magnet-piece="${idx}"
@@ -284,7 +284,7 @@
           </div>
           ${starHtml}
           <button type="button" class="btn btn-sm btn-sage" data-magnet-action="speak-word">
-            ${ico('speaker', '🔊')}<span class="ui-btn-lbl">Přečíst</span>
+            ${ico('speaker', '')}<span class="ui-btn-lbl">Přečíst</span>
           </button>
         </div>
 
@@ -309,18 +309,18 @@
 
         <div class="magnet-bottom-bar">
           <button type="button" class="btn btn-sm${isMerged ? ' btn-sage' : ''}" data-magnet-action="split" ${!isMerged && currentPct === 0 ? 'disabled' : ''}>
-            🧲 Rozpojit znovu
+            ${ico('magnet', '')}<span class="ui-btn-lbl">Rozpojit znovu</span>
           </button>
           <span class="magnet-status-txt" id="magnet-status-txt">
             ${isMerged
-              ? `✨ Spojeno: <strong>${escapeHtml(item.word)}</strong> — můžeš jezdit tam i zpět nebo rozpojit.`
+              ? `Spojeno: <strong>${escapeHtml(item.word)}</strong> — můžeš jezdit tam i zpět nebo rozpojit.`
               : 'Táhni jezdce zleva doprava — u dlouhé samohlásky je dráha delší.'}
           </span>
-          ${showNav ? `<button type="button" class="btn btn-sm btn-primary" data-magnet-action="next">Další ${ico('next', '▶')}</button>` : ''}
+          ${showNav ? `<button type="button" class="btn btn-sm btn-primary" data-magnet-action="next"><span class="ui-btn-lbl">Další</span>${ico('next', '')}</button>` : ''}
         </div>
 
         <div class="magnet-custom-row parent-only-ui">
-          <label for="input-magnet-custom" class="magnet-custom-lbl">✏️ Vlastní slovo (s pomlčkou):</label>
+          <label for="input-magnet-custom" class="magnet-custom-lbl">${ico('edit', '')} Vlastní slovo (s pomlčkou):</label>
           <input type="text" id="input-magnet-custom" class="input-text input-compact" maxlength="28" placeholder="Např. MÁ-MA, DĚ-DA…" autocomplete="off">
           <button type="button" class="btn btn-sm btn-primary" data-magnet-action="add-custom">+ Přidat</button>
           ${customChips ? `<div class="magnet-custom-chips">${customChips}</div>` : ''}

@@ -15,12 +15,12 @@
   'use strict';
 
   const REWARDS = [
-    { id: 'play',    icon: '🚗', label: 'Hraní',    alphaId: 'a',  wordMatch: 'auto' },
-    { id: 'story',   icon: '⭐', label: 'Pohádka',  alphaId: 'h',  wordMatch: '' },
-    { id: 'snack',   icon: '🍎', label: 'Svačina',  alphaId: 'j',  wordMatch: 'jablko' },
-    { id: 'outside', icon: '⚽', label: 'Ven',      alphaId: 'ii', wordMatch: 'míč' },
-    { id: 'book',    icon: '📖', label: 'Knížka',   alphaId: 'h',  wordMatch: 'kniha' },
-    { id: 'rest',    icon: '🛋', label: 'Pauza',    alphaId: 'm',  wordMatch: 'pauza' }
+    { id: 'play',    icon: 'car-line', label: 'Hraní',    alphaId: 'a',  wordMatch: 'auto' },
+    { id: 'story',   icon: 'star',     label: 'Pohádka',  alphaId: 'h',  wordMatch: '' },
+    { id: 'snack',   icon: 'apple',    label: 'Svačina',  alphaId: 'j',  wordMatch: 'jablko' },
+    { id: 'outside', icon: 'ball',     label: 'Ven',      alphaId: 'ii', wordMatch: 'míč' },
+    { id: 'book',    icon: 'book',     label: 'Knížka',   alphaId: 'h',  wordMatch: 'kniha' },
+    { id: 'rest',    icon: 'couch',    label: 'Pauza',    alphaId: 'm',  wordMatch: 'pauza' }
   ];
 
   let activePlan = null; // { steps: [], rewardId, rewardLabel, currentIdx: 0, phase: 'running' | 'between' | 'done', isPaused: false }
@@ -87,41 +87,45 @@
     if (!step) return '';
     if (step.module === 'tracing') {
       const ch = getLetterDisplayById(step.letterId, step.letterCase);
-      return `✏️ ${ch}`;
+      return `Písmeno ${ch}`;
     }
     if (step.module === 'math') {
       if (step.level === 'hands') {
-        if (step.handsOp === 'add') return '➕ Přidej';
-        if (step.handsOp === 'sub') return '➖ Pryč';
-        return '🧺 Na místa';
+        if (step.handsOp === 'add') return '1 · Přidej';
+        if (step.handsOp === 'sub') return '1 · Pryč';
+        return '1 · Na místa';
+      }
+      if (step.level === 'count') return '1 · Čísla';
+      if ((step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'beads') {
+        return '3 · Korálky';
       }
       if ((step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'line') {
-        return '🛣 Dráha';
+        return '4 · Dráha';
       }
-      if ((step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'beads') {
-        return '🧮 Korálky';
+      if (step.level === 'numbers' || (step.level === 'visual' && step.visualMode === 'numbers')) {
+        return '5 · Z hlavy';
       }
-      return '➕ Počty';
+      return '2 · Obrázky';
     }
     if (step.module === 'calendar') {
-      return '📅 Čas';
+      return 'Čas';
     }
     if (step.module === 'match') {
-      return '🔗 Fotka→Symbol';
+      return 'Fotka→Symbol';
     }
     if (step.module === 'colorsShapes') {
       if (step.csMode === 'trace') {
         const sObj = global.COLORS_SHAPES_DATA ? global.COLORS_SHAPES_DATA.getShapeById(step.shapeId) : null;
-        return `🎨 ${sObj ? sObj.symbol : '○'} Tvar`;
+        return `Tvar ${sObj ? sObj.name.toLowerCase() : ''}`.trim();
       }
-      if (step.focus === 'shapes') return '🔷 Tvary';
-      if (step.focus === 'both') return '🎨 Barva+tvar';
-      return '🎨 Barvy';
+      if (step.focus === 'shapes') return 'Tvary';
+      if (step.focus === 'both') return 'Barva+tvar';
+      return 'Barvy';
     }
     if (step.sentMode === 'magnet') {
-      return step.prompt ? `🧲 ${step.prompt}` : '🧲 Magnet';
+      return step.prompt ? `Magnet: ${step.prompt}` : 'Magnet';
     }
-    return step.prompt ? `🧩 ${step.prompt}` : '🧩 Slova';
+    return step.prompt ? `Slova: ${step.prompt}` : 'Slova';
   }
 
   function formatStepFull(step) {
@@ -131,54 +135,57 @@
       const isDigit = String(step.letterId || '').startsWith('num-') || step.letterCase === 'digits';
       const caseLbl = isDigit ? 'číslo' : (step.letterCase === 'lower' ? 'malé' : 'velké');
       const layoutTxt = step.layoutMode === 'row' && Number(step.count) > 1 ? ', vedle sebe' : '';
-      return `✏️ Obtáhnout ${caseLbl} „${ch}“ (${step.count}×${layoutTxt})`;
+      return `Opisování: ${caseLbl} „${ch}“ (${step.count}×${layoutTxt})`;
     }
     if (step.module === 'math') {
       if (step.level === 'hands') {
         const effRange = Math.min(10, Number(step.range) || 5);
-        const hMap = { fill: 'Dej na místa (1:1)', add: 'Přidej (+)', sub: 'Dej pryč (−)' };
+        const hMap = { fill: 'Na místa (1:1)', add: 'Přidej (+)', sub: 'Dej pryč (−)' };
         const hLbl = hMap[step.handsOp] || hMap.fill;
-        return `🧺 Matematika: ${hLbl} do ${effRange} (${step.count}×)`;
+        return `Matematika · Ú1 Čísla (${hLbl}) do ${effRange} (${step.count}×)`;
       }
-      const lvlMap = { count: 'Počítání obrázků', visual: 'Příklady', numbers: 'Z hlavy' };
+      const isBeads = (step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'beads';
+      const isLine = (step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'line';
+      const isNums = step.level === 'numbers' || (step.level === 'visual' && step.visualMode === 'numbers');
+      const tierName = step.level === 'count'
+        ? 'Ú1 Čísla (Poznej číslo)'
+        : (isBeads ? 'Ú3 Korálky' : (isLine ? 'Ú4 Dráha' : (isNums ? 'Ú5 Z hlavy' : 'Ú2 Obrázky')));
       const opMap = { add: '+', sub: '−', mix: '+ / −' };
       const opPart = step.level === 'count' ? '' : ` ${opMap[step.op] || '+'}`;
-      const isLine = (step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'line';
-      const isBeads = (step.level === 'visual' || step.level === 'numbers') && step.visualMode === 'beads';
-      const isNums = step.level === 'numbers' || (step.level === 'visual' && step.visualMode === 'numbers');
-      const isSpecialVis = isLine || isBeads;
-      const linePart = isLine ? ', 🛣 dráha' : (isBeads ? ', 🧮 korálky' : (isNums ? ', z hlavy' : ''));
-      const chPart = (!isSpecialVis && [2, 3, 4].includes(Number(step.choiceCount))) ? `, ${step.choiceCount} volby` : '';
+      const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
       const visMap = { objects: 'obrázky', dots: 'tečky', number: 'jen čísla' };
-      const visPart = (!isSpecialVis && step.choiceVisual && visMap[step.choiceVisual]) ? `, ${visMap[step.choiceVisual]}` : '';
-      const trPart = step.traceResult !== false ? ', + obtah' : '';
-      return `➕ Matematika: ${lvlMap[step.level] || 'Obrázky'}${opPart} do ${step.range} (${step.count}×${linePart}${chPart}${visPart}${trPart})`;
+      const visPart = (step.choiceVisual && visMap[step.choiceVisual]) ? `, ${visMap[step.choiceVisual]}` : '';
+      const td = ['full', 'result', 'off'].includes(step.traceDepth)
+        ? step.traceDepth
+        : (step.traceResult === false ? 'off' : 'full');
+      const trPart = td === 'full' ? ', plný obtah' : (td === 'result' ? ', obtah výsledku' : '');
+      return `Matematika · ${tierName}${opPart} do ${step.range} (${step.count}×${chPart}${visPart}${trPart})`;
     }
     if (step.module === 'calendar') {
       const lvlMap = { days: 'Dny v týdnu', seasons: 'Roční období', months: 'Měsíce v roce' };
       const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
-      return `📅 Čas: ${lvlMap[step.level] || 'Dny v týdnu'} (${step.count}×${chPart})`;
+      return `Čas: ${lvlMap[step.level] || 'Dny v týdnu'} (${step.count}×${chPart})`;
     }
     if (step.module === 'match') {
       const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
-      return `🔗 Fotka → Symbol (${step.count}×${chPart})`;
+      return `Fotka → Symbol (${step.count}×${chPart})`;
     }
     if (step.module === 'colorsShapes') {
       if (step.csMode === 'trace') {
         const sObj = global.COLORS_SHAPES_DATA ? global.COLORS_SHAPES_DATA.getShapeById(step.shapeId) : null;
-        return `🎨 Obtáhnout tvar ${sObj ? sObj.name.toLowerCase() : 'kruh'} (${step.count}×)`;
+        return `Barvy a tvary: obtáhnout ${sObj ? sObj.name.toLowerCase() : 'kruh'} (${step.count}×)`;
       }
       const fMap = { colors: 'Barvy', shapes: 'Tvary', both: 'Barva + tvar' };
       const chPart = [2, 3, 4].includes(Number(step.choiceCount)) ? `, ${step.choiceCount} volby` : '';
-      return `🎨 Barvy a tvary: ${fMap[step.focus] || 'Barvy'} (${step.count}×${chPart})`;
+      return `Barvy a tvary: ${fMap[step.focus] || 'Barvy'} (${step.count}×${chPart})`;
     }
     const targetTxt = step.prompt ? ` „${step.prompt}“` : '';
     if (step.sentMode === 'magnet') {
       const mLvlMap = { phonemes: 'Hlásky → Slabika', words2: '2slabičná slova', words3: 'Delší slova' };
       const lvlTxt = targetTxt ? '' : ` (${mLvlMap[step.magnetLevel] || '2slabičná slova'})`;
-      return `🧲 Slabičný magnet${targetTxt}${lvlTxt} (${step.count}×)`;
+      return `Slabičný magnet${targetTxt}${lvlTxt} (${step.count}×)`;
     }
-    return `🧩 Skládání slov${targetTxt} (${step.count}×)`;
+    return `Skládání slov${targetTxt} (${step.count}×)`;
   }
 
   /* ---------- Vykreslování lišty vagónků (horní patro nad úkolem) ---------- */
@@ -200,9 +207,10 @@
     });
 
     const rewardDone = phase === 'done';
+    const trophyIco = global.KlidnaIcons ? global.KlidnaIcons.svg('trophy') : '';
     items.push(`
       <div class="mission-wagon is-reward${rewardDone ? ' is-done' : ''}">
-        <span class="mission-wagon-num">🏆</span>
+        <span class="mission-wagon-num">${trophyIco}</span>
         <span class="mission-wagon-lbl">${escapeHtml(rewardMeta.displayLabel)}</span>
       </div>
     `);
@@ -233,12 +241,12 @@
     const ico = (name, fb) => (global.KlidnaIcons ? global.KlidnaIcons.svg(name) : fb);
     const pauseBtnHtml = showPauseBtn
       ? `<button type="button" class="btn btn-sm mission-pause-btn${isPaused ? ' is-paused' : ''}" id="btn-mission-pause" aria-pressed="${isPaused ? 'true' : 'false'}" title="${isPaused ? 'Pokračovat v rozdělaném úkolu' : 'Klidná chvilka pauzy bez ztráty hvězdiček'}">
-           ${isPaused ? `${ico('play', '▶')} Pokračovat` : `${ico('pause', '✋')} Pauza`}
+           ${isPaused ? `${ico('play', '')}<span class="ui-btn-lbl">Pokračovat</span>` : `${ico('pause', '')}<span class="ui-btn-lbl">Pauza</span>`}
          </button>`
       : '';
     const pauseNoticeHtml = (showPauseBtn && isPaused)
       ? `<div class="mission-pause-banner" role="status" aria-live="polite">
-           🌿 Klidná pauza — až budeš připravený, klepni na <strong>Pokračovat</strong> nebo rovnou do úkolu.
+           ${ico('leaf', '')} Klidná pauza — až budeš připravený, klepni na <strong>Pokračovat</strong> nebo rovnou do úkolu.
          </div>`
       : '';
 
@@ -270,19 +278,21 @@
 
     if (activePlan.phase === 'done') {
       const rewardSvg = getRewardSvg(rewardMeta.id);
+      const trophyIco = global.KlidnaIcons ? global.KlidnaIcons.svg('trophy') : '';
+      const rewIco = global.KlidnaIcons ? global.KlidnaIcons.svg(rewardMeta.icon) : '';
       box.innerHTML = `
         <div class="mission-wagons-track is-large">${wagonsHtml}</div>
-        <div class="mission-trophy-badge" aria-hidden="true">🏆</div>
+        <div class="mission-trophy-badge" aria-hidden="true">${trophyIco}</div>
         <h2 class="mission-stage-title">Výborně! Všechny úkoly jsou hotové!</h2>
         <div class="mission-reward-showcase">
           <div class="mission-reward-pic" aria-hidden="true">${rewardSvg}</div>
           <div class="mission-reward-text">
             <span class="mission-reward-kicker">Teď nás čeká:</span>
-            <strong>${escapeHtml(rewardMeta.icon)} ${escapeHtml(rewardMeta.displayLabel)}</strong>
+            <strong>${rewIco} ${escapeHtml(rewardMeta.displayLabel)}</strong>
           </div>
         </div>
         <div class="mission-stage-actions">
-          <button type="button" class="btn btn-primary btn-lg" data-mission-ui="finish">✓ Hotovo — zpět na rozcestník</button>
+          <button type="button" class="btn btn-primary btn-lg" data-mission-ui="finish">Hotovo — zpět na rozcestník</button>
         </div>
       `;
       return;
@@ -292,10 +302,11 @@
     const nextStep = activePlan.steps[nextIdx];
     const doneNum = activePlan.currentIdx + 1;
     const totalNum = activePlan.steps.length;
+    const starIco = global.KlidnaIcons ? global.KlidnaIcons.svg('star') : '';
 
     box.innerHTML = `
       <div class="mission-wagons-track is-large">${wagonsHtml}</div>
-      <h2 class="mission-stage-title">⭐ Skvělé! Úkol ${doneNum} z ${totalNum} je splněný!</h2>
+      <h2 class="mission-stage-title">${starIco} Skvělé! Úkol ${doneNum} z ${totalNum} je splněný!</h2>
       <p class="mission-next-preview">
         Další úkol (${nextIdx + 1}/${totalNum}): <strong>${escapeHtml(formatStepFull(nextStep))}</strong>
       </p>
@@ -352,6 +363,9 @@
     } else if (step.module === 'math') {
       global.KlidnaRouter.navigate('math');
       if (global.KlidnaMathModule && typeof global.KlidnaMathModule.startSession === 'function') {
+        const td = ['full', 'result', 'off'].includes(step.traceDepth)
+          ? step.traceDepth
+          : (step.traceResult === false ? 'off' : 'full');
         global.KlidnaMathModule.startSession({
           level: step.level,
           handsOp: step.handsOp,
@@ -360,8 +374,9 @@
           goalCount: step.count,
           choiceCount: step.choiceCount,
           choiceVisual: step.choiceVisual,
-          traceResult: step.traceResult !== false,
-          visualMode: ['objects', 'line', 'beads'].includes(step.visualMode) ? step.visualMode : 'objects',
+          traceDepth: td,
+          traceResult: td !== 'off',
+          visualMode: ['objects', 'line', 'beads', 'numbers'].includes(step.visualMode) ? step.visualMode : 'objects',
           speak: true,
           onComplete: onDone
         });
@@ -587,7 +602,10 @@
         const homeBtn = document.getElementById('btn-nav-home');
         const titleEl = document.getElementById('topbar-title');
         if (homeBtn) homeBtn.classList.remove('hidden');
-        if (titleEl) titleEl.textContent = '🧭 Denní plán úkolů';
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'planner', 'Denní plán úkolů');
+          else titleEl.textContent = 'Denní plán úkolů';
+        }
         renderStepOverlay();
       }
     });

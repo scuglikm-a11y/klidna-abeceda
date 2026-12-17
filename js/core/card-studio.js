@@ -70,11 +70,12 @@
     wrap.setAttribute('aria-modal', 'true');
     wrap.setAttribute('aria-labelledby', 'cs-modal-title');
 
+    const ico = (n) => (global.KlidnaIcons ? global.KlidnaIcons.svg(n) : '');
     wrap.innerHTML = `
       <div class="cs-modal-card">
         <div class="cs-modal-header">
-          <h3 id="cs-modal-title" class="cs-modal-title">📷 Upravit kartu</h3>
-          <button type="button" class="btn btn-sm" id="cs-btn-close" aria-label="Zavřít">✕</button>
+          <h3 id="cs-modal-title" class="cs-modal-title">${ico('camera')} Upravit kartu</h3>
+          <button type="button" class="btn btn-sm" id="cs-btn-close" aria-label="Zavřít">${ico('close')}</button>
         </div>
 
         <div class="cs-modal-body">
@@ -109,10 +110,10 @@
               <div class="cs-section">
                 <span class="cs-label">1. Obrázek karty (zmenší se automaticky na ~30 KB)</span>
                 <div class="cs-btn-row">
-                  <button type="button" class="btn btn-sm btn-primary" id="cs-btn-camera">📷 Vyfotit</button>
-                  <button type="button" class="btn btn-sm" id="cs-btn-gallery">🖼 Z galerie</button>
-                  <button type="button" class="btn btn-sm" id="cs-btn-brighten" aria-pressed="false">☀ Zesvětlit</button>
-                  <button type="button" class="btn btn-sm" id="cs-btn-reset-img">↺ Původní</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="cs-btn-camera">${ico('camera')}<span class="ui-btn-lbl">Vyfotit</span></button>
+                  <button type="button" class="btn btn-sm" id="cs-btn-gallery">${ico('folder')}<span class="ui-btn-lbl">Z galerie</span></button>
+                  <button type="button" class="btn btn-sm" id="cs-btn-brighten" aria-pressed="false">${ico('sun')}<span class="ui-btn-lbl">Zesvětlit</span></button>
+                  <button type="button" class="btn btn-sm" id="cs-btn-reset-img">${ico('reset')}<span class="ui-btn-lbl">Původní</span></button>
                 </div>
                 <input type="file" id="cs-file-camera" accept="image/*" capture="environment" class="hidden">
                 <input type="file" id="cs-file-gallery" accept="image/*" class="hidden">
@@ -126,19 +127,19 @@
               <div class="cs-section" id="cs-mode-section">
                 <span class="cs-label">2. Přechod od fotky k symbolu (4stupňový žebřík)</span>
                 <div class="segmented" id="cs-seg-mode">
-                  <button type="button" class="seg-btn" data-cs-mode="photo">📸 Fotka</button>
-                  <button type="button" class="seg-btn" data-cs-mode="bridge">📸+🎨 Můstek</button>
-                  <button type="button" class="seg-btn" data-cs-mode="bridge_reverse">🎨+📸 Obrácený</button>
-                  <button type="button" class="seg-btn" data-cs-mode="svg">🎨 Symbol</button>
+                  <button type="button" class="seg-btn" data-cs-mode="photo">Fotka</button>
+                  <button type="button" class="seg-btn" data-cs-mode="bridge">Můstek</button>
+                  <button type="button" class="seg-btn" data-cs-mode="bridge_reverse">Obrácený</button>
+                  <button type="button" class="seg-btn" data-cs-mode="svg">Symbol</button>
                 </div>
               </div>
 
               <div class="cs-section" id="cs-voice-section">
                 <span class="cs-label">3. Vlastní hlas rodiče (srovná hlasitost automaticky)</span>
                 <div class="cs-btn-row">
-                  <button type="button" class="btn btn-sm btn-sage" id="cs-btn-record">🎙 Nahrát (3·2·1)</button>
-                  <button type="button" class="btn btn-sm" id="cs-btn-play-voice">▶ Přehrát</button>
-                  <button type="button" class="btn btn-sm" id="cs-btn-clear-voice">↺ Hlas aplikace</button>
+                  <button type="button" class="btn btn-sm btn-sage" id="cs-btn-record">${ico('mic')}<span class="ui-btn-lbl">Nahrát (3·2·1)</span></button>
+                  <button type="button" class="btn btn-sm" id="cs-btn-play-voice">${ico('play')}<span class="ui-btn-lbl">Přehrát</span></button>
+                  <button type="button" class="btn btn-sm" id="cs-btn-clear-voice">${ico('reset')}<span class="ui-btn-lbl">Hlas aplikace</span></button>
                 </div>
                 <p class="cs-voice-status" id="cs-voice-status" aria-live="polite"></p>
               </div>
@@ -147,11 +148,11 @@
         </div>
 
         <div class="cs-modal-footer">
-          <button type="button" class="btn btn-sm btn-accent hidden" id="cs-btn-delete-card">🗑 Smazat kartu</button>
+          <button type="button" class="btn btn-sm btn-accent hidden" id="cs-btn-delete-card">${ico('trash')}<span class="ui-btn-lbl">Smazat kartu</span></button>
           <span class="cs-status-msg" id="cs-status-msg" aria-live="polite"></span>
           <div class="action-group">
             <button type="button" class="btn btn-sm" id="cs-btn-cancel">Zrušit</button>
-            <button type="button" class="btn btn-primary" id="cs-btn-save">✓ Uložit kartu</button>
+            <button type="button" class="btn btn-primary" id="cs-btn-save">${ico('check')}<span class="ui-btn-lbl">Uložit kartu</span></button>
           </div>
         </div>
       </div>
@@ -367,7 +368,8 @@
     isRecording = false;
     const recBtn = document.getElementById('cs-btn-record');
     if (recBtn) {
-      recBtn.textContent = '🎙 Nahrát (3·2·1)';
+      if (global.KlidnaIcons) global.KlidnaIcons.setButton(recBtn, 'mic', 'Nahrát (3·2·1)');
+      else recBtn.textContent = 'Nahrát (3·2·1)';
       recBtn.classList.remove('is-recording');
     }
   }
@@ -398,7 +400,7 @@
         if (!isRecording) return;
         if (count > 0) {
           setVoiceStatus(`Připrav se… ${count}`);
-          if (recBtn) recBtn.textContent = `⏳ ${count}…`;
+          if (recBtn) recBtn.textContent = `${count}…`;
           count -= 1;
           recordCountdownTimer = setTimeout(step, 550);
           return;
@@ -435,7 +437,8 @@
       }
       isRecording = false;
       if (recBtn) {
-        recBtn.textContent = '🎙 Nahrát (3·2·1)';
+        if (global.KlidnaIcons) global.KlidnaIcons.setButton(recBtn, 'mic', 'Nahrát (3·2·1)');
+        else recBtn.textContent = 'Nahrát (3·2·1)';
         recBtn.classList.remove('is-recording');
       }
       if (chunks.length === 0) return;
@@ -459,8 +462,11 @@
     };
 
     mediaRecorder.start();
-    if (recBtn) recBtn.textContent = '⏹ Hotovo (mluv!)';
-    setVoiceStatus('🎙 Nahrávám — řekni slovo zřetelně (max. 3,5 s)…');
+    if (recBtn) {
+      if (global.KlidnaIcons) global.KlidnaIcons.setButton(recBtn, 'stop', 'Hotovo (mluv!)');
+      else recBtn.textContent = 'Hotovo (mluv!)';
+    }
+    setVoiceStatus('Nahrávám — řekni slovo zřetelně (max. 3,5 s)…');
     recordStopTimer = setTimeout(() => {
       if (mediaRecorder && mediaRecorder.state === 'recording') {
         mediaRecorder.stop();
@@ -672,9 +678,11 @@
 
     const titleEl = document.getElementById('cs-modal-title');
     if (titleEl) {
-      titleEl.textContent = session.isNew
-        ? '➕ Nová vlastní karta'
-        : `📷 Upravit kartu: „${session.word || 'Karta'}“`;
+      if (global.KlidnaIcons) {
+        global.KlidnaIcons.setButton(titleEl, session.isNew ? 'plus' : 'camera', session.isNew ? 'Nová vlastní karta' : `Upravit kartu: „${session.word || 'Karta'}“`);
+      } else {
+        titleEl.textContent = session.isNew ? 'Nová vlastní karta' : `Upravit kartu: „${session.word || 'Karta'}“`;
+      }
     }
 
     const metaRow = document.getElementById('cs-meta-row');
@@ -699,7 +707,8 @@
 
     const fallbackEl = document.getElementById('cs-svg-fallback');
     if (fallbackEl) {
-      fallbackEl.innerHTML = session.fallbackSvg || '<span class="cs-empty-pic">📷</span>';
+      const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
+      fallbackEl.innerHTML = session.fallbackSvg || `<span class="cs-empty-pic">${camIco}</span>`;
     }
 
     const curMode = session.key ? global.KlidnaMedia.getCardDisplayMode(session.key) : 'bridge';
@@ -711,7 +720,7 @@
       loadImageFromSrc(existingUrl, false);
     } else {
       const hint = document.getElementById('cs-crop-hint');
-      if (hint) hint.textContent = 'Přetáhni fotku sem, nebo klikni na „📷 Vyfotit“ / „🖼 Z galerie“.';
+      if (hint) hint.textContent = 'Přetáhni fotku sem, nebo klikni na „Vyfotit“ / „Z galerie“.';
       syncModeButtons();
       drawCropCanvas();
     }

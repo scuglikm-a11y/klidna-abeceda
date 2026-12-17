@@ -1,12 +1,13 @@
 /* ==========================================================================
-   MODUL: ➕ Jednoduchá matematika (+ a -) — Etapa 3
-   - 3 postupné úrovně:
-     1) 🍎 Počítání obrázků (1–10) s klikatelným počítáním nahlas (1-to-1)
-     2) 🍎+🍎 Sčítání a odčítání s obrázky v Montessori 5-rámečku (Ten-Frame)
-     3) 🔢 Čísla do 5 / 10 / 20 s volitelnými pomocnými tečkami (Fading)
+   MODUL: Jednoduchá matematika (+ a -) — Etapa 5.22 (5 didaktických úrovní)
+   - 5 postupných úrovní nahoře:
+     1) 1 Čísla: Poznej číslo (obtah -> obrázky -> = -> karta) + podrežim Na místa (1:1)
+     2) 2 Obrázky: sčítání a odčítání v Montessori 5-rámečku (+ / − / = + volitelný obtah)
+     3) 3 Korálky: 2patrová Sčítací deska zleva doprava (+ Volný rozklad Rekenrek)
+     4) 4 Dráha: živá číselná dráha s jezdcem (pomalé i rychlé přetahování)
+     5) 5 Z hlavy: čistá rovnice + 2stupňová záchranná síť 💡 Pomoc (Kostky -> Korálky/Dráha)
    - Bezchybové učení pro PAS (0 červených křížků, 0 časovačů, 0 px posun!)
-   - Sdílené TEACCH přesýpací hvězdičky (KlidnaStarGoal) + API startSession()
-     připravené pro Denní plán úkolů (Etapa 3.5).
+   - Sdílené TEACCH přesýpací hvězdičky (KlidnaStarGoal) + API startSession().
    ========================================================================== */
 
 (function (global) {
@@ -73,9 +74,11 @@
         choiceVisual: 'objects',
         showResultVisual: true,
         traceResult: true,
+        traceDepth: 'full',
         useCustomPhotos: true,
         showDotsHint: true,
         numbersHintMode: 'peek',
+        mentalFallback: 'beads',
         visualMode: 'objects',
         mathHints: true,
         lineTwoStep: true,
@@ -96,10 +99,16 @@
     if (!['objects', 'dots', 'number'].includes(st.math.choiceVisual)) st.math.choiceVisual = 'objects';
     if (typeof st.math.showResultVisual !== 'boolean') st.math.showResultVisual = true;
     if (typeof st.math.traceResult !== 'boolean') st.math.traceResult = true;
+    if (!['full', 'result', 'off'].includes(st.math.traceDepth)) {
+      st.math.traceDepth = st.math.traceResult === false ? 'off' : 'full';
+    }
     if (typeof st.math.useCustomPhotos !== 'boolean') st.math.useCustomPhotos = true;
     if (typeof st.math.showDotsHint !== 'boolean') st.math.showDotsHint = true;
     if (!['peek', 'always', 'off'].includes(st.math.numbersHintMode)) {
       st.math.numbersHintMode = st.math.showDotsHint ? 'peek' : 'off';
+    }
+    if (!['beads', 'line', 'dice', 'off'].includes(st.math.mentalFallback)) {
+      st.math.mentalFallback = st.math.numbersHintMode === 'off' ? 'off' : 'beads';
     }
     if (!['objects', 'line', 'beads', 'numbers'].includes(st.math.visualMode)) st.math.visualMode = 'objects';
     if (st.math.level === 'numbers') {
@@ -115,6 +124,73 @@
     if (!['problem', 'explore'].includes(st.math.beadsMode)) st.math.beadsMode = 'problem';
     if (typeof st.math.beadsAutoCheck !== 'boolean') st.math.beadsAutoCheck = (st.math.cardLockMode === 'off');
     return st.math;
+  }
+
+  function getTraceDepth(ms) {
+    const st = ms || getMathState();
+    if (st.traceResult === false && st.traceDepth !== 'result') return 'off';
+    if (['full', 'result', 'off'].includes(st.traceDepth)) return st.traceDepth;
+    return st.traceResult === false ? 'off' : 'full';
+  }
+
+  function getMentalFallback(ms) {
+    const st = ms || getMathState();
+    if (st.numbersHintMode === 'off' && st.mentalFallback === undefined) return 'off';
+    return ['beads', 'line', 'dice', 'off'].includes(st.mentalFallback) ? st.mentalFallback : 'beads';
+  }
+
+  function getActiveTier(ms) {
+    const st = ms || getMathState();
+    if (st.level === 'count' || st.level === 'hands') return '1';
+    if (st.level === 'numbers' || st.visualMode === 'numbers') return '5';
+    if (st.visualMode === 'beads') return '3';
+    if (st.visualMode === 'line') return '4';
+    return '2';
+  }
+
+  function applyMathTier(ms, tier, tier1Sub) {
+    const t = String(tier || '2');
+    if (t === '1') {
+      ms.level = tier1Sub === 'hands' ? 'hands' : (tier1Sub === 'count' ? 'count' : (ms.level === 'hands' ? 'hands' : 'count'));
+      return;
+    }
+    ms.level = 'visual';
+    if (t === '3') ms.visualMode = 'beads';
+    else if (t === '4') ms.visualMode = 'line';
+    else if (t === '5') ms.visualMode = 'numbers';
+    else ms.visualMode = 'objects';
+  }
+
+  function isMentalHelperActive(ms, prob) {
+    const st = ms || getMathState();
+    const p = prob || currentProblem;
+    if (!p || !isNumbersOnlyMode(st, p) || p.mentalHintLevel !== 2) return false;
+    const fb = getMentalFallback(st);
+    return fb === 'beads' || fb === 'line';
+  }
+
+  function isMentalBeadsActive(ms, prob) {
+    const st = ms || getMathState();
+    const p = prob || currentProblem;
+    return Boolean(p && isNumbersOnlyMode(st, p) && p.mentalHintLevel === 2 && getMentalFallback(st) === 'beads');
+  }
+
+  function isMentalLineActive(ms, prob) {
+    const st = ms || getMathState();
+    const p = prob || currentProblem;
+    return Boolean(p && isNumbersOnlyMode(st, p) && p.mentalHintLevel === 2 && getMentalFallback(st) === 'line');
+  }
+
+  function isBeadsInteractive(ms, prob) {
+    const st = ms || getMathState();
+    const p = prob || currentProblem;
+    return isBeadsActive(st, p) || isMentalBeadsActive(st, p);
+  }
+
+  function isLineInteractive(ms, prob) {
+    const st = ms || getMathState();
+    const p = prob || currentProblem;
+    return isNumberLineActive(st, p) || isMentalLineActive(st, p);
   }
 
   function isHintsEnabled(ms) {
@@ -142,6 +218,7 @@
 
   function getNumbersHintMode(ms) {
     const st = ms || getMathState();
+    if (getMentalFallback(st) === 'off') return 'off';
     if (['peek', 'always', 'off'].includes(st.numbersHintMode)) return st.numbersHintMode;
     return st.showDotsHint === false ? 'off' : 'peek';
   }
@@ -165,9 +242,12 @@
     const st = ms || getMathState();
     const p = prob || currentProblem;
     if (!p || p.solved || p.pickedRight || p.readyForChoice) return false;
-    if (getCardLockMode(st) !== 'after') return false;
-    if (p.level === 'count' || p.level === 'hands' || isNumbersOnlyMode(st, p)) return false;
+    if (p.level === 'hands' || isNumbersOnlyMode(st, p)) return false;
     if (isBeadsExplore(st, p)) return false;
+    if (p.level === 'count') {
+      return getCardLockMode(st) === 'after';
+    }
+    if (getCardLockMode(st) !== 'after') return false;
     return isPictureOpMode(st, p) || isNumberLineActive(st, p) || isBeadsActive(st, p);
   }
 
@@ -202,6 +282,7 @@
   function isLineTwoStepEligible(ms, prob) {
     const st = ms || getMathState();
     if (st.lineTwoStep === false || !prob) return false;
+    if (isMentalLineActive(st, prob)) return false;
     if (prob.op !== 'add' && prob.op !== 'sub') return false;
     return prob.lineMin === 0 && Number(prob.a) > 0;
   }
@@ -250,6 +331,7 @@
   function isBeadsTwoStepEligible(ms, prob) {
     const st = ms || getMathState();
     if (st.lineTwoStep === false || st.beadsMode === 'explore' || !prob) return false;
+    if (isMentalBeadsActive(st, prob)) return false;
     return (prob.op === 'add' || prob.op === 'sub') && Number(prob.a) > 0;
   }
 
@@ -257,17 +339,19 @@
     if (!prob) return null;
     const ms = getMathState();
     const cfg = getBeadsConfig(getEffectiveRange(ms));
+    const isMental = isMentalBeadsActive(ms, prob);
     const twoStepOk = isBeadsTwoStepEligible(ms, prob);
+    const expectedMode = isMental ? 'mental-helper' : ms.beadsMode;
     const needInit = forceReset
       || !Array.isArray(prob.beadsLeft)
       || prob.beadsLeft.length !== cfg.rows
       || prob.beadsPerRow !== cfg.perRow
-      || prob.beadsInitMode !== ms.beadsMode
+      || prob.beadsInitMode !== expectedMode
       || !prob.beadsStage;
     if (needInit) {
       let initVal = prob.a;
       let initStage = 'op';
-      if (ms.beadsMode === 'explore') {
+      if (!isMental && ms.beadsMode === 'explore') {
         initVal = cfg.total === 5 ? 3 : (cfg.total === 10 ? 5 : 10);
         initStage = 'op';
       } else if (prob.solved || prob.pickedRight) {
@@ -280,7 +364,7 @@
       prob.beadsPerRow = cfg.perRow;
       prob.beadsTotal = cfg.total;
       prob.beadsLeft = distributeBeadsToRows(initVal, cfg);
-      prob.beadsInitMode = ms.beadsMode;
+      prob.beadsInitMode = expectedMode;
       prob.beadsStage = initStage;
       prob.beadsGateClicks = 0;
       prob.beadsGateNudge = false;
@@ -343,12 +427,13 @@
       prob.lineMoved = false;
       prob.lineWrongCount = 0;
       prob.lineNudgeDir = 0;
-    } else if (!twoStepOk && prob.lineStage === 'build') {
+    } else if (!twoStepOk && (prob.lineStage === 'build' || prob.lineStage === 'gate')) {
       prob.lineStage = 'op';
       prob.linePos = prob.a;
       prob.lineFacingLeft = prob.op === 'sub';
       prob.lineMoved = false;
       prob.lineNudgeDir = 0;
+      prob.lineGateNudge = false;
     }
     if (typeof prob.linePos !== 'number' || prob.linePos < prob.lineMin || prob.linePos > prob.lineMax) {
       prob.linePos = prob.solved ? prob.answer : (prob.lineStage === 'build' ? 0 : prob.a);
@@ -525,6 +610,7 @@
       ? (beadsCfg.total === 5 ? 3 : (beadsCfg.total === 10 ? 5 : 10))
       : (useBeadsTwoStep ? 0 : a);
     const usePicTwoStep = ms.lineTwoStep !== false && (op === 'add' || op === 'sub') && a > 0;
+    const initMentalHint = (getNumbersHintMode(ms) === 'always' && getMentalFallback(ms) !== 'off') ? 1 : 0;
     currentProblem = {
       level: ms.level,
       handsOp,
@@ -539,7 +625,18 @@
       obj,
       solved: false,
       readyForChoice: false,
-      hintRevealed: false,
+      awaitingEquals: false,
+      equalsClicks: 0,
+      equalsNudge: false,
+      countStage: 'count',
+      tracingActive: false,
+      tracedDone: false,
+      traceStage: null,
+      traceDigit: null,
+      tracedA: false,
+      tracedB: false,
+      hintRevealed: initMentalHint >= 1,
+      mentalHintLevel: initMentalHint,
       wrongChoices: new Set(),
       countedOrder: new Map(), // slotKey -> číslo 1..N při klikatelném počítání
       picStage: usePicTwoStep ? 'build' : 'op',
@@ -554,6 +651,8 @@
       lineMoved: false,
       lineWrongCount: 0,
       lineNudgeDir: 0,
+      lineGateClicks: 0,
+      lineGateNudge: false,
       beadsPerRow: beadsCfg.perRow,
       beadsTotal: beadsCfg.total,
       beadsLeft: distributeBeadsToRows(beadsInitVal, beadsCfg),
@@ -568,12 +667,113 @@
     return currentProblem;
   }
 
+  function isSingleNumberCustomMode(ms) {
+    const st = ms || getMathState();
+    return st.level === 'count' || (st.level === 'hands' && st.handsOp === 'fill');
+  }
+
   function applyCustomProblem(rawA, rawOp, rawB, opts) {
     const ms = getMathState();
     const o = opts || {};
-    if (ms.level !== 'visual' && ms.level !== 'numbers') {
-      ms.level = 'visual';
+
+    // Úroveň 1 — Poznej číslo (count) nebo Na místa (hands): vlastní číslo nebo +/- v Na místa
+    if (ms.level === 'count' || ms.level === 'hands') {
+      const isHands = ms.level === 'hands';
+      const handsOp = isHands && ['fill', 'add', 'sub'].includes(ms.handsOp) ? ms.handsOp : 'fill';
+      let a = Math.max(1, Math.min(10, Math.round(Number(rawA) || 1)));
+      let b = 0;
+      let answer = a;
+      if (isHands && (handsOp === 'add' || handsOp === 'sub')) {
+        const effOp = handsOp === 'sub' ? 'sub' : 'add';
+        b = Math.max(1, Math.min(10, Math.round(Number(rawB) || 1)));
+        if (effOp === 'add') {
+          if (a >= 10) a = 9;
+          b = Math.max(1, Math.min(10 - a, b));
+          answer = a + b;
+        } else {
+          if (a < 2) a = 2;
+          b = Math.max(1, Math.min(a - 1, b));
+          answer = a - b;
+        }
+      }
+      const neededMax = Math.max(a, answer);
+      if (neededMax > 5 && ms.range < 10) ms.range = 10;
+      global.KlidnaStorage.save();
+
+      clearLineMilestoneTimer();
+      destroyResultRail();
+      const maxR = getEffectiveRange(ms);
+      const obj = nextObject();
+      const startPlaced = (isHands && handsOp === 'add') ? a : 0;
+      const targetAdds = (isHands && handsOp === 'add') ? b : a;
+      const trayCount = (isHands && handsOp !== 'sub')
+        ? Math.min(maxR + 2, Math.max(targetAdds + 2, 4))
+        : 0;
+      const beadsCfg = getBeadsConfig(maxR);
+      currentProblem = {
+        level: ms.level,
+        handsOp,
+        op: isHands ? 'hands' : 'count',
+        a,
+        b,
+        answer,
+        isCustom: true,
+        choices: isHands ? [] : buildChoices(answer, maxR, getChoiceCount(ms)),
+        placedCount: startPlaced,
+        removedSlots: new Set(),
+        trayTotal: trayCount,
+        obj,
+        solved: false,
+        readyForChoice: false,
+        awaitingEquals: false,
+        equalsClicks: 0,
+        equalsNudge: false,
+        countStage: 'count',
+        tracingActive: false,
+        tracedDone: false,
+        traceStage: null,
+        traceDigit: null,
+        tracedA: false,
+        tracedB: false,
+        hintRevealed: false,
+        mentalHintLevel: 0,
+        wrongChoices: new Set(),
+        countedOrder: new Map(),
+        picStage: 'op',
+        picRemoved: new Set(),
+        picGateClicks: 0,
+        picGateNudge: false,
+        lineMin: 0,
+        lineMax: maxR,
+        lineStage: 'op',
+        linePos: 0,
+        lineFacingLeft: false,
+        lineMoved: false,
+        lineWrongCount: 0,
+        lineNudgeDir: 0,
+        lineGateClicks: 0,
+        lineGateNudge: false,
+        beadsPerRow: beadsCfg.perRow,
+        beadsTotal: beadsCfg.total,
+        beadsLeft: distributeBeadsToRows(0, beadsCfg),
+        beadsInitMode: ms.beadsMode,
+        beadsStage: 'op',
+        beadsGateClicks: 0,
+        beadsGateNudge: false,
+        beadsMoved: false,
+        beadsWrongCount: 0,
+        beadsNudgeDir: 0
+      };
+      customBarOpen = false;
+      renderAll();
+      maybeOpenInitialTrace(currentProblem);
+      if (global.KlidnaModuleDrawer && typeof global.KlidnaModuleDrawer.refresh === 'function') {
+        global.KlidnaModuleDrawer.refresh();
+      }
+      if (o.speak !== false) speakProblemPrompt(currentProblem);
+      return currentProblem;
     }
+
     const op = rawOp === 'sub' ? 'sub' : 'add';
     const allow20 = ms.visualMode !== 'objects';
     const maxCap = allow20 ? 20 : 10;
@@ -606,6 +806,7 @@
     const beadsCfg = getBeadsConfig(maxR);
     const useBeadsTwoStep = ms.lineTwoStep !== false && ms.beadsMode !== 'explore' && a > 0;
     const usePicTwoStep = ms.lineTwoStep !== false && a > 0;
+    const initMentalHint = (getNumbersHintMode(ms) === 'always' && getMentalFallback(ms) !== 'off') ? 1 : 0;
     currentProblem = {
       level: ms.level,
       handsOp: 'fill',
@@ -621,7 +822,18 @@
       obj,
       solved: false,
       readyForChoice: false,
-      hintRevealed: false,
+      awaitingEquals: false,
+      equalsClicks: 0,
+      equalsNudge: false,
+      countStage: 'count',
+      tracingActive: false,
+      tracedDone: false,
+      traceStage: null,
+      traceDigit: null,
+      tracedA: false,
+      tracedB: false,
+      hintRevealed: initMentalHint >= 1,
+      mentalHintLevel: initMentalHint,
       wrongChoices: new Set(),
       countedOrder: new Map(),
       picStage: usePicTwoStep ? 'build' : 'op',
@@ -636,6 +848,8 @@
       lineMoved: false,
       lineWrongCount: 0,
       lineNudgeDir: 0,
+      lineGateClicks: 0,
+      lineGateNudge: false,
       beadsPerRow: beadsCfg.perRow,
       beadsTotal: beadsCfg.total,
       beadsLeft: distributeBeadsToRows(useBeadsTwoStep ? 0 : a, beadsCfg),
@@ -649,6 +863,7 @@
     };
     customBarOpen = false;
     renderAll();
+    maybeOpenInitialTrace(currentProblem);
     if (global.KlidnaModuleDrawer && typeof global.KlidnaModuleDrawer.refresh === 'function') {
       global.KlidnaModuleDrawer.refresh();
     }
@@ -692,7 +907,7 @@
     if (!global.KlidnaAudio || typeof global.KlidnaAudio.prewarmTexts !== 'function') return;
     const nums = [];
     for (let i = 1; i <= 10; i++) nums.push(capitalize(numToWord(i)) + '.');
-    nums.push('Nula.', 'To je správně.', 'Plus.', 'Mínus.', 'Zmáčkni plus.', 'Zmáčkni mínus.', 'Kolik je celkem?', 'Kolik zbývá?');
+    nums.push('Nula.', 'To je správně.', 'Plus.', 'Mínus.', 'Rovná se.');
     global.KlidnaAudio.prewarmTexts(nums, { kind: 'sentence', rate: 0.94 });
   }
 
@@ -722,7 +937,7 @@
         text = `Dej ${formatCountPhrase(prob.a, prob.obj, 'acc')} ${placeWord}.`;
       }
     } else if (prob.op === 'count') {
-      text = 'Kolik je na obrázku?';
+      text = `${capitalize(numToWord(prob.a))}.`;
     } else if (prob.op === 'add') {
       text = `Kolik je ${numToWord(prob.a)} plus ${numToWord(prob.b)}?`;
     } else {
@@ -900,20 +1115,52 @@
     return `${tenHtml}${restHtml}`;
   }
 
+  function getAacHelpVisualHtml() {
+    let fallbackSvg = '';
+    if (Array.isArray(global.WORDS_DATA)) {
+      const found = global.WORDS_DATA.find((w) => w && (w.id === 'core-pomoct' || String(w.slovo || '').toLowerCase() === 'pomoct'));
+      if (found && found.fallbackSvg) fallbackSvg = found.fallbackSvg;
+    }
+    if (!fallbackSvg) {
+      fallbackSvg = '<svg viewBox="0 0 80 80" width="44" height="44" aria-hidden="true">'
+        + '<circle cx="40" cy="40" r="28" fill="#dbe8d9" stroke="#2c3e44" stroke-width="2.4"/>'
+        + '<circle cx="40" cy="40" r="13" fill="#fbfaf8" stroke="#2c3e44" stroke-width="2.4"/>'
+        + '<rect x="36" y="13" width="8" height="14" rx="2" fill="#d99a7e" stroke="#2c3e44" stroke-width="1.8"/>'
+        + '<rect x="36" y="53" width="8" height="14" rx="2" fill="#d99a7e" stroke="#2c3e44" stroke-width="1.8"/>'
+        + '<rect x="13" y="36" width="14" height="8" rx="2" fill="#d99a7e" stroke="#2c3e44" stroke-width="1.8"/>'
+        + '<rect x="53" y="36" width="14" height="8" rx="2" fill="#d99a7e" stroke="#2c3e44" stroke-width="1.8"/>'
+        + '</svg>';
+    }
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.makeWordKey === 'function' && typeof global.KlidnaMedia.renderVisualHtml === 'function') {
+      const key1 = global.KlidnaMedia.makeWordKey('pomoct');
+      if (global.KlidnaMedia.hasImage(key1)) return global.KlidnaMedia.renderVisualHtml(key1, fallbackSvg);
+      const key2 = global.KlidnaMedia.makeWordKey('pomoc');
+      if (global.KlidnaMedia.hasImage(key2)) return global.KlidnaMedia.renderVisualHtml(key2, fallbackSvg);
+    }
+    return fallbackSvg;
+  }
+
   function renderNumbersHintArea(p, ms) {
+    const fallback = getMentalFallback(ms);
     const mode = getNumbersHintMode(ms);
-    if (mode === 'off') return { hidden: true, html: '' };
-    const isShown = mode === 'always' || Boolean(p.hintRevealed);
-    const icoBulb = global.KlidnaIcons ? global.KlidnaIcons.svg('bulb') : '';
+    if (fallback === 'off' || mode === 'off') return { hidden: true, html: '' };
+    const hintLvl = Number(p.mentalHintLevel) || (mode === 'always' || p.hintRevealed ? 1 : 0);
+    const icoClose = global.KlidnaIcons ? global.KlidnaIcons.svg('close') : '✕';
+    const helpSym = getAacHelpVisualHtml();
+    const diceMini = global.KlidnaIcons && typeof global.KlidnaIcons.helperCardSvg === 'function'
+      ? global.KlidnaIcons.helperCardSvg('dice')
+      : '';
     const hintsOn = isHintsEnabled(ms);
 
-    if (!isShown) {
+    if (hintLvl <= 0) {
       return {
         hidden: false,
         html: `
           <div class="math-dice-stage is-collapsed">
-            <button type="button" class="btn btn-sm math-peek-btn" id="btn-math-peek-hint" data-math-peek-hint="1" aria-expanded="false">
-              ${icoBulb}<span class="ui-btn-lbl">Ukaž kostky</span>
+            <button type="button" class="math-help-visual-card" id="btn-math-peek-hint" data-math-peek-hint="1" data-math-hint-level="1" aria-expanded="false" aria-label="Pomoc — ukázat kostky">
+              <span class="math-help-aac-slot" aria-hidden="true">${helpSym}</span>
+              <span class="math-help-arrow" aria-hidden="true">→</span>
+              <span class="math-help-preview-slot" aria-hidden="true">${diceMini}</span>
             </button>
           </div>
         `
@@ -922,8 +1169,21 @@
 
     const roleA = hintsOn ? 'is-role-a' : '';
     const roleB = hintsOn ? 'is-role-b' : '';
+    const helperPreviewSvg = (fallback === 'beads' || fallback === 'line') && global.KlidnaIcons && typeof global.KlidnaIcons.helperCardSvg === 'function'
+      ? global.KlidnaIcons.helperCardSvg(fallback)
+      : '';
+    const nextHelperBtn = (fallback === 'beads' || fallback === 'line')
+      ? `<button type="button" class="math-help-visual-card is-escalate" id="btn-math-hint-helper" data-math-hint-level="2" aria-label="${fallback === 'beads' ? 'Pomoc — otevřít korálky' : 'Pomoc — otevřít číselnou dráhu'}">
+           <span class="math-help-aac-slot is-sm" aria-hidden="true">${helpSym}</span>
+           <span class="math-help-arrow" aria-hidden="true">→</span>
+           <span class="math-help-preview-slot is-wide" aria-hidden="true">${helperPreviewSvg}</span>
+         </button>`
+      : '';
     const hideBtnHtml = mode === 'peek'
-      ? `<button type="button" class="btn btn-sm math-peek-hide-btn" data-math-peek-hint="0" aria-label="Schovat kostky">Schovat</button>`
+      ? `<button type="button" class="btn btn-sm math-peek-hide-btn" data-math-peek-hint="0" data-math-hint-level="0" aria-label="Schovat pomoc" title="Schovat pomoc">${icoClose}</button>`
+      : '';
+    const actionsRow = (nextHelperBtn || hideBtnHtml)
+      ? `<div class="math-dice-actions-row">${nextHelperBtn}${hideBtnHtml}</div>`
       : '';
 
     if (p.op === 'add') {
@@ -941,7 +1201,7 @@
                 <span class="math-die-val">${p.b}</span>
               </button>
             </div>
-            ${hideBtnHtml}
+            ${actionsRow}
           </div>
         `
       };
@@ -957,7 +1217,7 @@
               <span class="math-die-val">${p.a} − ${p.b}</span>
             </button>
           </div>
-          ${hideBtnHtml}
+          ${actionsRow}
         </div>
       `
     };
@@ -1024,18 +1284,18 @@
       ? global.KlidnaIcons.riderSvg(riderId)
       : '<span class="math-nline-dot-fallback"></span>';
 
-    // 0) Krokový štítek pro 2krokový režim (čistý, jedním pohledem jasné, co se teď staví)
+    // 0) Krokový štítek pro 2krokový režim (čisté matematické symboly bez textových povelů)
+    const isMentalHelper = isMentalLineActive(ms, prob);
+    const inGateStage = !isMentalHelper && prob.lineStage === 'gate' && !revealed;
     const isMilestone = Boolean(prob.lineMilestoneActive && inBuildStage);
     let stepBannerHtml = '';
-    if (prob.lineMin === 0 && ms.lineTwoStep !== false && !revealed && (hintsOn || isMilestone)) {
-      if (isMilestone) {
-        const nextAct = isSub ? `Teď uber <strong>${prob.b}</strong>` : `Teď přidej <strong>+${prob.b}</strong>`;
-        stepBannerHtml = `<div class="math-nline-step-pill is-step-milestone">✓ Máš <strong>${prob.a}</strong>! ${nextAct}</div>`;
+    if (!isMentalHelper && prob.lineMin === 0 && ms.lineTwoStep !== false && !revealed && (hintsOn || isMilestone || inGateStage)) {
+      if (isMilestone || inGateStage) {
+        stepBannerHtml = `<div class="math-nline-step-pill is-step-milestone"><strong>${prob.a}</strong> ${isSub ? '−' : '+'}</div>`;
       } else if (inBuildStage) {
-        stepBannerHtml = `<div class="math-nline-step-pill is-step-a">1. krok: Dojeď od 0 na <strong>${prob.a}</strong></div>`;
+        stepBannerHtml = `<div class="math-nline-step-pill is-step-a">0 → <strong>${prob.a}</strong></div>`;
       } else {
-        const verbTxt = isSub ? `Uber <strong>−${prob.b}</strong>` : `Přidej <strong>+${prob.b}</strong>`;
-        stepBannerHtml = `<div class="math-nline-step-pill is-step-b">2. krok: ${verbTxt}</div>`;
+        stepBannerHtml = `<div class="math-nline-step-pill is-step-b">${isSub ? `−<strong>${prob.b}</strong>` : `+<strong>${prob.b}</strong>`}</div>`;
       }
     }
 
@@ -1194,7 +1454,8 @@
 
   function renderBeadsHtml(prob, ms) {
     const cfg = ensureProblemBeadsState(prob, false);
-    const isExplore = ms.beadsMode === 'explore';
+    const isMentalHelper = isMentalBeadsActive(ms, prob);
+    const isExplore = !isMentalHelper && ms.beadsMode === 'explore';
     const hintsOn = isHintsEnabled(ms);
     const useRoleColors = !isExplore && hintsOn && (prob.op === 'add' || prob.op === 'sub');
     const leftTotal = getBeadsLeftTotal(prob);
@@ -1390,26 +1651,32 @@
 
     const freeToTotal = Math.max(0, cfg.total - leftTotal);
     const supplyLbl = inBuild
-      ? `1. krok: Dej ${prob.a} modrých korálků dolů:`
+      ? `${leftTotal} / ${prob.a}`
       : (inGate
-        ? `Máš ${prob.a}! Teď zmáčkni tlačítko ${prob.op === 'sub' ? 'mínus (−)' : 'plus (+)'} níže:`
+        ? `${prob.a} ${prob.op === 'sub' ? '−' : '+'}`
         : (prob.op === 'sub'
-          ? `Odložené korálky nahoře (${supplyCount}):`
-          : `Zásobník korálků — klepni nebo stáhni dolů:`));
+          ? `Odložené (${supplyCount})`
+          : `Zásobník (${supplyCount})`));
     const resultLbl = revealed
-      ? `Hotovo! Ve výsledku: ${leftTotal} (do ${cfg.total} zbývá ${freeToTotal})`
+      ? `Výsledek: ${leftTotal}`
       : (inBuild
-        ? `Výsledek zleva doprava (${leftTotal} z ${prob.a}):`
-        : `Výsledek zleva doprava (${leftTotal} z ${cfg.total}):`);
+        ? `Výsledek (${leftTotal} / ${prob.a})`
+        : `Výsledek (${leftTotal} / ${cfg.total})`);
 
-    return `
-      <div class="math-beads-stage math-beads-tray-stage is-stage-${stage}${useRoleColors ? ' has-role-colors' : ''}${revealed ? ' is-solved' : ''}${nudgeCls}" id="math-beads-stage">
+    const submodeRowHtml = isMentalHelper
+      ? ''
+      : `
         <div class="math-beads-submode-row parent-only-ui">
           <div class="segmented" id="math-beads-mode-seg" aria-label="Režim posuvných korálků">
             <button type="button" class="seg-btn" data-beads-mode="problem" aria-pressed="true">${icoTarget}<span class="ui-btn-lbl">Příklady (+ / −)</span></button>
             <button type="button" class="seg-btn" data-beads-mode="explore" aria-pressed="false">${icoExplore}<span class="ui-btn-lbl">Volný rozklad</span></button>
           </div>
         </div>
+      `;
+
+    return `
+      <div class="math-beads-stage math-beads-tray-stage is-stage-${stage}${useRoleColors ? ' has-role-colors' : ''}${revealed ? ' is-solved' : ''}${nudgeCls}" id="math-beads-stage">
+        ${submodeRowHtml}
         <div class="math-beads-header">
           <span class="math-beads-pill is-left-cnt${revealed ? ' is-solved' : ''}">Ve výsledku: <strong>${leftTotal}</strong></span>
           <span class="math-beads-pill is-rest-cnt">Do ${cfg.total} zbývá: <strong>${freeToTotal}</strong></span>
@@ -1437,7 +1704,29 @@
     const ms = getMathState();
     const p = currentProblem;
 
-    // 🧮 Posuvné korálky Rekenrek (Etapa 5.15) — Úroveň 2 (Obrázky) i Úroveň 3 (Čísla)
+    // Úroveň 5 (Z hlavy) s rozbalenou 2. úrovní záchranné pomoci (Korálky nebo Dráha pro tento 1 příklad)
+    if (isMentalHelperActive(ms, p)) {
+      const fb = getMentalFallback(ms);
+      const helpSym = getAacHelpVisualHtml();
+      const icoClose = global.KlidnaIcons ? global.KlidnaIcons.svg('close') : '✕';
+      const headerHtml = `
+        <div class="math-mental-helper-bar">
+          <span class="math-mental-helper-lbl"><span class="math-help-aac-slot is-xs" aria-hidden="true">${helpSym}</span></span>
+          <button type="button" class="btn btn-sm math-peek-hide-btn" data-math-hint-level="0" aria-label="Schovat pomoc" title="Schovat pomoc">${icoClose}</button>
+        </div>
+      `;
+      area.classList.remove('hidden', 'is-compact', 'is-beads', 'is-number-line');
+      if (fb === 'beads') {
+        area.classList.add('is-beads');
+        area.innerHTML = `<div class="math-mental-helper-wrap">${headerHtml}${renderBeadsHtml(p, ms)}</div>`;
+      } else {
+        area.classList.add('is-number-line');
+        area.innerHTML = `<div class="math-mental-helper-wrap">${headerHtml}${renderNumberLineHtml(p, ms)}</div>`;
+      }
+      return;
+    }
+
+    // Úroveň 3: Posuvné korálky Rekenrek
     if (isBeadsActive(ms, p)) {
       area.classList.remove('hidden', 'is-compact', 'is-number-line');
       area.classList.add('is-beads');
@@ -1446,7 +1735,7 @@
     }
     area.classList.remove('is-beads');
 
-    // 🛣 Živá číselná dráha (Etapa 5.14) — Úroveň 2 (Obrázky) i Úroveň 3 (Čísla)
+    // Úroveň 4: Živá číselná dráha
     if (isNumberLineActive(ms, p)) {
       area.classList.remove('hidden', 'is-compact');
       area.classList.add('is-number-line');
@@ -1455,6 +1744,7 @@
     }
     area.classList.remove('is-number-line');
 
+    // Úroveň 5: Z hlavy (čistá rovnice + 💡 Pomoc -> subitizing kostky -> záchranná pomůcka)
     if (isNumbersOnlyMode(ms, p)) {
       const res = renderNumbersHintArea(p, ms);
       if (res.hidden) {
@@ -1576,18 +1866,27 @@
       return;
     }
 
-    const touchHintHtml = (p.countedOrder.size === 0 && !p.solved)
-      ? '<div class="math-touch-cue-hint">👆 Ťukej nebo přejížděj prstem přes obrázky</div>'
+    const touchHintHtml = (p.countedOrder.size === 0 && !p.solved && p.countStage !== 'trace')
+      ? '<div class="math-touch-cue-hint">Ťukej nebo přejížděj prstem přes obrázky</div>'
       : '';
 
     const hintsOn = isHintsEnabled(ms);
     if (p.level === 'count') {
-      area.innerHTML = `
-        <div class="math-group-box">
-          ${renderCountableItems(p.a, 'c', null, visual, true, '')}
-        </div>
-        ${touchHintHtml}
-      `;
+      if (p.countStage === 'trace' && !p.solved) {
+        area.innerHTML = `
+          <div class="math-group-box math-count-preview-box${hintsOn ? ' is-role-a' : ''}">
+            <span class="math-count-preview-pic" aria-hidden="true">${visual}</span>
+            <span class="math-count-preview-text">${p.a}</span>
+          </div>
+        `;
+      } else {
+        area.innerHTML = `
+          <div class="math-group-box${hintsOn ? ' is-role-a' : ''}">
+            ${renderCountableItems(p.a, 'c', null, visual, true, hintsOn ? 'is-role-a' : '')}
+          </div>
+          ${touchHintHtml}
+        `;
+      }
     } else if (p.op === 'add') {
       ensureProblemPictureState(p, false);
       const rightWaiting = !p.solved && (p.picStage === 'build' || p.picStage === 'gate');
@@ -1603,17 +1902,17 @@
         ${touchHintHtml}
       `;
     } else {
-      // Interaktivní 3taktové odčítání (Etapa 5.20): nejdřív všech „a“ živých -> klik na [ − ] -> klikem odebrat „b“ pryč!
+      // Interaktivní 3taktové odčítání: všech „a“ živých -> [ − ] -> klikem odebrat „b“ pryč!
       ensureProblemPictureState(p, false);
       const remSet = p.picRemoved instanceof Set ? p.picRemoved : new Set();
       const inSubOp = !p.solved && p.picStage === 'op' && remSet.size < p.b;
       const capText = p.picStage === 'build' && !p.solved
-        ? `Spočítej všech ${p.a}`
+        ? `${p.a}`
         : (p.picStage === 'gate' && !p.solved
-          ? `Máš ${p.a} — zmáčkni dole mínus (−)`
+          ? `${p.a} −`
           : (remSet.size < p.b
-            ? `Dej pryč ${p.b} (odebráno ${remSet.size}/${p.b})`
-            : `Zbývá ${p.a - remSet.size} (ubylo ${remSet.size})`));
+            ? `− ${remSet.size} / ${p.b}`
+            : `${p.a - remSet.size}`));
       area.innerHTML = `
         <div class="math-group-box${hintsOn ? ' is-role-a' : ''}">
           ${renderCountableItems(p.a, 's', null, visual, true, hintsOn ? 'is-role-a' : '', { removedSet: remSet, subRemovePhase: inSubOp })}
@@ -1728,9 +2027,19 @@
         `;
       }
     } else if (p.op === 'count') {
+      const hintsOn = isHintsEnabled(ms);
+      const isTracingCount = Boolean(p.tracingActive && p.traceStage === 'count');
+      const eqBtnHtml = (!revealed && p.awaitingEquals)
+        ? `<button type="button" class="math-eq-op-btn is-gate-active is-op-equals${p.equalsNudge ? ' is-gate-nudge' : ''}" id="btn-math-eq-equals" data-math-equals="1" aria-label="Zmáčkni rovná se"><span class="math-eq-op-sign" aria-hidden="true">=</span></button>`
+        : '<span>=</span>';
+      const slotReadyCls = (!revealed && p.readyForChoice) ? ' is-ready-choice' : '';
+      const aCls = hintsOn
+        ? `math-eq-role-a${isTracingCount ? ' is-active-step is-tracing-now' : (p.countStage === 'count' && !revealed ? ' is-active-step' : '')}`
+        : `${isTracingCount ? 'is-tracing-now' : ''}`;
       eq.innerHTML = `
-        <span class="math-prompt-text">Kolik jich je?</span>
-        <span class="${slotCls}">${slotVal}</span>${resultVis}
+        <span class="${aCls}">${p.a}</span>
+        ${eqBtnHtml}
+        <span class="${slotCls}${slotReadyCls}">${slotVal}</span>${resultVis}
       `;
     } else {
       const sign = p.op === 'add' ? '+' : '−';
@@ -1738,39 +2047,49 @@
       const inLine = isNumberLineActive(ms, p);
       const inBeads = isBeadsActive(ms, p) && ms.beadsMode !== 'explore';
       const inPic = isPictureOpMode(ms, p);
+      const isTracingA = Boolean(p.tracingActive && p.traceStage === 'a');
+      const isTracingB = Boolean(p.tracingActive && p.traceStage === 'b');
       const inBuild = !revealed && (
-        (inLine && p.lineStage === 'build')
+        isTracingA
+        || (inLine && p.lineStage === 'build')
         || (inBeads && p.beadsStage === 'build')
         || (inPic && p.picStage === 'build')
       );
-      const inAnyGate = !revealed && (
+      const inAnyGate = !revealed && !p.tracingActive && (
         (inBeads && p.beadsStage === 'gate')
         || (inPic && p.picStage === 'gate')
+        || (inLine && p.lineStage === 'gate')
       );
-      const gateNudge = Boolean((inBeads && p.beadsGateNudge) || (inPic && p.picGateNudge));
-      const inSecondStep = !revealed && !p.readyForChoice && (
-        (inLine && p.lineStage === 'op' && ms.lineTwoStep !== false && p.lineMin === 0)
+      const gateNudge = Boolean((inBeads && p.beadsGateNudge) || (inPic && p.picGateNudge) || (inLine && p.lineGateNudge));
+      const inSecondStep = !revealed && !p.readyForChoice && !p.awaitingEquals && (
+        isTracingB
+        || (inLine && p.lineStage === 'op' && ms.lineTwoStep !== false && p.lineMin === 0)
         || (inBeads && p.beadsStage === 'op' && ms.lineTwoStep !== false)
         || (inPic && p.picStage === 'op' && ms.lineTwoStep !== false)
       );
       const opHtml = inAnyGate
         ? `<button type="button" class="math-eq-op-btn is-gate-active is-op-${p.op}${gateNudge ? ' is-gate-nudge' : ''}" id="btn-math-eq-gate" data-math-gate="1" data-beads-gate="1" aria-label="Zmáčkni ${p.op === 'sub' ? 'mínus' : 'plus'}"><span class="math-eq-op-sign" aria-hidden="true">${sign}</span></button>`
         : `<span class="${hintsOn ? 'math-eq-role-op' : ''}">${sign}</span>`;
+      const eqHtml = (!revealed && !p.tracingActive && p.awaitingEquals)
+        ? `<button type="button" class="math-eq-op-btn is-gate-active is-op-equals${p.equalsNudge ? ' is-gate-nudge' : ''}" id="btn-math-eq-equals" data-math-equals="1" aria-label="Zmáčkni rovná se"><span class="math-eq-op-sign" aria-hidden="true">=</span></button>`
+        : '<span>=</span>';
       const slotReadyCls = (!revealed && p.readyForChoice) ? ' is-ready-choice' : '';
+      const aTraceCls = isTracingA ? ' is-tracing-now' : '';
+      const bTraceCls = isTracingB ? ' is-tracing-now' : '';
       if (hintsOn) {
         eq.innerHTML = `
-          <span class="math-eq-role-a${inBuild ? ' is-active-step' : ''}">${p.a}</span>
+          <span class="math-eq-role-a${inBuild ? ' is-active-step' : ''}${aTraceCls}">${p.a}</span>
           ${opHtml}
-          <span class="math-eq-role-b${inSecondStep ? ' is-active-step' : ''}">${p.b}</span>
-          <span>=</span>
+          <span class="math-eq-role-b${inSecondStep ? ' is-active-step' : ''}${bTraceCls}">${p.b}</span>
+          ${eqHtml}
           <span class="${slotCls}${slotReadyCls}">${slotVal}</span>${resultVis}
         `;
       } else {
         eq.innerHTML = `
-          <span>${p.a}</span>
+          <span class="${aTraceCls.trim()}">${p.a}</span>
           ${opHtml}
-          <span>${p.b}</span>
-          <span>=</span>
+          <span class="${bTraceCls.trim()}">${p.b}</span>
+          ${eqHtml}
           <span class="${slotCls}${slotReadyCls}">${slotVal}</span>${resultVis}
         `;
       }
@@ -1784,15 +2103,36 @@
     resultRailInstance = null;
   }
 
-  function shouldTraceResult(prob) {
-    const ms = getMathState();
-    if (ms.traceResult === false) return false;
-    if (!prob || prob.level === 'hands') return false;
-    if (!Number.isInteger(prob.answer) || prob.answer < 0 || prob.answer > 9) return false;
+  function shouldTraceDigitNow(n) {
+    if (!Number.isInteger(n) || n < 0 || n > 9) return false;
     if (!global.KlidnaRailCanvas || typeof global.KlidnaRailCanvas.create !== 'function') return false;
     const box = document.getElementById('math-trace-box');
     const canvas = document.getElementById('math-trace-canvas');
     return Boolean(box && canvas);
+  }
+
+  function shouldTraceInputDigit(ms, prob, which) {
+    const st = ms || getMathState();
+    const p = prob || currentProblem;
+    if (!p || p.solved) return false;
+    const depth = getTraceDepth(st);
+    if (depth === 'off') return false;
+    if (which === 'count') {
+      return p.level === 'count' && shouldTraceDigitNow(p.a);
+    }
+    if (depth !== 'full') return false;
+    if (p.level !== 'visual' || isNumbersOnlyMode(st, p) || isBeadsExplore(st, p)) return false;
+    if (st.lineTwoStep === false) return false;
+    const val = which === 'a' ? p.a : p.b;
+    return shouldTraceDigitNow(val);
+  }
+
+  function shouldTraceResult(prob) {
+    const ms = getMathState();
+    if (getTraceDepth(ms) === 'off') return false;
+    if (!prob || prob.level === 'hands' || prob.level === 'count') return false;
+    if (isBeadsExplore(ms, prob)) return false;
+    return shouldTraceDigitNow(prob.answer);
   }
 
   function renderChoices() {
@@ -1809,13 +2149,14 @@
     if (p.tracingActive || p.tracedDone) {
       grid.classList.add('hidden');
       if (traceBox) {
-        traceBox.classList.remove('hidden');
+        const stage = p.traceStage || 'result';
+        const digitShown = p.tracedDone ? p.answer : (p.traceDigit !== null && p.traceDigit !== undefined ? p.traceDigit : p.answer);
+        traceBox.classList.remove('hidden', 'is-trace-role-a', 'is-trace-role-b', 'is-trace-role-result', 'is-trace-role-count');
+        traceBox.classList.add(`is-trace-role-${stage}`);
         traceBox.classList.toggle('is-traced-done', Boolean(p.tracedDone));
         const promptEl = document.getElementById('math-trace-prompt');
         if (promptEl) {
-          promptEl.textContent = p.tracedDone
-            ? `⭐ Skvělé! Číslo ${p.answer} je obtažené:`
-            : `✏️ Obtáhni číslo ${p.answer} prstem:`;
+          promptEl.textContent = p.tracedDone ? `${digitShown} ✓` : `${digitShown}`;
         }
         const demoBtn = document.getElementById('btn-math-trace-demo');
         if (demoBtn) demoBtn.classList.toggle('hidden', Boolean(p.tracedDone));
@@ -1824,7 +2165,7 @@
     }
     if (traceBox) {
       traceBox.classList.add('hidden');
-      traceBox.classList.remove('is-traced-done');
+      traceBox.classList.remove('is-traced-done', 'is-trace-role-a', 'is-trace-role-b', 'is-trace-role-result', 'is-trace-role-count');
     }
     const ms = getMathState();
     // V režimu „Bez karet (jen pomůcka)“ pro Dráhu/Korálky nebo v Korálky „Volný rozklad“ spodní karty skryjeme
@@ -1887,21 +2228,27 @@
     statusBar.classList.toggle('is-success', p.solved);
 
     if (isLessonDone) {
+      const starIco = global.KlidnaIcons ? global.KlidnaIcons.svg('star') : '';
+      const resetIco = global.KlidnaIcons ? global.KlidnaIcons.svg('reset') : '';
       statusBar.innerHTML = `
-        <span>⭐ Výborně! Celá lekce splněna (${goal}/${goal})</span>
-        <button type="button" class="btn btn-sm btn-primary" data-math-action="new-series">↺ Nová série</button>
+        <span>${starIco} Výborně! Celá lekce splněna (${goal}/${goal})</span>
+        <button type="button" class="btn btn-sm btn-primary" data-math-action="new-series">${resetIco}<span class="ui-btn-lbl">Nová série</span></button>
       `;
     } else if (p.solved) {
+      const starIco = global.KlidnaIcons ? global.KlidnaIcons.svg('star') : '';
       const nextIco = global.KlidnaIcons ? global.KlidnaIcons.svg('next') : '▶';
       const replayTxt = (isNumberLineActive(ms, p) || isBeadsActive(ms, p) || p.level === 'count' || p.level === 'visual')
         ? ' — můžeš si projet ještě jednou'
         : '';
       statusBar.innerHTML = `
-        <span>⭐ ${sessionSolved}/${goal} — Správně!${replayTxt}</span>
-        <button type="button" class="btn btn-sm btn-primary" data-math-action="next">Další příklad ${nextIco}</button>
+        <span>${starIco} ${sessionSolved}/${goal} — Správně!${replayTxt}</span>
+        <button type="button" class="btn btn-sm btn-primary" data-math-action="next"><span class="ui-btn-lbl">Další příklad</span>${nextIco}</button>
       `;
     } else if (p.tracingActive) {
-      statusBar.innerHTML = `<span>✏️ Výborně! Teď obtáhni číslo <strong>${p.answer}</strong> prstem.</span>`;
+      const numVal = p.traceDigit !== null && p.traceDigit !== undefined ? p.traceDigit : p.answer;
+      statusBar.innerHTML = `<span><strong>${numVal}</strong></span>`;
+    } else if (p.awaitingEquals) {
+      statusBar.innerHTML = `<span><strong>=</strong></span>`;
     } else if (isBeadsActive(ms, p) && p.beadsNudgeDir) {
       const dirTip = p.beadsNudgeDir > 0
         ? 'Přidej ještě korálek dolů do výsledku.'
@@ -1912,139 +2259,152 @@
         ? 'Zkus dojet ještě kousek doprava.'
         : 'Zkus couvnout kousek doleva.';
       if (p.lineStage === 'build') {
-        dirTip = `Dojeď nejdřív na modrou ${p.a}.`;
+        dirTip = `0 → ${p.a}`;
       }
       statusBar.innerHTML = `<span>${dirTip}</span>`;
     } else if (p.wrongChoices.size > 0) {
-      const tip = isBeadsActive(ms, p)
-        ? 'Zkus si příklad poskládat na korálcích a vyber jiné číslo.'
-        : (isNumberLineActive(ms, p)
-          ? 'Zkus si skoky projet prstem na dráze a vyber jiné číslo.'
-          : (isNumbersOnlyMode(ms, p)
-            ? 'Zkus v klidu jiné číslo.'
-            : 'Zkus jiné číslo — můžeš si obrázky spočítat prstem.'));
-      statusBar.innerHTML = `<span>${tip}</span>`;
+      statusBar.innerHTML = `<span>Zkus v klidu jiné číslo.</span>`;
     } else if (p.readyForChoice && shouldUseCards(ms, p)) {
-      statusBar.innerHTML = `<span>✨ Výborně! Teď vyber správné číslo dole.</span>`;
+      statusBar.innerHTML = `<span>?</span>`;
     } else {
-      let hint = 'Klepni na obrázky pro počítání nahlas, pak vyber číslo.';
+      let hint = '';
       if (isBeadsActive(ms, p)) {
-        const useCards = shouldUseCards(ms, p);
         const leftNow = getBeadsLeftTotal(p);
         if (p.beadsStage === 'build') {
-          const remA = Math.max(0, p.a - leftNow);
-          const swA = remA === 1 ? 'korálek' : (remA <= 4 ? 'korálky' : 'korálků');
-          hint = `1. krok: Dej dolů ${p.a} modrých (zbývá ${remA} ${swA}).`;
+          hint = `${leftNow} / ${p.a}`;
         } else if (p.beadsStage === 'gate') {
-          hint = p.op === 'sub'
-            ? `Máš ${p.a}! Teď zmáčkni tlačítko mínus (−) v rovnici dole.`
-            : `Máš ${p.a}! Teď zmáčkni tlačítko plus (+) v rovnici dole.`;
+          hint = `${p.a} ${p.op === 'sub' ? '−' : '+'}`;
         } else {
-          const rem = Math.abs(p.answer - leftNow);
-          const stepWord = rem === 1 ? 'korálek' : (rem <= 4 ? 'korálky' : 'korálků');
-          if (leftNow < p.answer) {
-            hint = useCards
-              ? `Přidej dolů ještě ${rem} ${stepWord} a pak vyber číslo dole.`
-              : `Ve výsledku máš ${leftNow} — klepni na korálek nahoře nebo ho stáhni dolů (ještě ${rem}).`;
-          } else if (leftNow > p.answer) {
-            hint = useCards
-              ? `Vrať ${rem} ${stepWord} nahoru a pak vyber číslo dole.`
-              : `Ve výsledku máš ${leftNow} — vrať ${rem} ${stepWord} nahoru do zásobníku.`;
-          } else {
-            hint = 'Máš správný počet — vyber číslo dole.';
-          }
+          hint = `${leftNow}`;
         }
       } else if (isNumberLineActive(ms, p)) {
-        const useCards = shouldUseCards(ms, p);
-        const stepWord = p.b === 1 ? 'krok' : (p.b <= 4 ? 'kroky' : 'kroků');
-        if (p.lineMilestoneActive) {
-          hint = `✓ Skvělé, máš ${p.a}! Teď ${p.op === 'sub' ? 'uber' : 'přidej'} ${p.b}.`;
+        if (p.lineMilestoneActive || p.lineStage === 'gate') {
+          hint = `${p.a} ${p.op === 'sub' ? '−' : '+'}`;
         } else if (p.lineStage === 'build') {
-          hint = `1. krok: Táhni jezdce z 0 na modrou ${p.a}.`;
-        } else if (p.op === 'add') {
-          hint = useCards
-            ? `Táhni jezdce z ${p.a} doprava o ${p.b} ${stepWord} a pak vyber číslo dole.`
-            : `Táhni jezdce z ${p.a} doprava o ${p.b} ${stepWord} a pusť prst na výsledku.`;
+          hint = `0 → ${p.a}`;
         } else {
-          hint = useCards
-            ? `Uber z ${p.a} doleva o ${p.b} ${stepWord} a pak vyber číslo dole.`
-            : `Uber z ${p.a} doleva o ${p.b} ${stepWord} a pusť prst na výsledku.`;
+          hint = `${p.a} ${p.op === 'sub' ? '−' : '+'} ${p.b}`;
         }
       } else if (isPictureOpMode(ms, p)) {
         if (p.picStage === 'build') {
-          hint = p.op === 'sub'
-            ? `1. krok: Spočítej prstem všech ${p.a} obrázků.`
-            : `1. krok: Spočítej prstem prvních ${p.a} modrých obrázků.`;
+          hint = `${p.countedOrder.size} / ${p.a}`;
         } else if (p.picStage === 'gate') {
-          hint = p.op === 'sub'
-            ? `Máš ${p.a}! Teď zmáčkni tlačítko mínus (−) v rovnici.`
-            : `Máš ${p.a}! Teď zmáčkni tlačítko plus (+) v rovnici.`;
+          hint = `${p.a} ${p.op === 'sub' ? '−' : '+'}`;
         } else if (p.op === 'sub') {
           const remCnt = p.picRemoved instanceof Set ? p.picRemoved.size : 0;
-          const leftToRemove = Math.max(0, p.b - remCnt);
-          hint = leftToRemove > 0
-            ? `Klepnutím dej pryč ještě ${leftToRemove} (${remCnt}/${p.b}).`
-            : 'Výborně! Teď vyber dole, kolik zbývá.';
+          hint = `− ${remCnt} / ${p.b}`;
         } else {
-          hint = `Spočítej ještě ${p.b} jantarových obrázků vpravo a pak vyber číslo dole.`;
+          hint = `${p.countedOrder.size}`;
         }
+      } else if (p.level === 'count') {
+        hint = `${p.countedOrder.size} / ${p.a}`;
       } else if (p.level === 'hands') {
         if (p.handsOp === 'add') {
           const added = Math.max(0, p.placedCount - p.a);
-          hint = `Máš ${p.a} — přidej ještě ${p.b} (${added}/${p.b}).`;
+          hint = `${p.a} + ${added} / ${p.b}`;
         } else if (p.handsOp === 'sub') {
           const rem = p.removedSlots ? p.removedSlots.size : 0;
-          hint = `Máš ${p.a} — dej pryč ${p.b} (${rem}/${p.b}).`;
+          hint = `${p.a} − ${rem} / ${p.b}`;
         } else {
-          hint = `Klepni na obrázek dole nebo ho přetáhni na volné místo (${p.placedCount}/${p.a}).`;
+          hint = `${p.placedCount} / ${p.a}`;
         }
       } else if (isNumbersOnlyMode(ms, p)) {
-        hint = 'Vyber správný výsledek.';
+        hint = `${p.a} ${p.op === 'sub' ? '−' : '+'} ${p.b} = ?`;
       }
-      statusBar.innerHTML = `<span>${hint}</span>`;
+      statusBar.innerHTML = hint ? `<span>${hint}</span>` : '';
     }
   }
 
   function normalizeCustomDraft() {
     const ms = getMathState();
-    const maxCap = ms.visualMode !== 'objects' ? 20 : 10;
-    const op = customDraft.op === 'sub' ? 'sub' : 'add';
+    if (isSingleNumberCustomMode(ms)) {
+      const a = Math.max(1, Math.min(10, Math.round(Number(customDraft.a) || 1)));
+      customDraft = { a, op: 'add', b: 0 };
+      return customDraft;
+    }
+    const maxCap = (ms.level === 'visual' && ms.visualMode !== 'objects') ? 20 : 10;
+    const op = ms.level === 'hands'
+      ? (ms.handsOp === 'sub' ? 'sub' : 'add')
+      : (customDraft.op === 'sub' ? 'sub' : 'add');
     let a = Math.max(1, Math.min(maxCap, Math.round(Number(customDraft.a) || 1)));
     let b = Math.max(1, Math.min(maxCap, Math.round(Number(customDraft.b) || 1)));
     if (op === 'add') {
       if (a >= maxCap) a = maxCap - 1;
       b = Math.max(1, Math.min(maxCap - a, b));
     } else {
-      b = Math.max(1, Math.min(a, b));
+      if (ms.level === 'hands' && a < 2) a = 2;
+      b = Math.max(1, Math.min(ms.level === 'hands' ? a - 1 : a, b));
     }
     customDraft = { a, op, b };
     return customDraft;
   }
 
   function renderCustomBarUI() {
+    const ms = getMathState();
+    const singleMode = isSingleNumberCustomMode(ms);
     const d = normalizeCustomDraft();
+    const lblEl = document.getElementById('math-custom-lbl');
     const aEl = document.getElementById('math-custom-a');
     const bEl = document.getElementById('math-custom-b');
+    const bWrap = document.getElementById('math-custom-b-wrap');
     const prevEl = document.getElementById('math-custom-preview');
     const opSeg = document.getElementById('math-custom-op-seg');
-    const ans = d.op === 'add' ? (d.a + d.b) : (d.a - d.b);
+    if (lblEl) lblEl.textContent = singleMode ? 'Vlastní číslo:' : 'Vlastní příklad:';
     if (aEl) aEl.textContent = String(d.a);
     if (bEl) bEl.textContent = String(d.b);
-    if (prevEl) prevEl.textContent = `= ${ans}`;
+    if (bWrap) bWrap.classList.toggle('hidden', singleMode);
     if (opSeg) {
+      opSeg.classList.toggle('hidden', singleMode || ms.level === 'hands');
       opSeg.querySelectorAll('[data-custom-op]').forEach((btn) => {
         btn.setAttribute('aria-pressed', btn.dataset.customOp === d.op ? 'true' : 'false');
       });
     }
+    if (prevEl) {
+      prevEl.classList.toggle('hidden', singleMode);
+      const ans = d.op === 'add' ? (d.a + d.b) : (d.a - d.b);
+      prevEl.textContent = `= ${ans}`;
+    }
   }
+
+  const TIER_DESCRIPTIONS = {
+    1: 'Úroveň 1 z 5 (nejlehčí): Poznávání číslic a množství',
+    2: 'Úroveň 2 z 5: Sčítání a odčítání s obrázky',
+    3: 'Úroveň 3 z 5: Přechod od obrázků ke korálkům',
+    4: 'Úroveň 4 z 5: Zrychlení počítání na číselné dráze',
+    5: 'Úroveň 5 z 5 (nejtěžší): Počítání z hlavy s tichou pomocí'
+  };
 
   function renderControlsUI() {
     const ms = getMathState();
     const effRange = getEffectiveRange(ms);
+    const activeTier = getActiveTier(ms);
+    const activeNum = Number(activeTier) || 2;
 
+    document.querySelectorAll('#math-level-seg [data-math-tier]').forEach((b) => {
+      const tNum = Number(b.dataset.mathTier) || 0;
+      const isAct = b.dataset.mathTier === activeTier;
+      b.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      b.classList.toggle('is-step-active', isAct);
+      b.classList.toggle('is-step-before', tNum > 0 && tNum < activeNum);
+    });
+    const descEl = document.getElementById('math-tier-desc');
+    if (descEl) {
+      descEl.textContent = TIER_DESCRIPTIONS[activeNum] || TIER_DESCRIPTIONS[2];
+    }
+    // Zpětná podpora pro případ starého DOMu v testech
     document.querySelectorAll('#math-level-seg [data-math-level]').forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.mathLevel === ms.level ? 'true' : 'false');
     });
+
+    const tier1SubSeg = document.getElementById('math-tier1-sub-seg');
+    if (tier1SubSeg) {
+      tier1SubSeg.classList.toggle('hidden', activeTier !== '1');
+      const curSub = ms.level === 'hands' ? 'hands' : 'count';
+      tier1SubSeg.querySelectorAll('[data-math-tier1-sub]').forEach((b) => {
+        b.setAttribute('aria-pressed', b.dataset.mathTier1Sub === curSub ? 'true' : 'false');
+      });
+    }
+
     document.querySelectorAll('#math-range-seg [data-math-range]').forEach((b) => {
       const val = Number(b.dataset.mathRange);
       const allow20 = (ms.level === 'visual' && ms.visualMode !== 'objects') || ms.level === 'numbers';
@@ -2055,7 +2415,7 @@
 
     const opSeg = document.getElementById('math-op-seg');
     if (opSeg) {
-      opSeg.classList.toggle('hidden', ms.level === 'count' || ms.level === 'hands');
+      opSeg.classList.toggle('hidden', activeTier === '1');
       opSeg.querySelectorAll('[data-math-op]').forEach((b) => {
         b.setAttribute('aria-pressed', b.dataset.mathOp === ms.op ? 'true' : 'false');
       });
@@ -2069,24 +2429,9 @@
       });
     }
 
-    const vModeSeg = document.getElementById('math-visual-mode-seg');
-    if (vModeSeg) {
-      const canUseLine = ms.level === 'visual' || ms.level === 'numbers';
-      vModeSeg.classList.toggle('hidden', !canUseLine);
-      const objBtn = document.getElementById('btn-math-vmode-objects');
-      if (objBtn) {
-        if (global.KlidnaIcons) global.KlidnaIcons.setButton(objBtn, 'objects', 'Obrázky');
-        else objBtn.textContent = 'Obrázky';
-      }
-      const curMode = ['objects', 'line', 'beads', 'numbers'].includes(ms.visualMode) ? ms.visualMode : 'objects';
-      vModeSeg.querySelectorAll('[data-math-visual-mode]').forEach((b) => {
-        b.setAttribute('aria-pressed', b.dataset.mathVisualMode === curMode ? 'true' : 'false');
-      });
-    }
-
     const customToggleBtn = document.getElementById('btn-math-custom-toggle');
     const customBar = document.getElementById('math-custom-bar');
-    const canCustom = (ms.level === 'visual' || ms.level === 'numbers') && !isBeadsExplore(ms);
+    const canCustom = !isBeadsExplore(ms);
     if (!canCustom) customBarOpen = false;
     if (customToggleBtn) {
       customToggleBtn.classList.toggle('hidden', !canCustom);
@@ -2096,15 +2441,6 @@
     if (customBar) {
       customBar.classList.toggle('hidden', !canCustom || !customBarOpen);
       if (canCustom && customBarOpen) renderCustomBarUI();
-    }
-
-    const dotsBtn = document.getElementById('btn-math-dots-toggle');
-    if (dotsBtn) {
-      dotsBtn.classList.toggle('hidden', !isNumbersOnlyMode(ms));
-      dotsBtn.setAttribute('aria-pressed', ms.showDotsHint ? 'true' : 'false');
-      const dotsLbl = ms.showDotsHint ? 'Tečky: Zap' : 'Tečky: Vyp';
-      if (global.KlidnaIcons) global.KlidnaIcons.setButton(dotsBtn, 'bulb', dotsLbl);
-      else dotsBtn.textContent = `💡 ${dotsLbl}`;
     }
   }
 
@@ -2121,7 +2457,7 @@
   function setBeadsRowLeft(rowIdx, nextLeft, opts) {
     if (!currentProblem || currentProblem.tracingActive) return false;
     const ms = getMathState();
-    if (!isBeadsActive(ms, currentProblem)) return false;
+    if (!isBeadsInteractive(ms, currentProblem)) return false;
     const cfg = ensureProblemBeadsState(currentProblem, false);
     const r = Number(rowIdx);
     if (!Number.isInteger(r) || r < 0 || r >= cfg.rows) return false;
@@ -2154,7 +2490,7 @@
   function handleBeadTap(rowIdx, beadIdx) {
     if (!currentProblem || currentProblem.tracingActive) return false;
     const ms = getMathState();
-    if (!isBeadsActive(ms, currentProblem)) return false;
+    if (!isBeadsInteractive(ms, currentProblem)) return false;
     const cfg = ensureProblemBeadsState(currentProblem, false);
     const r = Number(rowIdx);
     const i = Number(beadIdx);
@@ -2178,6 +2514,9 @@
     if (!prob || prob.solved || prob.readyForChoice) return false;
     const o = opts || {};
     const ms = getMathState();
+    prob.awaitingEquals = false;
+    prob.equalsNudge = false;
+    prob.equalsClicks = 0;
     prob.readyForChoice = true;
     renderVisualArea();
     renderEquation();
@@ -2186,22 +2525,63 @@
 
     if (o.speak !== false && global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
-      const parts = [];
-      if (typeof o.leadNumber === 'number') {
-        parts.push({ text: `${capitalize(numToWord(o.leadNumber))}.`, kind: 'sentence', rate: 0.94 });
-      }
-      if (getCardLockMode(ms) === 'after') {
-        const question = prob.op === 'sub' ? 'Kolik zbývá?' : 'Kolik je celkem?';
-        parts.push({ text: question, kind: 'sentence', rate: 0.94 });
-      }
-      if (parts.length > 0) {
-        if (typeof global.KlidnaAudio.speakSequence === 'function') {
-          global.KlidnaAudio.speakSequence(parts, { pauseMs: 240 });
-        } else if (typeof global.KlidnaAudio.speak === 'function') {
-          global.KlidnaAudio.speak(parts.map((x) => x.text).join(' '), { kind: 'sentence', rate: 0.94 });
-        }
+      if (o.fromEquals && typeof global.KlidnaAudio.speak === 'function') {
+        global.KlidnaAudio.speak('Rovná se.', { kind: 'sentence', rate: 0.94 });
+      } else if (typeof o.leadNumber === 'number') {
+        speakNumber(o.leadNumber);
       }
     }
+    return true;
+  }
+
+  function openEqualsGate(prob, opts) {
+    if (!prob || prob.solved || prob.readyForChoice || prob.awaitingEquals) return false;
+    const o = opts || {};
+    const ms = getMathState();
+    if (getCardLockMode(ms) !== 'after') {
+      return unlockCardsWithPrompt(prob, o);
+    }
+    prob.awaitingEquals = true;
+    prob.equalsNudge = false;
+    prob.equalsClicks = 0;
+    if (prob.level === 'count') prob.countStage = 'equals';
+    renderVisualArea();
+    renderEquation();
+    renderChoices();
+    renderStarBarAndStatus();
+
+    if (o.speak !== false && global.KlidnaAudio) {
+      global.KlidnaAudio.playGentleChime();
+      if (typeof o.leadNumber === 'number') {
+        speakNumber(o.leadNumber);
+      }
+    }
+    return true;
+  }
+
+  function nudgeEqualsGate() {
+    if (!currentProblem || !currentProblem.awaitingEquals) return false;
+    currentProblem.equalsNudge = true;
+    currentProblem.equalsClicks = (currentProblem.equalsClicks || 0) + 1;
+    renderEquation();
+    renderStarBarAndStatus();
+    if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+    return true;
+  }
+
+  function handleMathEqualsClick() {
+    if (!currentProblem || currentProblem.solved || currentProblem.tracingActive || !currentProblem.awaitingEquals) return false;
+    if (currentProblem.level === 'count') currentProblem.countStage = 'choice';
+    return unlockCardsWithPrompt(currentProblem, { fromEquals: true });
+  }
+
+  function nudgeLineGate() {
+    if (!currentProblem || currentProblem.lineStage !== 'gate') return false;
+    currentProblem.lineGateNudge = true;
+    currentProblem.lineGateClicks = (currentProblem.lineGateClicks || 0) + 1;
+    renderEquation();
+    renderStarBarAndStatus();
+    if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
     return true;
   }
 
@@ -2212,13 +2592,7 @@
     renderVisualArea();
     renderEquation();
     renderStarBarAndStatus();
-    if (global.KlidnaAudio) {
-      global.KlidnaAudio.playSoftTap();
-      if (currentProblem.beadsGateClicks === 2 && typeof global.KlidnaAudio.speak === 'function') {
-        const prompt = currentProblem.op === 'sub' ? 'Zmáčkni mínus.' : 'Zmáčkni plus.';
-        global.KlidnaAudio.speak(prompt, { kind: 'sentence', rate: 0.94 });
-      }
-    }
+    if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
     return true;
   }
 
@@ -2228,13 +2602,7 @@
     currentProblem.picGateClicks = (currentProblem.picGateClicks || 0) + 1;
     renderEquation();
     renderStarBarAndStatus();
-    if (global.KlidnaAudio) {
-      global.KlidnaAudio.playSoftTap();
-      if (currentProblem.picGateClicks === 2 && typeof global.KlidnaAudio.speak === 'function') {
-        const prompt = currentProblem.op === 'sub' ? 'Zmáčkni mínus.' : 'Zmáčkni plus.';
-        global.KlidnaAudio.speak(prompt, { kind: 'sentence', rate: 0.94 });
-      }
-    }
+    if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
     return true;
   }
 
@@ -2242,7 +2610,16 @@
     if (!currentProblem || currentProblem.tracingActive) return false;
     const ms = getMathState();
 
-    // Větev 1: Korálky (Příklady)
+    const speakOpTransition = (prob) => {
+      if (!global.KlidnaAudio) return;
+      global.KlidnaAudio.playGentleChime();
+      const opTitle = prob.op === 'sub' ? 'Mínus.' : 'Plus.';
+      if (typeof global.KlidnaAudio.speak === 'function') {
+        global.KlidnaAudio.speak(opTitle, { kind: 'sentence', rate: 0.94 });
+      }
+    };
+
+    // Větev 1: Korálky (Ú3)
     if (isBeadsActive(ms, currentProblem) && ms.beadsMode !== 'explore' && currentProblem.beadsStage === 'gate') {
       currentProblem.beadsStage = 'op';
       currentProblem.beadsGateNudge = false;
@@ -2251,53 +2628,56 @@
       currentProblem.beadsWrongCount = 0;
       currentProblem.beadsNudgeDir = 0;
 
-      renderVisualArea();
-      renderEquation();
-      renderStarBarAndStatus();
-
-      if (global.KlidnaAudio) {
-        global.KlidnaAudio.playGentleChime();
-        const bWord = currentProblem.b === 1 ? 'jeden' : numToWord(currentProblem.b);
-        const opTitle = currentProblem.op === 'sub' ? 'Mínus.' : 'Plus.';
-        const actionTxt = currentProblem.op === 'sub' ? `Uber ${bWord}.` : `Přidej ${bWord}.`;
-        const parts = [
-          { text: opTitle, kind: 'sentence', rate: 0.94 },
-          { text: actionTxt, kind: 'sentence', rate: 0.94 }
-        ];
-        if (typeof global.KlidnaAudio.speakSequence === 'function') {
-          global.KlidnaAudio.speakSequence(parts, { pauseMs: 180 });
-        } else if (typeof global.KlidnaAudio.speak === 'function') {
-          global.KlidnaAudio.speak(`${opTitle} ${actionTxt}`, { kind: 'sentence', rate: 0.94 });
-        }
+      const traceB = !currentProblem.tracedB && shouldTraceInputDigit(ms, currentProblem, 'b');
+      if (traceB) {
+        openDigitTracing(currentProblem, 'b', { silent: true });
+      } else {
+        renderVisualArea();
+        renderEquation();
+        renderStarBarAndStatus();
       }
+      speakOpTransition(currentProblem, traceB);
       return true;
     }
 
-    // Větev 2: Obrázky (+ i opravené interaktivní −)
+    // Větev 2: Obrázky (Ú2)
     if (isPictureOpMode(ms, currentProblem) && currentProblem.picStage === 'gate') {
       currentProblem.picStage = 'op';
       currentProblem.picGateNudge = false;
       currentProblem.picGateClicks = 0;
 
-      renderVisualArea();
-      renderEquation();
-      renderStarBarAndStatus();
-
-      if (global.KlidnaAudio) {
-        global.KlidnaAudio.playGentleChime();
-        const bWord = currentProblem.b === 1 ? 'jeden' : numToWord(currentProblem.b);
-        const opTitle = currentProblem.op === 'sub' ? 'Mínus.' : 'Plus.';
-        const actionTxt = currentProblem.op === 'sub' ? `Uber ${bWord}.` : `Přidej ${bWord}.`;
-        const parts = [
-          { text: opTitle, kind: 'sentence', rate: 0.94 },
-          { text: actionTxt, kind: 'sentence', rate: 0.94 }
-        ];
-        if (typeof global.KlidnaAudio.speakSequence === 'function') {
-          global.KlidnaAudio.speakSequence(parts, { pauseMs: 180 });
-        } else if (typeof global.KlidnaAudio.speak === 'function') {
-          global.KlidnaAudio.speak(`${opTitle} ${actionTxt}`, { kind: 'sentence', rate: 0.94 });
-        }
+      const traceB = !currentProblem.tracedB && shouldTraceInputDigit(ms, currentProblem, 'b');
+      if (traceB) {
+        openDigitTracing(currentProblem, 'b', { silent: true });
+      } else {
+        renderVisualArea();
+        renderEquation();
+        renderStarBarAndStatus();
       }
+      speakOpTransition(currentProblem, traceB);
+      return true;
+    }
+
+    // Větev 3: Dráha (Ú4)
+    if (isNumberLineActive(ms, currentProblem) && currentProblem.lineStage === 'gate') {
+      currentProblem.lineStage = 'op';
+      currentProblem.linePos = currentProblem.a;
+      currentProblem.lineFacingLeft = currentProblem.op === 'sub';
+      currentProblem.lineGateNudge = false;
+      currentProblem.lineGateClicks = 0;
+      currentProblem.lineMoved = false;
+      currentProblem.lineWrongCount = 0;
+      currentProblem.lineNudgeDir = 0;
+
+      const traceB = !currentProblem.tracedB && shouldTraceInputDigit(ms, currentProblem, 'b');
+      if (traceB) {
+        openDigitTracing(currentProblem, 'b', { silent: true });
+      } else {
+        renderVisualArea();
+        renderEquation();
+        renderStarBarAndStatus();
+      }
+      speakOpTransition(currentProblem, traceB);
       return true;
     }
     return false;
@@ -2310,12 +2690,18 @@
   function setBeadsTrayCount(nextTotal, opts) {
     if (!currentProblem || currentProblem.tracingActive) return false;
     const ms = getMathState();
-    if (!isBeadsActive(ms, currentProblem) || ms.beadsMode === 'explore') return false;
+    const isMental = isMentalBeadsActive(ms, currentProblem);
+    if (!isBeadsInteractive(ms, currentProblem) || (!isMental && ms.beadsMode === 'explore')) return false;
     const cfg = ensureProblemBeadsState(currentProblem, false);
     const o = opts || {};
 
+    if (!currentProblem.solved && !isMental && currentProblem.awaitingEquals) {
+      nudgeEqualsGate();
+      return false;
+    }
+
     // Takt 2 (brána +/-): dokud dítě nezmáčkne plus/mínus, další korálky se nepřidávají (jemné připomenutí bez trestu)
-    if (!currentProblem.solved && currentProblem.beadsStage === 'gate') {
+    if (!currentProblem.solved && !isMental && currentProblem.beadsStage === 'gate') {
       nudgeBeadsGate();
       return false;
     }
@@ -2346,16 +2732,7 @@
 
       if (o.speak !== false && global.KlidnaAudio) {
         global.KlidnaAudio.playGentleChime();
-        const gatePrompt = currentProblem.op === 'sub' ? 'Zmáčkni mínus.' : 'Zmáčkni plus.';
-        const parts = [
-          { text: `${capitalize(numToWord(currentProblem.a))}.`, kind: 'sentence', rate: 0.94 },
-          { text: gatePrompt, kind: 'sentence', rate: 0.94 }
-        ];
-        if (typeof global.KlidnaAudio.speakSequence === 'function') {
-          global.KlidnaAudio.speakSequence(parts, { pauseMs: 220 });
-        } else if (typeof global.KlidnaAudio.speak === 'function') {
-          global.KlidnaAudio.speak(`${parts[0].text} ${gatePrompt}`, { kind: 'sentence', rate: 0.94 });
-        }
+        speakNumber(currentProblem.a);
       }
       return true;
     }
@@ -2379,8 +2756,13 @@
   function handleTraySupplyTap() {
     if (!currentProblem || currentProblem.tracingActive) return false;
     const ms = getMathState();
-    if (!isBeadsActive(ms, currentProblem) || ms.beadsMode === 'explore') return false;
-    if (!currentProblem.solved && currentProblem.beadsStage === 'gate') {
+    const isMental = isMentalBeadsActive(ms, currentProblem);
+    if (!isBeadsInteractive(ms, currentProblem) || (!isMental && ms.beadsMode === 'explore')) return false;
+    if (!currentProblem.solved && !isMental && currentProblem.awaitingEquals) {
+      nudgeEqualsGate();
+      return false;
+    }
+    if (!currentProblem.solved && !isMental && currentProblem.beadsStage === 'gate') {
       nudgeBeadsGate();
       return false;
     }
@@ -2391,8 +2773,13 @@
   function handleTraySlotTap(slotIdx) {
     if (!currentProblem || currentProblem.tracingActive) return false;
     const ms = getMathState();
-    if (!isBeadsActive(ms, currentProblem) || ms.beadsMode === 'explore') return false;
-    if (!currentProblem.solved && currentProblem.beadsStage === 'gate') {
+    const isMental = isMentalBeadsActive(ms, currentProblem);
+    if (!isBeadsInteractive(ms, currentProblem) || (!isMental && ms.beadsMode === 'explore')) return false;
+    if (!currentProblem.solved && !isMental && currentProblem.awaitingEquals) {
+      nudgeEqualsGate();
+      return false;
+    }
+    if (!currentProblem.solved && !isMental && currentProblem.beadsStage === 'gate') {
       nudgeBeadsGate();
       return false;
     }
@@ -2408,10 +2795,11 @@
   function commitBeadsPosition() {
     if (!currentProblem || currentProblem.tracingActive) return 'ignored';
     const ms = getMathState();
-    if (!isBeadsActive(ms, currentProblem)) return 'ignored';
+    const isMental = isMentalBeadsActive(ms, currentProblem);
+    if (!isBeadsInteractive(ms, currentProblem)) return 'ignored';
     ensureProblemBeadsState(currentProblem, false);
 
-    if (ms.beadsMode === 'explore') return 'explore';
+    if (!isMental && ms.beadsMode === 'explore') return 'explore';
     if (currentProblem.solved) return 'replay';
     if (!currentProblem.beadsMoved) return 'not-moved';
 
@@ -2419,9 +2807,16 @@
     if (leftTotal === currentProblem.answer) {
       currentProblem.beadsNudgeDir = 0;
       currentProblem.beadsWrongCount = 0;
+      if (isMental) {
+        if (global.KlidnaAudio) {
+          global.KlidnaAudio.playGentleChime();
+          speakNumber(leftTotal);
+        }
+        return 'mental-ready';
+      }
       if (shouldUseCards(ms, currentProblem)) {
-        unlockCardsWithPrompt(currentProblem, { leadNumber: leftTotal });
-        return 'ready-choice';
+        openEqualsGate(currentProblem, { leadNumber: leftTotal });
+        return currentProblem.awaitingEquals ? 'await-equals' : 'ready-choice';
       }
       if (shouldTraceResult(currentProblem)) {
         openResultTracing(currentProblem);
@@ -2469,12 +2864,15 @@
   function finishBuildMilestone(prob) {
     clearLineMilestoneTimer();
     if (!prob || prob.lineStage !== 'build') return false;
+    const ms = getMathState();
     prob.lineMilestoneActive = false;
-    prob.lineStage = 'op';
+    prob.lineStage = isMentalLineActive(ms, prob) ? 'op' : 'gate';
     prob.linePos = prob.a;
     prob.lineMoved = false;
     prob.lineWrongCount = 0;
     prob.lineNudgeDir = 0;
+    prob.lineGateNudge = false;
+    prob.lineGateClicks = 0;
     prob.lineFacingLeft = prob.op === 'sub';
     if (currentProblem === prob) {
       renderVisualArea();
@@ -2500,19 +2898,7 @@
 
     if (global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
-      const bWord = prob.b === 1 ? 'jeden' : numToWord(prob.b);
-      const nextStepText = prob.op === 'sub'
-        ? `Teď uber ${bWord}.`
-        : `Teď přidej ${bWord}.`;
-      const parts = [
-        { text: `${capitalize(numToWord(prob.a))}.`, kind: 'sentence', rate: 0.94 },
-        { text: nextStepText, kind: 'sentence', rate: 0.94 }
-      ];
-      if (typeof global.KlidnaAudio.speakSequence === 'function') {
-        global.KlidnaAudio.speakSequence(parts, { pauseMs: 240 });
-      } else if (typeof global.KlidnaAudio.speak === 'function') {
-        global.KlidnaAudio.speak(`${parts[0].text} ${parts[1].text}`, { kind: 'sentence', rate: 0.94 });
-      }
+      speakNumber(prob.a);
     }
 
     const targetProb = prob;
@@ -2521,7 +2907,7 @@
       if (currentProblem === targetProb && targetProb.lineStage === 'build') {
         finishBuildMilestone(targetProb);
       }
-    }, 750);
+    }, 650);
     return true;
   }
 
@@ -2535,9 +2921,18 @@
   function moveNumberLineTo(targetVal, opts) {
     if (!currentProblem || currentProblem.tracingActive) return false;
     const ms = getMathState();
-    if (!isNumberLineActive(ms, currentProblem)) return false;
+    const isMental = isMentalLineActive(ms, currentProblem);
+    if (!isLineInteractive(ms, currentProblem)) return false;
     ensureProblemLineState(currentProblem);
     if (currentProblem.lineMilestoneActive) return false;
+    if (!currentProblem.solved && !isMental && currentProblem.awaitingEquals) {
+      nudgeEqualsGate();
+      return false;
+    }
+    if (!currentProblem.solved && !isMental && currentProblem.lineStage === 'gate') {
+      nudgeLineGate();
+      return false;
+    }
     const o = opts || {};
     let clamped = Math.max(currentProblem.lineMin, Math.min(currentProblem.lineMax, Math.round(Number(targetVal))));
 
@@ -2582,9 +2977,12 @@
   function commitNumberLinePosition() {
     if (!currentProblem || currentProblem.tracingActive) return 'ignored';
     const ms = getMathState();
-    if (!isNumberLineActive(ms, currentProblem)) return 'ignored';
+    const isMental = isMentalLineActive(ms, currentProblem);
+    if (!isLineInteractive(ms, currentProblem)) return 'ignored';
     ensureProblemLineState(currentProblem);
     if (currentProblem.lineMilestoneActive) return 'stage1-done';
+    if (!currentProblem.solved && !isMental && currentProblem.lineStage === 'gate') return 'gate';
+    if (!currentProblem.solved && !isMental && currentProblem.awaitingEquals) return 'await-equals';
     syncNumberLineDom();
 
     // Po splnění příkladu jen klidné volné opakování (0 hvězdiček navíc, 0 chybového ťuku!)
@@ -2620,9 +3018,13 @@
 
     if (currentProblem.linePos === currentProblem.answer) {
       currentProblem.lineNudgeDir = 0;
+      if (isMental) {
+        if (global.KlidnaAudio) global.KlidnaAudio.playGentleChime();
+        return 'mental-ready';
+      }
       if (shouldUseCards(ms, currentProblem)) {
-        unlockCardsWithPrompt(currentProblem);
-        return 'ready-choice';
+        openEqualsGate(currentProblem, { leadNumber: currentProblem.answer });
+        return currentProblem.awaitingEquals ? 'await-equals' : 'ready-choice';
       }
       if (shouldTraceResult(currentProblem)) {
         openResultTracing(currentProblem);
@@ -2660,6 +3062,11 @@
     const ms = getMathState();
     const p = currentProblem;
 
+    if (!p.solved && p.awaitingEquals) {
+      nudgeEqualsGate();
+      return;
+    }
+
     // 3taktová interaktivní logika pro Úroveň 2 Obrázky (+ i opravené −)
     if (isPictureOpMode(ms, p)) {
       ensureProblemPictureState(p, false);
@@ -2696,23 +3103,15 @@
             renderStarBarAndStatus();
             if (global.KlidnaAudio) {
               global.KlidnaAudio.playGentleChime();
-              const parts = [
-                { text: `${capitalize(numToWord(p.a))}.`, kind: 'sentence', rate: 0.94 },
-                { text: 'Zmáčkni plus.', kind: 'sentence', rate: 0.94 }
-              ];
-              if (typeof global.KlidnaAudio.speakSequence === 'function') {
-                global.KlidnaAudio.speakSequence(parts, { pauseMs: 220 });
-              } else if (typeof global.KlidnaAudio.speak === 'function') {
-                global.KlidnaAudio.speak(`${parts[0].text} Zmáčkni plus.`, { kind: 'sentence', rate: 0.94 });
-              }
+              speakNumber(p.a);
             }
             return;
           }
         }
 
-        // Konec Taktu 3 (všechny „a + b“ spočítány -> dořekneme poslední číslo a odemkneme karty odpovědí dole!)
+        // Konec Taktu 3 (všechny „a + b“ spočítány -> rozsvítíme tlačítko [ = ] v rovnici!)
         if (!p.solved && p.picStage === 'op' && p.countedOrder.size >= p.answer && !p.readyForChoice) {
-          unlockCardsWithPrompt(p, { leadNumber: nextNum });
+          openEqualsGate(p, { leadNumber: nextNum });
           return;
         }
 
@@ -2721,7 +3120,7 @@
         return;
       }
 
-      // Interaktivní odčítání (3 − 2): Takt 1 spočítej všechny 3 -> Takt 2 [ − ] -> Takt 3 klikem odeber 2 pryč!
+      // Interaktivní odčítání (3 − 2): Takt 1 spočítej všechny 3 -> Takt 2 [ − ] -> Takt 3 klikem odeber 2 pryč -> [ = ]!
       if (p.op === 'sub') {
         const idx = Number(String(slotKey || '').split('-')[1]);
         if (!Number.isInteger(idx) || idx < 0 || idx >= p.a) return;
@@ -2743,15 +3142,7 @@
             renderStarBarAndStatus();
             if (global.KlidnaAudio) {
               global.KlidnaAudio.playGentleChime();
-              const parts = [
-                { text: `${capitalize(numToWord(p.a))}.`, kind: 'sentence', rate: 0.94 },
-                { text: 'Zmáčkni mínus.', kind: 'sentence', rate: 0.94 }
-              ];
-              if (typeof global.KlidnaAudio.speakSequence === 'function') {
-                global.KlidnaAudio.speakSequence(parts, { pauseMs: 220 });
-              } else if (typeof global.KlidnaAudio.speak === 'function') {
-                global.KlidnaAudio.speak(`${parts[0].text} Zmáčkni mínus.`, { kind: 'sentence', rate: 0.94 });
-              }
+              speakNumber(p.a);
             }
             return;
           }
@@ -2778,7 +3169,7 @@
             }
           }
           if (p.picRemoved.size >= p.b && !p.readyForChoice) {
-            unlockCardsWithPrompt(p, { leadNumber: p.picRemoved.size });
+            openEqualsGate(p, { leadNumber: p.picRemoved.size });
             return;
           }
           renderVisualArea();
@@ -2796,7 +3187,26 @@
       }
     }
 
-    // Úroveň 1 (count) nebo replay
+    // Úroveň 1 (Poznej číslo — count): po spočítání všech „a“ obrázků otevřeme tlačítko [ = ]
+    if (p.level === 'count' && !p.solved) {
+      if (p.countStage === 'trace') return;
+      const existing = p.countedOrder.get(slotKey);
+      if (existing) {
+        speakNumber(existing);
+        return;
+      }
+      const nextNum = p.countedOrder.size + 1;
+      p.countedOrder.set(slotKey, nextNum);
+      if (p.countStage === 'count' && p.countedOrder.size >= p.a && !p.readyForChoice) {
+        openEqualsGate(p, { leadNumber: nextNum });
+        return;
+      }
+      renderVisualArea();
+      speakNumber(nextNum);
+      return;
+    }
+
+    // Replay
     const existing = p.countedOrder.get(slotKey);
     if (existing) {
       speakNumber(existing);
@@ -2921,25 +3331,48 @@
     return true;
   }
 
-  function openResultTracing(prob) {
-    if (!prob || prob.solved || prob.tracingActive) return;
-    prob.pickedRight = true;
+  function getTracePenColorForStage(stage) {
+    const ms = getMathState();
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
+    const fallback = (st.tracing && st.tracing.penColor) ? st.tracing.penColor : '#3c5a6e';
+    if (!isHintsEnabled(ms)) return fallback;
+    if (stage === 'a' || stage === 'count') return '#3c6e8f';
+    if (stage === 'b') return '#c47c32';
+    if (stage === 'result') return '#4e7a5d';
+    return fallback;
+  }
+
+  function openDigitTracing(prob, stage, opts) {
+    if (!prob || prob.solved) return false;
+    const o = opts || {};
+    const digit = (stage === 'a' || stage === 'count')
+      ? prob.a
+      : (stage === 'b' ? prob.b : prob.answer);
+    if (!shouldTraceDigitNow(digit)) return false;
+
+    if (stage === 'result') prob.pickedRight = true;
+    if (stage === 'count') prob.countStage = 'trace';
     prob.tracingActive = true;
+    prob.traceStage = stage;
+    prob.traceDigit = digit;
     prob.tracedDone = false;
 
-    if (global.KlidnaAudio) {
+    if (!o.silent && global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
-      const ansText = `${capitalize(numToWord(prob.answer))}.`;
-      if (typeof global.KlidnaAudio.speakSequence === 'function') {
-        global.KlidnaAudio.speakSequence([
-          { text: ansText, kind: 'sentence', rate: 0.94 },
-          { text: 'To je správně.', kind: 'sentence', rate: 0.94 }
-        ], { pauseMs: 160 });
-      } else {
-        speakNumber(prob.answer);
+      if (stage === 'result') {
+        const ansText = `${capitalize(numToWord(digit))}.`;
+        if (typeof global.KlidnaAudio.speakSequence === 'function') {
+          global.KlidnaAudio.speakSequence([
+            { text: ansText, kind: 'sentence', rate: 0.94 },
+            { text: 'To je správně.', kind: 'sentence', rate: 0.94 }
+          ], { pauseMs: 160 });
+        } else {
+          speakNumber(digit);
+        }
       }
     }
 
+    renderVisualArea();
     renderEquation();
     renderChoices();
     renderStarBarAndStatus();
@@ -2947,7 +3380,7 @@
     destroyResultRail();
     const canvas = document.getElementById('math-trace-canvas');
     const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
-    const penColor = (st.tracing && st.tracing.penColor) ? st.tracing.penColor : '#3c5a6e';
+    const penColor = getTracePenColorForStage(stage);
     const colorDot = document.getElementById('math-trace-color-dot');
     if (colorDot) colorDot.style.background = penColor;
 
@@ -2955,25 +3388,115 @@
       const endGoalCue = !(st.tracing && st.tracing.endGoalCue === false);
       const targetProb = prob;
       resultRailInstance = global.KlidnaRailCanvas.create(canvas, {
-        char: String(prob.answer),
+        char: String(digit),
         width: 280,
         height: 210,
         penColor,
         endGoalCue,
         onComplete: () => {
-          if (currentProblem === targetProb && targetProb.tracingActive && !targetProb.solved) {
-            finishTraceAndComplete();
+          if (currentProblem === targetProb && targetProb.tracingActive && targetProb.traceStage === stage && !targetProb.solved) {
+            handleDigitTraceComplete(targetProb, stage);
           }
         }
       });
     }
+    return true;
   }
 
-  function finishTraceAndComplete() {
-    if (!currentProblem || currentProblem.solved) return;
-    currentProblem.tracingActive = false;
-    currentProblem.tracedDone = true;
+  function handleDigitTraceComplete(prob, stage) {
+    if (!prob || currentProblem !== prob || prob.solved || !prob.tracingActive) return false;
+    const activeStage = stage || prob.traceStage || 'result';
+    destroyResultRail();
+    prob.tracingActive = false;
+    prob.traceStage = null;
+    prob.traceDigit = null;
+
+    if (activeStage === 'count') {
+      prob.tracedA = true;
+      prob.countStage = 'count';
+      renderVisualArea();
+      renderEquation();
+      renderChoices();
+      renderStarBarAndStatus();
+      if (global.KlidnaAudio) {
+        global.KlidnaAudio.playGentleChime();
+        speakNumber(prob.a);
+      }
+      return true;
+    }
+
+    if (activeStage === 'a') {
+      prob.tracedA = true;
+      renderVisualArea();
+      renderEquation();
+      renderChoices();
+      renderStarBarAndStatus();
+      if (global.KlidnaAudio) {
+        global.KlidnaAudio.playGentleChime();
+        speakNumber(prob.a);
+      }
+      return true;
+    }
+
+    if (activeStage === 'b') {
+      prob.tracedB = true;
+      renderVisualArea();
+      renderEquation();
+      renderChoices();
+      renderStarBarAndStatus();
+      if (global.KlidnaAudio) {
+        global.KlidnaAudio.playGentleChime();
+        speakNumber(prob.b);
+      }
+      return true;
+    }
+
+    prob.tracedDone = true;
     completeCurrentProblem({ afterTrace: true });
+    return true;
+  }
+
+  function maybeOpenInitialTrace(prob) {
+    if (!prob || prob.solved) return false;
+    const ms = getMathState();
+    if (prob.level === 'count' && shouldTraceInputDigit(ms, prob, 'count')) {
+      return openDigitTracing(prob, 'count', { silent: true });
+    }
+    if (prob.level === 'visual' && shouldTraceInputDigit(ms, prob, 'a')) {
+      return openDigitTracing(prob, 'a', { silent: true });
+    }
+    return false;
+  }
+
+  function openResultTracing(prob) {
+    return openDigitTracing(prob, 'result', { silent: false });
+  }
+
+  function completeActiveTrace() {
+    if (!currentProblem || !currentProblem.tracingActive) return false;
+    return handleDigitTraceComplete(currentProblem, currentProblem.traceStage);
+  }
+
+  function setMentalHintLevel(lvl) {
+    if (!currentProblem) return false;
+    const ms = getMathState();
+    if (!isNumbersOnlyMode(ms, currentProblem)) return false;
+    const fb = getMentalFallback(ms);
+    if (fb === 'off') return false;
+    const maxLvl = (fb === 'beads' || fb === 'line') ? 2 : 1;
+    const clamped = Math.max(0, Math.min(maxLvl, Number(lvl) || 0));
+    currentProblem.mentalHintLevel = clamped;
+    currentProblem.hintRevealed = clamped >= 1;
+    if (clamped === 2) {
+      if (fb === 'beads') ensureProblemBeadsState(currentProblem, true);
+      else if (fb === 'line') ensureProblemLineState(currentProblem, true);
+    }
+    renderVisualArea();
+    renderEquation();
+    renderChoices();
+    renderStarBarAndStatus();
+    if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+    return true;
   }
 
   function triggerWrongFeedback(val) {
@@ -3016,6 +3539,10 @@
   function handleChoiceTap(val) {
     if (!currentProblem || currentProblem.solved || currentProblem.tracingActive) return;
     const ms = getMathState();
+    if (currentProblem.awaitingEquals) {
+      nudgeEqualsGate();
+      return;
+    }
     if (isChoiceLocked(ms, currentProblem)) {
       if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
       const statusBar = document.getElementById('math-status-bar');
@@ -3048,6 +3575,7 @@
     destroyResultRail();
     generateProblem();
     renderAll();
+    maybeOpenInitialTrace(currentProblem);
     if (shouldSpeak) speakProblemPrompt(currentProblem);
   }
 
@@ -3062,7 +3590,13 @@
     if ([3, 5, 10].includes(Number(cfg.goalCount))) ms.goalCount = Number(cfg.goalCount);
     if ([2, 3, 4].includes(Number(cfg.choiceCount))) ms.choiceCount = Number(cfg.choiceCount);
     if (['objects', 'dots', 'number'].includes(cfg.choiceVisual)) ms.choiceVisual = cfg.choiceVisual;
-    if (typeof cfg.traceResult === 'boolean') ms.traceResult = cfg.traceResult;
+    if (['full', 'result', 'off'].includes(cfg.traceDepth)) {
+      ms.traceDepth = cfg.traceDepth;
+      ms.traceResult = cfg.traceDepth !== 'off';
+    } else if (typeof cfg.traceResult === 'boolean') {
+      ms.traceResult = cfg.traceResult;
+      ms.traceDepth = cfg.traceResult ? 'full' : 'off';
+    }
     if (['objects', 'line', 'beads', 'numbers'].includes(cfg.visualMode)) ms.visualMode = cfg.visualMode;
     if (ms.level === 'numbers') {
       ms.level = 'visual';
@@ -3081,10 +3615,38 @@
     const levelSeg = document.getElementById('math-level-seg');
     if (levelSeg) {
       levelSeg.addEventListener('click', (ev) => {
+        const tierBtn = ev.target && ev.target.closest ? ev.target.closest('[data-math-tier]') : null;
+        if (tierBtn) {
+          const ms = getMathState();
+          applyMathTier(ms, tierBtn.dataset.mathTier);
+          sessionSolved = 0;
+          global.KlidnaStorage.save();
+          startNewProblem(false);
+          if (global.KlidnaModuleDrawer && typeof global.KlidnaModuleDrawer.refresh === 'function') {
+            global.KlidnaModuleDrawer.refresh();
+          }
+          return;
+        }
         const btn = ev.target && ev.target.closest ? ev.target.closest('[data-math-level]') : null;
         if (!btn) return;
         const ms = getMathState();
         ms.level = btn.dataset.mathLevel;
+        sessionSolved = 0;
+        global.KlidnaStorage.save();
+        startNewProblem(false);
+        if (global.KlidnaModuleDrawer && typeof global.KlidnaModuleDrawer.refresh === 'function') {
+          global.KlidnaModuleDrawer.refresh();
+        }
+      });
+    }
+
+    const tier1SubSeg = document.getElementById('math-tier1-sub-seg');
+    if (tier1SubSeg) {
+      tier1SubSeg.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-math-tier1-sub]') : null;
+        if (!btn) return;
+        const ms = getMathState();
+        applyMathTier(ms, '1', btn.dataset.mathTier1Sub);
         sessionSolved = 0;
         global.KlidnaStorage.save();
         startNewProblem(false);
@@ -3159,8 +3721,12 @@
     if (customToggleBtn) {
       customToggleBtn.addEventListener('click', () => {
         customBarOpen = !customBarOpen;
-        if (customBarOpen && currentProblem && (currentProblem.op === 'add' || currentProblem.op === 'sub')) {
-          customDraft = { a: currentProblem.a, op: currentProblem.op, b: currentProblem.b };
+        if (customBarOpen && currentProblem) {
+          if (currentProblem.op === 'add' || currentProblem.op === 'sub') {
+            customDraft = { a: currentProblem.a, op: currentProblem.op, b: currentProblem.b };
+          } else {
+            customDraft = { a: currentProblem.a || 3, op: currentProblem.handsOp === 'sub' ? 'sub' : 'add', b: currentProblem.b || 2 };
+          }
         }
         renderControlsUI();
         if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
@@ -3252,8 +3818,11 @@
         const now = Date.now();
         if (!isFirst && mathScrub && now - mathScrub.lastAt < 140) return;
 
-        // V Úrovni 2 (Obrázky) sdílí přejetí prstem stejnou 3taktovou logiku (+ i opravené −) s handleCountItemTap
-        if (isPictureOpMode(ms, currentProblem)) {
+        // V Úrovni 1 (Poznej číslo) i Úrovni 2 (Obrázky) sdílí přejetí prstem stejnou logiku s handleCountItemTap
+        if (isPictureOpMode(ms, currentProblem) || currentProblem.level === 'count') {
+          const existing = currentProblem.countedOrder.get(slotKey);
+          const allowReverse = !(global.KlidnaStorage && typeof global.KlidnaStorage.isReverseScrubEnabled === 'function' && !global.KlidnaStorage.isReverseScrubEnabled());
+          if (currentProblem.level === 'count' && existing && !allowReverse && !isFirst) return;
           if (mathScrub) {
             mathScrub.lastSlotKey = slotKey;
             mathScrub.lastAt = now;
@@ -3308,7 +3877,7 @@
         if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === 'mouse') return;
 
         // Větev 0: Posuvné korálky Rekenrek (relativní tah od chyceného korálku — 0 skákání!)
-        if (isBeadsActive(getMathState(), currentProblem)) {
+        if (isBeadsInteractive(getMathState(), currentProblem)) {
           const beadBtn = ev.target && ev.target.closest ? ev.target.closest('.math-bead[data-bead-row]') : null;
           if (!beadBtn) return;
           const rIdx = Number(beadBtn.dataset.beadRow);
@@ -3328,12 +3897,21 @@
           return;
         }
 
-        // Větev 1: Živá číselná dráha
-        if (isNumberLineActive(getMathState(), currentProblem)) {
+        // Větev 1: Živá číselná dráha (Ú4 i záchranná pomoc v Ú5)
+        if (isLineInteractive(getMathState(), currentProblem)) {
           const lineStage = ev.target && ev.target.closest ? ev.target.closest('#math-nline-stage') : null;
           if (!lineStage) return;
           ensureProblemLineState(currentProblem);
           if (currentProblem.lineMilestoneActive) return;
+          const isMental = isMentalLineActive(getMathState(), currentProblem);
+          if (!currentProblem.solved && !isMental && currentProblem.awaitingEquals) {
+            nudgeEqualsGate();
+            return;
+          }
+          if (!currentProblem.solved && !isMental && currentProblem.lineStage === 'gate') {
+            nudgeLineGate();
+            return;
+          }
           const stopBtn = ev.target && ev.target.closest ? ev.target.closest('[data-nline-stop]') : null;
           const frac = calcLineFracFromClientX(ev.clientX);
           nlineDrag = {
@@ -3506,12 +4084,15 @@
         }
         if (Date.now() < suppressMathClickUntil) return;
         if (global.KlidnaDrag && global.KlidnaDrag.wasJustDragging()) return;
-        // Režim „Z hlavy“: tlačítko 💡 Ukaž/Schovat kostky & klikatelné subitizing kostky
+        // Úroveň 5 „Z hlavy“: 2stupňová 💡 Pomoc (0 -> 1 kostky -> 2 korálky/dráha) & klikatelné kostky
+        const hintLvlBtn = ev.target && ev.target.closest ? ev.target.closest('[data-math-hint-level]') : null;
+        if (hintLvlBtn && currentProblem) {
+          setMentalHintLevel(Number(hintLvlBtn.dataset.mathHintLevel));
+          return;
+        }
         const peekBtn = ev.target && ev.target.closest ? ev.target.closest('[data-math-peek-hint]') : null;
         if (peekBtn && currentProblem) {
-          currentProblem.hintRevealed = peekBtn.dataset.mathPeekHint === '1';
-          renderVisualArea();
-          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          setMentalHintLevel(peekBtn.dataset.mathPeekHint === '1' ? 1 : 0);
           return;
         }
         const dieBtn = ev.target && ev.target.closest ? ev.target.closest('[data-math-die-val]') : null;
@@ -3523,8 +4104,8 @@
           if (Number.isFinite(val)) speakNumber(val);
           return;
         }
-        // 2patrová Sčítací deska s korálky (režim Příklady — Etapa 5.18 + 5.19)
-        if (currentProblem && isBeadsActive(getMathState(), currentProblem) && getMathState().beadsMode !== 'explore') {
+        // 2patrová Sčítací deska s korálky (Ú3 Příklady i záchranná pomoc v Ú5)
+        if (currentProblem && isBeadsInteractive(getMathState(), currentProblem) && (isMentalBeadsActive(getMathState(), currentProblem) || getMathState().beadsMode !== 'explore')) {
           const gateBtn = ev.target && ev.target.closest ? ev.target.closest('[data-beads-gate]') : null;
           if (gateBtn) {
             handleBeadsGateClick();
@@ -3584,12 +4165,12 @@
             handleHandsRemoveOne(Number(btn.dataset.mathHandRemove));
           }
         });
-        // Přetahování korálků v 2patrové Sčítací desce (shora dolů = přidat, zdola nahoru = vrátit — Etapa 5.18 + 5.19)
+        // Přetahování korálků v 2patrové Sčítací desce (Ú3 i záchranná pomoc v Ú5)
         global.KlidnaDrag.attach(visualArea, {
           selector: '.math-tray-supply-bead[data-bead-supply]',
           holdMs: 0,
           dropPadding: 34,
-          canDrag: () => Boolean(currentProblem && !currentProblem.tracingActive && currentProblem.beadsStage !== 'gate' && isBeadsActive(getMathState(), currentProblem) && getMathState().beadsMode !== 'explore'),
+          canDrag: () => Boolean(currentProblem && !currentProblem.tracingActive && currentProblem.beadsStage !== 'gate' && !currentProblem.awaitingEquals && isBeadsInteractive(getMathState(), currentProblem) && (isMentalBeadsActive(getMathState(), currentProblem) || getMathState().beadsMode !== 'explore')),
           getDropTarget: () => document.getElementById('math-beads-result'),
           onDrop: () => {
             handleTraySupplyTap();
@@ -3599,7 +4180,7 @@
           selector: '.math-tray-slot.is-filled[data-tray-slot]',
           holdMs: 0,
           dropPadding: 34,
-          canDrag: () => Boolean(currentProblem && !currentProblem.tracingActive && currentProblem.beadsStage !== 'gate' && isBeadsActive(getMathState(), currentProblem) && getMathState().beadsMode !== 'explore'),
+          canDrag: () => Boolean(currentProblem && !currentProblem.tracingActive && currentProblem.beadsStage !== 'gate' && !currentProblem.awaitingEquals && isBeadsInteractive(getMathState(), currentProblem) && (isMentalBeadsActive(getMathState(), currentProblem) || getMathState().beadsMode !== 'explore')),
           getDropTarget: () => document.getElementById('math-beads-supply'),
           onDrop: () => {
             if (!currentProblem) return;
@@ -3613,6 +4194,11 @@
     const eqRow = document.getElementById('math-equation-row');
     if (eqRow) {
       eqRow.addEventListener('click', (ev) => {
+        const eqBtn = ev.target && ev.target.closest ? ev.target.closest('[data-math-equals]') : null;
+        if (eqBtn) {
+          handleMathEqualsClick();
+          return;
+        }
         const gateBtn = ev.target && ev.target.closest ? ev.target.closest('[data-math-gate], [data-beads-gate]') : null;
         if (gateBtn) {
           handleMathGateClick();
@@ -3729,11 +4315,10 @@
         const curChoices = getChoiceCount(ms);
         const curChoiceVis = ms.choiceVisual || 'objects';
         const curResVis = ms.showResultVisual !== false;
-        const curTraceRes = ms.traceResult !== false;
+        const curTraceDepth = getTraceDepth(ms);
+        const curMentalFallback = getMentalFallback(ms);
         const curGoal = [3, 5, 10].includes(Number(ms.goalCount)) ? Number(ms.goalCount) : 5;
         const curPhotos = ms.useCustomPhotos !== false;
-        const curDots = ms.showDotsHint !== false;
-        const curVisMode = ['objects', 'line', 'beads', 'numbers'].includes(ms.visualMode) ? ms.visualMode : 'objects';
         const curHints = isHintsEnabled(ms);
         const curLineTwoStep = ms.lineTwoStep !== false;
         const curCardLock = getCardLockMode(ms);
@@ -3743,29 +4328,63 @@
 
         return [
           {
-            id: 'math-visual-mode',
+            id: 'math-trace-depth',
             type: 'segmented',
-            label: 'Pomůcka nad příkladem',
-            hint: 'Obrázky a Korálky učí množství, Dráha směr + / −, Jen čísla samostatné počítání.',
-            visible: () => {
-              const lvl = getMathState().level;
-              return lvl === 'visual' || lvl === 'numbers';
-            },
-            getValue: () => curVisMode,
+            label: 'Obtahování číslic prstem (0–9)',
+            hint: '„Plný“ obtahuje čísla příkladu i výsledek (10–20 se přeskakuje). V Úrovni 1 se číslice obtahuje vždy, pokud obtah nevypnete.',
+            visible: () => getMathState().level !== 'hands' && !isBeadsExplore(getMathState()),
+            getValue: () => curTraceDepth,
             options: [
-              { value: 'objects', label: 'Obrázky' },
-              { value: 'beads', label: 'Korálky' },
-              { value: 'line', label: 'Dráha' },
-              { value: 'numbers', label: 'Z hlavy' }
+              { value: 'full', label: 'Plný (a, b, =)' },
+              { value: 'result', label: 'Jen výsledek' },
+              { value: 'off', label: 'Vypnuto' }
             ],
             onChange: (val) => {
               const st = getMathState();
-              st.visualMode = ['objects', 'line', 'beads', 'numbers'].includes(val) ? val : 'objects';
+              st.traceDepth = ['full', 'result', 'off'].includes(val) ? val : 'full';
+              st.traceResult = st.traceDepth !== 'off';
+              global.KlidnaStorage.save();
+              if (currentProblem && currentProblem.tracingActive) {
+                const stage = currentProblem.traceStage;
+                const cancelNow = st.traceDepth === 'off' || (st.traceDepth === 'result' && (stage === 'a' || stage === 'b'));
+                if (cancelNow) {
+                  destroyResultRail();
+                  currentProblem.tracingActive = false;
+                  currentProblem.traceStage = null;
+                  currentProblem.traceDigit = null;
+                  if (stage === 'count') currentProblem.countStage = 'count';
+                  if (stage === 'result') completeCurrentProblem({ afterTrace: true });
+                  else renderAll();
+                }
+              }
+            }
+          },
+          {
+            id: 'math-mental-fallback',
+            type: 'segmented',
+            label: 'Záchranná pomoc v Ú5 (tlačítko Pomoc)',
+            hint: '1. klik ukáže hrací kostky, 2. klik rozbalí vybranou pomůcku jen pro tento 1 příklad (u dalšího se sama schová).',
+            visible: () => isNumbersOnlyMode(getMathState()),
+            getValue: () => curMentalFallback,
+            options: [
+              { value: 'beads', label: 'Korálky' },
+              { value: 'line', label: 'Dráha' },
+              { value: 'dice', label: 'Jen kostky' },
+              { value: 'off', label: 'Vypnuto' }
+            ],
+            onChange: (val) => {
+              const st = getMathState();
+              st.mentalFallback = ['beads', 'line', 'dice', 'off'].includes(val) ? val : 'beads';
+              st.numbersHintMode = st.mentalFallback === 'off' ? 'off' : 'peek';
+              st.showDotsHint = st.mentalFallback !== 'off';
               global.KlidnaStorage.save();
               if (currentProblem) {
-                ensureProblemLineState(currentProblem, false);
-                ensureProblemBeadsState(currentProblem, false);
-                ensureProblemPictureState(currentProblem, false);
+                if (st.mentalFallback === 'off') {
+                  currentProblem.mentalHintLevel = 0;
+                  currentProblem.hintRevealed = false;
+                } else if (st.mentalFallback === 'dice' && currentProblem.mentalHintLevel > 1) {
+                  currentProblem.mentalHintLevel = 1;
+                }
               }
               renderAll();
             }
@@ -3774,10 +4393,10 @@
             id: 'math-card-lock',
             type: 'segmented',
             label: 'Výběr odpovědi (karty dole)',
-            hint: '„Po poskládání“ drží karty dole ztlumené, dokud dítě příklad nedoskládá. „Bez karet“ stačí u Dráhy a Korálků dojet/poskládat výsledek.',
+            hint: '„Po poskládání“ drží karty ztlumené do kliku na (=). „Bez karet“ stačí u Korálků a Dráhy poskládat výsledek.',
             visible: () => {
               const st = getMathState();
-              return (st.level === 'visual' || st.level === 'numbers') && !isBeadsExplore(st) && !isNumbersOnlyMode(st);
+              return st.level !== 'hands' && !isBeadsExplore(st) && !isNumbersOnlyMode(st);
             },
             getValue: () => curCardLock,
             options: [
@@ -3802,7 +4421,7 @@
             visible: () => {
               const st = getMathState();
               if (st.level === 'hands' && st.handsOp !== 'fill') return true;
-              return (st.level === 'visual' || st.level === 'numbers') && !isBeadsExplore(st);
+              return (st.level === 'count' || st.level === 'visual' || st.level === 'numbers') && !isBeadsExplore(st);
             },
             getValue: () => String(curHints),
             options: [
@@ -3898,32 +4517,9 @@
             }
           },
           {
-            id: 'math-trace-result',
-            type: 'segmented',
-            label: '✏️ Obtáhnout výsledek prstem (0–9)',
-            hint: 'Po výběru správného výsledku se dole otevře kolejnicové obtahování číslice. Pro čísla 10–20 pokračuje rovnou dál.',
-            visible: () => getMathState().level !== 'hands' && !isBeadsExplore(getMathState()),
-            getValue: () => String(curTraceRes),
-            options: [
-              { value: 'true', label: 'Zapnuto (doporučeno)' },
-              { value: 'false', label: 'Vypnuto' }
-            ],
-            onChange: (val) => {
-              const st = getMathState();
-              st.traceResult = val === 'true';
-              global.KlidnaStorage.save();
-              if (!st.traceResult && currentProblem && currentProblem.tracingActive) {
-                destroyResultRail();
-                currentProblem.tracingActive = false;
-                currentProblem.tracedDone = false;
-                completeCurrentProblem({ afterTrace: true });
-              }
-            }
-          },
-          {
             id: 'math-choice-visual',
             type: 'segmented',
-            label: '🎨 Tlačítka odpovědí (schůdky k číslům)',
+            label: 'Tlačítka odpovědí (schůdky k číslům)',
             hint: 'Začni obrázky + číslem, pak uber na tečky (mezistupeň) a nakonec jen číslo. Nad 5 se automaticky použijí přehledné 5-tečky.',
             visible: () => {
               const st = getMathState();
@@ -3933,9 +4529,9 @@
             },
             getValue: () => curChoiceVis,
             options: [
-              { value: 'objects', label: '🐱+3 Obrázky' },
-              { value: 'dots', label: '•••+3 Tečky' },
-              { value: 'number', label: '3 Jen číslo' }
+              { value: 'objects', label: 'Obrázky + číslo' },
+              { value: 'dots', label: 'Tečky + číslo' },
+              { value: 'number', label: 'Jen číslo' }
             ],
             onChange: (val) => {
               const st = getMathState();
@@ -3947,11 +4543,11 @@
           {
             id: 'math-result-visual',
             type: 'segmented',
-            label: '✨ Ukázat po splnění obrázek výsledku',
+            label: 'Ukázat po splnění obrázek výsledku',
             hint: 'Vedle výsledku rovnice (2 + 1 = 3) rozsvítí všechny obrázky pohromadě.',
             visible: () => {
               const st = getMathState();
-              return (st.level === 'count' || st.level === 'visual') && !isNumberLineActive(st) && !isBeadsActive(st);
+              return (st.level === 'count' || st.level === 'visual') && !isNumberLineActive(st) && !isBeadsActive(st) && !isNumbersOnlyMode(st);
             },
             getValue: () => String(curResVis),
             options: [
@@ -3969,7 +4565,7 @@
             id: 'math-range',
             type: 'segmented',
             label: 'Rozsah čísel',
-            hint: 'Pro začátek doporučujeme do 5. Rozsah do 20 funguje pro Korálky, Dráhu i Jen čísla.',
+            hint: 'Pro začátek doporučujeme do 5. Rozsah do 20 funguje pro Korálky, Dráhu i Z hlavy.',
             getValue: () => String(effRange),
             options: [
               { value: '5', label: 'do 5' },
@@ -3986,8 +4582,8 @@
           {
             id: 'math-choices',
             type: 'segmented',
-            label: '🎯 Počet možností v odpovědích',
-            hint: 'Méně karet znamená menší stres a snažší soustředění.',
+            label: 'Počet možností v odpovědích',
+            hint: 'Méně karet znamená menší stres a snazší soustředění.',
             visible: () => {
               const st = getMathState();
               if (st.level === 'hands' || isBeadsExplore(st)) return false;
@@ -4010,7 +4606,7 @@
           {
             id: 'math-goal',
             type: 'segmented',
-            label: '⭐ Délka lekce (počet příkladů)',
+            label: 'Délka lekce (počet příkladů)',
             hint: 'Kolik příkladů zbývá do klidné pochvaly (přesýpací hvězdičky).',
             visible: () => !isBeadsExplore(getMathState()),
             getValue: () => String(curGoal),
@@ -4030,7 +4626,7 @@
           {
             id: 'math-custom-photos',
             type: 'segmented',
-            label: '📷 Vlastní fotky v Úrovni 0–2',
+            label: 'Vlastní fotky v Úrovni 1–2',
             hint: 'Počítat vlastní vyfocené hračky nebo ovoce z CardStudia je pro mozek snazší.',
             visible: () => {
               const st = getMathState();
@@ -4051,11 +4647,11 @@
           {
             id: 'math-reverse-scrub',
             type: 'segmented',
-            label: '🔄 Opakování přejetím zpět (obrázky i dráha)',
+            label: 'Opakování přejetím zpět (obrázky i dráha)',
             hint: 'Dítě může prstem přejíždět tam i zpět a znovu slyšet čísla.',
             visible: () => {
               const st = getMathState();
-              return !isBeadsActive(st) && (st.level === 'count' || st.level === 'visual' || isNumberLineActive(st));
+              return !isBeadsActive(st) && !isNumbersOnlyMode(st) && (st.level === 'count' || st.level === 'visual' || isNumberLineActive(st));
             },
             getValue: () => String(!(global.KlidnaStorage.getState().reverseScrubEnabled === false)),
             options: [
@@ -4065,27 +4661,6 @@
             onChange: (val) => {
               global.KlidnaStorage.getState().reverseScrubEnabled = (val !== 'false');
               global.KlidnaStorage.save();
-            }
-          },
-          {
-            id: 'math-dots-hint',
-            type: 'segmented',
-            label: 'Kostky nápovědy (Z hlavy)',
-            hint: '„Na vyžádání“ nechá rovnici čistou a po kliku na 💡 ukáže klikatelné kostky (u dalšího příkladu se samy schovají).',
-            visible: () => isNumbersOnlyMode(getMathState()),
-            getValue: () => getNumbersHintMode(getMathState()),
-            options: [
-              { value: 'peek', label: 'Na vyžádání (💡)' },
-              { value: 'always', label: 'Vždy vidět' },
-              { value: 'off', label: 'Vypnuto' }
-            ],
-            onChange: (val) => {
-              const st = getMathState();
-              st.numbersHintMode = ['peek', 'always', 'off'].includes(val) ? val : 'peek';
-              st.showDotsHint = st.numbersHintMode !== 'off';
-              global.KlidnaStorage.save();
-              renderControlsUI();
-              renderVisualArea();
             }
           }
         ];
@@ -4101,7 +4676,10 @@
         const homeBtn = document.getElementById('btn-nav-home');
         const titleEl = document.getElementById('topbar-title');
         if (homeBtn) homeBtn.classList.remove('hidden');
-        if (titleEl) titleEl.textContent = `➕ ${global.KlidnaI18n.t('modMathTitle')}`;
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'beads', global.KlidnaI18n.t('modMathTitle'));
+          else titleEl.textContent = global.KlidnaI18n.t('modMathTitle');
+        }
         if (!currentProblem) startNewProblem(false);
         else renderAll();
         prewarmMathNumbers();
@@ -4130,11 +4708,16 @@
     startSession,
     startNewProblem,
     applyCustomProblem,
+    getActiveTier,
+    applyMathTier,
     handleHandsPlaceOne,
     handleHandsRemoveOne,
     handleCountItemTap,
     handleChoiceTap,
     handleMathGateClick,
+    handleMathEqualsClick,
+    completeActiveTrace,
+    setMentalHintLevel,
     formatCountPhrase,
     buildSolvedSpeechParts,
     renderChoiceVisualHtml,

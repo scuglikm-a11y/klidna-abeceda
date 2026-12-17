@@ -1111,7 +1111,7 @@
         if (!isFullComplete) {
           bannerTxt.textContent = inRowMode
             ? `⭐ ${newCount}/${rowSlots.length} — Skvělé! Jdeme na další políčko`
-            : `⭐ ${newCount}/${target} — Skvělé! Chyť 🟢 pro další (${target - newCount}×)`;
+            : `${newCount}/${target} — Skvělé! Zkus ještě (${target - newCount}×)`;
         } else {
           bannerTxt.textContent = `⭐ Hotovo! ${getDisplayChar(item)} zvládnuto (${Math.min(newCount, target)}/${target})`;
         }
@@ -1430,7 +1430,7 @@
       if (isAct) {
         const badge = document.createElement('span');
         badge.className = 'tracing-row-badge is-active-badge';
-        badge.textContent = `${idx + 1}. ✏️`;
+        badge.textContent = `${idx + 1}.`;
         box.appendChild(badge);
         if (canvas.classList) canvas.classList.remove('hidden');
         box.appendChild(canvas);
@@ -1619,7 +1619,7 @@
     if (activeBadge) {
       activeBadge.classList.toggle('hidden', inDigits || !customActive);
       if (!inDigits && customActive) {
-        activeBadge.textContent = `🌱 Aktivních ${list.length} písmen`;
+        activeBadge.textContent = `Aktivních ${list.length} písmen`;
       }
     }
 
@@ -1648,7 +1648,8 @@
       }).join('');
       const isCustomActive = customHex === curHex && !PEN_COLORS.some((c) => c.hex.toLowerCase() === curHex);
       const customBtn = `<button type="button" class="pen-dot${isCustomActive ? ' is-selected' : ''}" data-pen-color="${customHex}" style="background:${customHex};" aria-label="Vlastní oblíbená barva" title="Vlastní oblíbená barva"></button>`;
-      const pickerBtn = `<label class="pen-picker-btn" title="Vybrat jinou oblíbenou barvu tužky" aria-label="Vybrat vlastní barvu tužky">🎨<input type="color" class="pen-picker-input" id="tracing-custom-color-input" value="${customHex}" aria-label="Výběr vlastní barvy"></label>`;
+      const palIco = global.KlidnaIcons ? global.KlidnaIcons.svg('palette') : '';
+      const pickerBtn = `<label class="pen-picker-btn" title="Vybrat jinou oblíbenou barvu tužky" aria-label="Vybrat vlastní barvu tužky">${palIco}<input type="color" class="pen-picker-input" id="tracing-custom-color-input" value="${customHex}" aria-label="Výběr vlastní barvy"></label>`;
       penBox.innerHTML = `${baseBtns}${customBtn}${pickerBtn}`;
     }
   }
@@ -1966,7 +1967,7 @@
           {
             id: 'tracing-end-goal',
             type: 'segmented',
-            label: '🧲 Barevný cíl na konci tahu',
+            label: 'Barevný cíl na konci tahu',
             hint: 'Pomáhá dotáhnout tah až na konec — časem ho můžete vypnout (Fading).',
             getValue: () => String(curEndGoal),
             options: [
@@ -1983,7 +1984,7 @@
           {
             id: 'tracing-filter',
             type: 'segmented',
-            label: '📘 Rozsah abecedy',
+            label: 'Rozsah abecedy',
             getValue: () => curFilter,
             options: [
               { value: 'all', label: 'Všechna (42)' },
@@ -2022,7 +2023,7 @@
               oneBtn.type = 'button';
               oneBtn.className = 'btn btn-sm';
               oneBtn.disabled = !item || curCount === 0;
-              oneBtn.textContent = item ? `Vynulovat „${item.upper}“ (${curCount}⭐)` : 'Vynulovat aktuální';
+              oneBtn.textContent = item ? `Vynulovat „${item.upper}“ (${curCount}×)` : 'Vynulovat aktuální';
               oneBtn.addEventListener('click', () => {
                 if (!item || !t.completedCounts) return;
                 delete t.completedCounts[item.id];
@@ -2074,7 +2075,10 @@
         const homeBtn = document.getElementById('btn-nav-home');
         const titleEl = document.getElementById('topbar-title');
         if (homeBtn) homeBtn.classList.remove('hidden');
-        if (titleEl) titleEl.textContent = `✏️ ${global.KlidnaI18n.t('modTracingTitle')}`;
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'edit', global.KlidnaI18n.t('modTracingTitle'));
+          else titleEl.textContent = global.KlidnaI18n.t('modTracingTitle');
+        }
         loadActiveLetter(false);
         if (global.KlidnaNudge) {
           global.KlidnaNudge.arm({

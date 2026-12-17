@@ -241,10 +241,10 @@
         </button>
 
         <button type="button" class="cal-trio-card is-today" style="background:${today.day.color};border-color:${today.day.border};" data-cal-speak="${escapeHtml(today.morningSentence)}">
-          <span class="cal-trio-kicker">★ DNES (${today.dayNum}. ${escapeHtml(today.month.name.toLowerCase())}) 🔊</span>
+          <span class="cal-trio-kicker">DNES (${today.dayNum}. ${escapeHtml(today.month.name.toLowerCase())}) ${global.KlidnaIcons ? global.KlidnaIcons.svg('speaker') : ''}</span>
           <span class="cal-trio-pic is-big" aria-hidden="true">${tVis}</span>
           <strong class="cal-today-name">${escapeHtml(today.day.name)}</strong>
-          <span class="cal-trio-sub">${today.day.isWeekend ? '🏠 Víkend (doma)' : '🎒 Pracovní / školkový den'}</span>
+          <span class="cal-trio-sub">${today.day.isWeekend ? 'Víkend (doma)' : 'Pracovní / školkový den'}</span>
         </button>
 
         <button type="button" class="cal-trio-card is-side" data-cal-speak="Zítra bude ${escapeHtml(today.tomorrow.name.toLowerCase())}.">
@@ -258,11 +258,12 @@
     // 2. 7 barevně stálých dní v týdnu (s 📷 z CardStudia pro rodinnou kotvu dne!)
     const weekEl = document.getElementById('cal-week-grid');
     if (weekEl) {
+      const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
       weekEl.innerHTML = data.DAYS_OF_WEEK.map((d) => {
         const isToday = d.idx === today.dayIdx;
         const vis = renderVisualForWord(d.name, d.svg);
         const camBtn = global.KlidnaCardStudio
-          ? `<button type="button" class="cal-cam-btn parent-only-ui" data-cal-edit-word="${escapeHtml(d.name)}" data-cal-edit-kind="day" title="Přidat rodinnou fotku ke dni ${escapeHtml(d.name)} (např. bazén, babička)">📷</button>`
+          ? `<button type="button" class="cal-cam-btn parent-only-ui" data-cal-edit-word="${escapeHtml(d.name)}" data-cal-edit-kind="day" title="Přidat rodinnou fotku ke dni ${escapeHtml(d.name)} (např. bazén, babička)">${camIco}</button>`
           : '';
         return `
           <div class="cal-day-wrap${isToday ? ' is-today' : ''}${d.isWeekend ? ' is-weekend' : ''}" style="background:${d.color};border-color:${d.border};">
@@ -270,7 +271,7 @@
             <button type="button" class="cal-day-btn" data-cal-speak="${escapeHtml(d.spokenHint)}" data-cal-word="${escapeHtml(d.name)}">
               <span class="cal-day-pic" aria-hidden="true">${vis}</span>
               <span class="cal-day-name">${escapeHtml(d.name)}</span>
-              <span class="cal-day-tag">${isToday ? '★ Dnes' : (d.isWeekend ? '🏠 Víkend' : `${d.idx + 1}. den`)}</span>
+              <span class="cal-day-tag">${isToday ? 'Dnes' : (d.isWeekend ? 'Víkend' : `${d.idx + 1}. den`)}</span>
             </button>
           </div>
         `;
@@ -280,12 +281,13 @@
     // 3. 4 roční období
     const seasonsEl = document.getElementById('cal-seasons-grid');
     if (seasonsEl) {
+      const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
       seasonsEl.innerHTML = data.SEASONS.map((s) => {
         const isCurrent = s.id === today.season.id;
         const isSelected = s.id === selectedSeasonId;
         const vis = renderVisualForWord(s.name, s.svg);
         const camBtn = global.KlidnaCardStudio
-          ? `<button type="button" class="cal-cam-btn parent-only-ui" data-cal-edit-word="${escapeHtml(s.name)}" data-cal-edit-kind="season" title="Přidat vlastní rodinnou fotku pro období ${escapeHtml(s.name)}">📷</button>`
+          ? `<button type="button" class="cal-cam-btn parent-only-ui" data-cal-edit-word="${escapeHtml(s.name)}" data-cal-edit-kind="season" title="Přidat vlastní rodinnou fotku pro období ${escapeHtml(s.name)}">${camIco}</button>`
           : '';
         return `
           <div class="cal-season-wrap${isCurrent ? ' is-current' : ''}${isSelected ? ' is-selected' : ''}" style="background:${s.bg};border-color:${s.border};">
@@ -293,7 +295,7 @@
             <button type="button" class="cal-season-btn" data-cal-season="${escapeHtml(s.id)}" data-cal-speak="${escapeHtml(s.spokenHint)}">
               <span class="cal-season-pic" aria-hidden="true">${vis}</span>
               <strong>${escapeHtml(s.name)}</strong>
-              ${isCurrent ? '<span class="cal-season-now">★ Teď</span>' : ''}
+              ${isCurrent ? '<span class="cal-season-now">Teď</span>' : ''}
             </button>
           </div>
         `;
@@ -662,7 +664,7 @@
           {
             id: 'cal-home-banner',
             type: 'segmented',
-            label: '🏠 Ranní pruh „Dnes je…“ na úvodní obrazovce',
+            label: 'Ranní pruh „Dnes je…“ na úvodní obrazovce',
             hint: 'Zobrazí dnešní den nad 4 kartami bez přidání páté rušivé karty.',
             getValue: () => String(curBanner),
             options: [
@@ -681,7 +683,7 @@
           {
             id: 'cal-show-months',
             type: 'segmented',
-            label: '📆 Zobrazit 12 měsíců v Ranním přehledu',
+            label: 'Zobrazit 12 měsíců v Ranním přehledu',
             hint: 'Pro mladší děti doporučujeme začít jen dny v týdnu a ročními obdobími.',
             getValue: () => String(curMonths),
             options: [
@@ -698,7 +700,7 @@
           {
             id: 'cal-choices',
             type: 'segmented',
-            label: '🎯 Počet možností v Procvičování',
+            label: 'Počet možností v Procvičování',
             hint: 'Méně karet znamená snazší a klidnější výběr.',
             getValue: () => String(curCh),
             options: [
@@ -738,7 +740,10 @@
         const homeBtn = document.getElementById('btn-nav-home');
         const titleEl = document.getElementById('topbar-title');
         if (homeBtn) homeBtn.classList.remove('hidden');
-        if (titleEl) titleEl.textContent = '📅 Čas, dny a rok';
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'calendar', 'Dny a čas');
+          else titleEl.textContent = 'Dny a čas';
+        }
         // Pokud neběží Denní plán, otevíráme vždy v klidném Ranním přehledu (0 stresu!)
         if (!sessionCallback) mode = 'overview';
         renderAll();

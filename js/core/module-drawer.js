@@ -236,7 +236,7 @@
 
     const summary = document.createElement('summary');
     summary.className = 'drawer-details-summary';
-    summary.innerHTML = `<span>🔤 Aktivní písmenka (klávesnice i opisování)</span><span class="badge-ok">${activeSet.size} / ${allAz.length}</span>`;
+    summary.innerHTML = `<span>Aktivní písmenka (klávesnice i opisování)</span><span class="badge-ok">${activeSet.size} / ${allAz.length}</span>`;
     details.appendChild(summary);
 
     const inner = document.createElement('div');
@@ -259,12 +259,12 @@
       return b;
     };
 
-    presets.appendChild(makePresetBtn('🌱 Začátečník (8)', 'btn-sage', () => applyActiveLetters(BEGINNER_LETTERS, onAfterChange)));
-    presets.appendChild(makePresetBtn('📘 Bez háčků (26)', '', () => {
+    presets.appendChild(makePresetBtn('Začátečník (8)', 'btn-sage', () => applyActiveLetters(BEGINNER_LETTERS, onAfterChange)));
+    presets.appendChild(makePresetBtn('Bez háčků (26)', '', () => {
       const basic = (global.ALPHABET_DATA || []).filter((it) => it.basic).map((it) => it.upper);
       applyActiveLetters(basic, onAfterChange);
     }));
-    presets.appendChild(makePresetBtn('🌟 Všechna (42)', '', () => applyActiveLetters([], onAfterChange)));
+    presets.appendChild(makePresetBtn('Všechna (42)', '', () => applyActiveLetters([], onAfterChange)));
     inner.appendChild(presets);
 
     const grid = document.createElement('div');

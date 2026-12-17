@@ -31,14 +31,14 @@
   ];
 
   const FOLDERS = [
-    { id: 'Moje karty',   icon: '⭐', label: 'Moje' },
-    { id: 'Jídlo',        icon: '🍎', label: 'Jídlo' },
-    { id: 'Hračky',       icon: '🚗', label: 'Hračky' },
-    { id: 'Doma',         icon: '🏠', label: 'Doma & Režim' },
-    { id: 'Lidé a pocity', icon: '👨‍👩‍👧', label: 'Lidé & Pocity' },
-    { id: 'Zvířata',      icon: '🐾', label: 'Zvířata' },
-    { id: 'Kde a jaký',   icon: '🧭', label: 'Kde & Jaký' },
-    { id: 'Čas',          icon: '📅', label: 'Čas' }
+    { id: 'Moje karty',    icon: 'star',     label: 'Moje' },
+    { id: 'Jídlo',         icon: 'apple',    label: 'Jídlo' },
+    { id: 'Hračky',        icon: 'car-line', label: 'Hračky' },
+    { id: 'Doma',          icon: 'house',    label: 'Doma & Režim' },
+    { id: 'Lidé a pocity', icon: 'users',    label: 'Lidé & Pocity' },
+    { id: 'Zvířata',       icon: 'paw',      label: 'Zvířata' },
+    { id: 'Kde a jaký',    icon: 'compass',  label: 'Kde & Jaký' },
+    { id: 'Čas',           icon: 'calendar', label: 'Čas' }
   ];
 
   let activeFolder = 'Jídlo';
@@ -320,8 +320,10 @@
     const { escapeHtml } = global.KlidnaI18n;
     const visual = global.KlidnaMedia.renderVisualHtml(card.key, card.svg);
     const hasVoice = global.KlidnaMedia.hasAudio(card.key);
+    const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
+    const micIco = global.KlidnaIcons ? global.KlidnaIcons.svg('mic') : '';
     const editBadge = editMode
-      ? `<span class="aac-card-edit-badge" aria-hidden="true">📷${hasVoice ? ' 🎙' : ''}</span>`
+      ? `<span class="aac-card-edit-badge" aria-hidden="true">${camIco}${hasVoice ? micIco : ''}</span>`
       : '';
     return `
       <button type="button"
@@ -344,7 +346,7 @@
       if (global.KlidnaIcons) {
         global.KlidnaIcons.setButton(editBtn, editMode ? 'check' : 'camera', editMode ? 'Hotovo (ukončit úpravy)' : 'Upravit / přidat karty');
       } else {
-        editBtn.textContent = editMode ? '✓ Hotovo (ukončit úpravy)' : '📷 Upravit / přidat karty';
+        editBtn.textContent = editMode ? 'Hotovo (ukončit úpravy)' : 'Upravit / přidat karty';
       }
     }
     const densSeg = document.getElementById('aac-density-seg');
@@ -418,9 +420,10 @@
     const { escapeHtml } = global.KlidnaI18n;
     bar.innerHTML = FOLDERS.map((f) => {
       const active = f.id === activeFolder;
+      const icoHtml = global.KlidnaIcons ? global.KlidnaIcons.svg(f.icon) : '';
       return `
         <button type="button" class="aac-folder-tab${active ? ' is-active' : ''}" data-aac-tab="${escapeHtml(f.id)}" aria-pressed="${active ? 'true' : 'false'}">
-          <span aria-hidden="true">${f.icon}</span> ${escapeHtml(f.label)}
+          ${icoHtml}<span class="ui-btn-lbl">${escapeHtml(f.label)}</span>
         </button>
       `;
     }).join('');
@@ -437,7 +440,7 @@
       emptyHint = `
         <div class="aac-empty-folder">
           Zatím tu nemáš žádné vlastní fotky ani karty.
-          Klepni nahoře na <strong>„📷 Upravit / přidat karty“</strong> a vyfoť první oblíbenou věc (třeba hrníček nebo babičku).
+          Klepni nahoře na <strong>„Upravit / přidat karty“</strong> a vyfoť první oblíbenou věc (třeba hrníček nebo babičku).
         </div>
       `;
     }
@@ -612,7 +615,7 @@
       obsBtn.setAttribute('aria-pressed', req ? 'true' : 'false');
       const obsLbl = req ? 'Nejdřív fotka: Zap' : 'Nejdřív fotka: Vyp';
       if (global.KlidnaIcons) global.KlidnaIcons.setButton(obsBtn, 'eye', obsLbl);
-      else obsBtn.textContent = `👁 ${obsLbl}`;
+      else obsBtn.textContent = obsLbl;
     }
 
     const matchable = getMatchableCards();
@@ -622,16 +625,18 @@
       const suggestions = ['hrnek', 'auto', 'jablko', 'kočka']
         .filter((w) => !global.KlidnaMedia || !global.KlidnaMedia.hasImage(global.KlidnaMedia.makeWordKey(w)))
         .slice(0, 2);
+      const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
+      const palIco = global.KlidnaIcons ? global.KlidnaIcons.svg('palette') : '';
       const btnsHtml = suggestions.map((w) => {
         const label = w.charAt(0).toUpperCase() + w.slice(1);
-        return `<button type="button" class="btn btn-primary" data-match-quick-photo="${escapeHtml(w)}">📷 Vyfotit ${escapeHtml(label)}</button>`;
+        return `<button type="button" class="btn btn-primary" data-match-quick-photo="${escapeHtml(w)}">${camIco}<span class="ui-btn-lbl">Vyfotit ${escapeHtml(label)}</span></button>`;
       }).join('');
       const hasOne = matchable.length === 1
         ? `Už máš 1 vyfocenou věc (<strong>${escapeHtml(matchable[0].slovo)}</strong>) — vyfoť ještě 1 další a hra se hned spustí.`
         : 'Vyfoť aspoň 2 známé věci z domova (třeba hrnek a auto) — aplikace z nich hned vytvoří klidnou párovací hru.';
       bodyEl.innerHTML = `
         <div class="aac-match-empty">
-          <div style="font-size: 2.2rem;" aria-hidden="true">📷 ➜ 🎨</div>
+          <div style="display:inline-flex;align-items:center;gap:10px;color:var(--primary);" aria-hidden="true">${camIco}<span>→</span>${palIco}</div>
           <h3 style="margin: 0; color: var(--primary);">Trénink „Fotka → Symbol“</h3>
           <p>${hasOne}</p>
           <div class="action-group">${btnsHtml}</div>
@@ -670,7 +675,7 @@
     }).join('');
 
     const observeBadge = needsObserve
-      ? '<span class="aac-match-observe-pill">👆 Klepni nejdřív sem</span>'
+      ? '<span class="aac-match-observe-pill">Klepni nejdřív sem</span>'
       : '';
 
     bodyEl.innerHTML = `
@@ -680,7 +685,7 @@
           <img src="${photoUrl}" alt="${escapeHtml(q.target.slovo)}" draggable="false">
           <span class="aac-match-source-label">${escapeHtml(q.target.slovo)}</span>
         </button>
-        <span class="aac-match-arrow" aria-hidden="true">➜</span>
+        <span class="aac-match-arrow" aria-hidden="true">→</span>
         <div class="aac-match-target-slot${q.solved ? ' is-solved' : ''}" id="aac-match-target-slot" aria-label="Cílový symbol">
           ${slotInner}
         </div>
@@ -692,9 +697,9 @@
 
     if (statusEl) {
       statusEl.textContent = q.solved
-        ? `⭐ Správně! ${q.target.slovo} — fotka i symbol patří k sobě.`
+        ? `Správně! ${q.target.slovo} — fotka i symbol patří k sobě.`
         : (needsObserve
-          ? '👆 Nejdřív klepni na fotku nahoře, pak vyber stejný obrázek.'
+          ? 'Nejdřív klepni na fotku nahoře, pak vyber stejný obrázek.'
           : 'Který kreslený obrázek je stejný jako fotka?');
     }
   }
@@ -1228,7 +1233,7 @@
           {
             id: 'aac-density',
             type: 'segmented',
-            label: '🧩 Pevné jádro komunikátoru',
+            label: 'Pevné jádro komunikátoru',
             hint: 'Pro začátečníka stačí 6 klíčových slov na stálých pozicích.',
             getValue: () => curDensity,
             options: [
@@ -1245,7 +1250,7 @@
           {
             id: 'aac-fringe',
             type: 'segmented',
-            label: '🗂 Spodní složky slov (maskování)',
+            label: 'Spodní složky slov (maskování)',
             hint: 'Dočasné skrytí spodních složek nezamíchá horní jádro — dítě si udrží motorický plán.',
             getValue: () => String(curFringeVisible),
             options: [
@@ -1262,7 +1267,7 @@
           {
             id: 'aac-strip',
             type: 'segmented',
-            label: '💬 Proužek věty nahoře',
+            label: 'Proužek věty nahoře',
             getValue: () => String(curStrip),
             options: [
               { value: 'true', label: 'Zapnuto' },
@@ -1278,14 +1283,14 @@
           {
             id: 'aac-default-mode',
             type: 'segmented',
-            label: '🪜 Výchozí zobrazení fotek na kartách',
+            label: 'Výchozí zobrazení fotek na kartách',
             hint: 'Osa abstrakce od skutečné fotky přes Můstek až k obecnému symbolu.',
             getValue: () => curDefMode,
             options: [
-              { value: 'photo', label: '📸 Fotka' },
-              { value: 'bridge', label: '📸+🎨 Můstek' },
-              { value: 'bridge_reverse', label: '🎨+📸 Obrácený' },
-              { value: 'svg', label: '🎨 Symbol' }
+              { value: 'photo', label: 'Fotka' },
+              { value: 'bridge', label: 'Můstek' },
+              { value: 'bridge_reverse', label: 'Obrácený' },
+              { value: 'svg', label: 'Symbol' }
             ],
             onChange: (val) => {
               const st = getAacState();
@@ -1297,7 +1302,7 @@
           {
             id: 'aac-match-choices',
             type: 'segmented',
-            label: '🔗 Fotka → Symbol: počet karet na výběr',
+            label: 'Fotka → Symbol: počet karet na výběr',
             getValue: () => String(curMatchCh),
             options: [
               { value: '2', label: '2 karty' },
@@ -1318,7 +1323,7 @@
           {
             id: 'aac-match-observe',
             type: 'segmented',
-            label: '👁 Fotka → Symbol: nejdřív ťuknout na fotku',
+            label: 'Fotka → Symbol: nejdřív ťuknout na fotku',
             hint: 'Pozorovací reakce (Observing Response) učí dítě nejprve se podívat na vzor nahoře.',
             getValue: () => String(curObserve),
             options: [
@@ -1357,7 +1362,10 @@
         const homeBtn = document.getElementById('btn-nav-home');
         const titleEl = document.getElementById('topbar-title');
         if (homeBtn) homeBtn.classList.remove('hidden');
-        if (titleEl) titleEl.textContent = '🖼 Slova a komunikátor';
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'chat', 'Komunikátor (AAK)');
+          else titleEl.textContent = 'Komunikátor (AAK)';
+        }
         renderAll();
       },
       onLeave: () => {

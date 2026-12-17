@@ -669,7 +669,7 @@
   function registerDrawer() {
     if (!global.KlidnaModuleDrawer) return;
     global.KlidnaModuleDrawer.register('colorsShapes', {
-      title: '🎨 Nastavení — Barvy a tvary',
+      title: 'Nastavení — Barvy a tvary',
       subtitle: 'Počet možností, aktivní barvy i tvary se mění hned živě',
       getItems: () => {
         const cs = getCsState();
@@ -681,9 +681,9 @@
             label: 'Režim karty',
             getValue: () => cs.mode || 'explore',
             options: [
-              { value: 'explore', label: '👀 Objevuj' },
-              { value: 'find', label: '🎯 Najdi' },
-              { value: 'trace', label: '✏️ Obtáhni tvar' }
+              { value: 'explore', label: 'Objevuj' },
+              { value: 'find', label: 'Najdi' },
+              { value: 'trace', label: 'Obtáhni tvar' }
             ],
             onChange: (val) => setMode(val, false)
           },
@@ -694,9 +694,9 @@
             visible: () => cs.mode === 'find',
             getValue: () => cs.findFocus || 'colors',
             options: [
-              { value: 'colors', label: '🎨 Barvy' },
-              { value: 'shapes', label: '🔷 Tvary' },
-              { value: 'both', label: '✨ Barva + tvar' }
+              { value: 'colors', label: 'Barvy' },
+              { value: 'shapes', label: 'Tvary' },
+              { value: 'both', label: 'Barva + tvar' }
             ],
             hint: 'Pro začátečníky nech zvlášť jen barvy nebo jen tvary — kombinaci přidej až později.',
             onChange: (val) => {
@@ -725,7 +725,7 @@
           {
             id: 'cs-goal-count',
             type: 'segmented',
-            label: 'Počet úkolů do pochvaly (★)',
+            label: 'Počet úkolů do pochvaly',
             visible: () => cs.mode === 'find',
             getValue: () => String(cs.goalCount || 5),
             options: [
@@ -742,7 +742,7 @@
           {
             id: 'cs-trace-stars',
             type: 'segmented',
-            label: 'Kolikrát obtáhnout tvar (★)',
+            label: 'Kolikrát obtáhnout tvar',
             visible: () => cs.mode === 'trace',
             getValue: () => String(cs.traceTargetStars || 3),
             options: [
@@ -764,8 +764,8 @@
             visible: () => cs.mode !== 'trace',
             getValue: () => (cs.useCustomPhotos !== false ? 'true' : 'false'),
             options: [
-              { value: 'true', label: '📷 Zapnuto' },
-              { value: 'false', label: '🎨 Jen kresby' }
+              { value: 'true', label: 'Zapnuto' },
+              { value: 'false', label: 'Jen kresby' }
             ],
             hint: 'Když máš vyfocené třeba jablko nebo banán v CardStudiu, automaticky se ukáže u dané barvy.',
             onChange: (val) => {
@@ -782,7 +782,7 @@
               const activeSet = new Set(getActiveColors().map((c) => c.id));
               const lbl = document.createElement('div');
               lbl.className = 'drawer-setting-label';
-              lbl.textContent = `🎨 Aktivní barvy (${activeSet.size} / ${data.COLORS.length})`;
+              lbl.textContent = `Aktivní barvy (${activeSet.size} / ${data.COLORS.length})`;
               sec.appendChild(lbl);
 
               const presets = document.createElement('div');
@@ -844,7 +844,7 @@
               const activeSet = new Set(getActiveShapes(false).map((s) => s.id));
               const lbl = document.createElement('div');
               lbl.className = 'drawer-setting-label';
-              lbl.textContent = `🔷 Aktivní tvary (${activeSet.size} / ${data.SHAPES.length})`;
+              lbl.textContent = `Aktivní tvary (${activeSet.size} / ${data.SHAPES.length})`;
               sec.appendChild(lbl);
 
               const chips = document.createElement('div');
@@ -883,10 +883,10 @@
             visible: () => cs.mode === 'trace',
             getValue: () => String(global.KlidnaStorage.getState().riderIcon || 'dot'),
             options: [
-              { value: 'dot', label: '● Tečka' },
-              { value: 'car', label: '🚗 Auto' },
-              { value: 'train', label: '🚂 Vlak' },
-              { value: 'ladybug', label: '🐞 Beruška' }
+              { value: 'dot', label: 'Tečka' },
+              { value: 'car', label: 'Autíčko' },
+              { value: 'train', label: 'Vláček' },
+              { value: 'ladybug', label: 'Beruška' }
             ],
             onChange: (val) => {
               const st = global.KlidnaStorage.getState();
@@ -1039,7 +1039,10 @@
           const homeBtn = document.getElementById('btn-nav-home');
           const titleEl = document.getElementById('topbar-title');
           if (homeBtn) homeBtn.classList.remove('hidden');
-          if (titleEl) titleEl.textContent = '🎨 Barvy a tvary';
+          if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'palette', 'Barvy a tvary');
+          else titleEl.textContent = 'Barvy a tvary';
+        }
           if (!activeSession) {
             renderAll(false);
           }

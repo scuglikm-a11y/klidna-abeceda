@@ -62,8 +62,22 @@
 }
 
 .home-card-icon {
-  font-size: 3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
+}
+
+.home-tile-svg {
+  width: 60px;
+  height: 60px;
+  display: block;
+  pointer-events: none;
+}
+
+.home-grid.is-six-grid .home-tile-svg {
+  width: 56px;
+  height: 56px;
 }
 
 .home-card-title {
@@ -6883,4 +6897,514 @@ body.hide-parent-tips #parent-tip-of-day {
 
 .math-die-group-btn.is-role-b .math-die-val {
   color: #a66224;
+}
+
+/* ==========================================================================
+   ETAPA 5.21: Čistý rozcestník — řazení & viditelnost modulů v Rodičovské zóně
+   ========================================================================== */
+.home-morning-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.parent-modules-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.parent-modules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.parent-mod-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--surface-raised, #fcfbfa);
+  contain: layout style;
+}
+
+.parent-mod-row.is-hidden-mod {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.parent-mod-row.is-dragging {
+  border-color: var(--primary);
+  background: var(--primary-soft, #eaf2f7);
+  box-shadow: var(--shadow-md, 0 6px 18px rgba(44, 62, 68, 0.14));
+}
+
+.parent-mod-drag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.parent-mod-drag:active {
+  cursor: grabbing;
+  color: var(--primary);
+  background: var(--surface-soft);
+}
+
+.parent-mod-arrows {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.parent-mod-arrow-btn {
+  min-width: 38px;
+  min-height: 42px;
+  padding: 0 6px;
+  justify-content: center;
+}
+
+.parent-mod-arrow-btn:disabled {
+  opacity: 0.34;
+  cursor: default;
+}
+
+.parent-mod-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.parent-mod-tile-svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+  pointer-events: none;
+}
+
+.parent-mod-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.parent-mod-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.2;
+}
+
+.parent-mod-group {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.parent-mod-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.parent-mod-drawer-btn {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0 8px;
+  justify-content: center;
+}
+
+.parent-mod-vis-btn {
+  min-width: 96px;
+  min-height: 42px;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.parent-mod-vis-btn.is-on {
+  background: var(--secondary, #4e7a5d);
+  border-color: var(--secondary, #4e7a5d);
+  color: #ffffff;
+}
+
+@media (max-width: 600px) {
+  .parent-mod-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .parent-mod-actions {
+    margin-left: auto;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5.22: Matematika v 5 čistých didaktických úrovních (1->5),
+   klikatelné (=), sjednocené obtahování (a, b, =) & 2stupňová pomoc Ú5
+   ========================================================================== */
+.math-top-toolbar {
+  row-gap: 8px;
+}
+
+.math-tier-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.math-tier-seg .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.math-top-subcontrols {
+  flex-wrap: wrap;
+}
+
+/* Klikatelné tlačítko (=) v rovnici — zelený signál „Rovná se -> vyber číslo“ */
+.math-eq-op-btn.is-gate-active.is-op-equals {
+  border-color: #3a6349;
+  background: linear-gradient(180deg, #6b9e7e 0%, #4e7a5d 100%);
+  color: #ffffff;
+  box-shadow: 0 0 0 5px rgba(78, 122, 93, 0.28), 0 5px 12px rgba(26, 46, 34, 0.16);
+}
+
+.math-eq-op-btn.is-gate-active.is-op-equals.is-gate-nudge {
+  box-shadow: 0 0 0 8px rgba(78, 122, 93, 0.44), 0 6px 14px rgba(26, 46, 34, 0.22);
+}
+
+/* Právě obtahovaná číslice v rovnici svítí jako jasná kotva */
+.math-equation-row .is-tracing-now {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: rgba(60, 110, 143, 0.14);
+  box-shadow: 0 0 0 3px rgba(60, 110, 143, 0.28);
+}
+
+.math-equation-row .math-eq-role-b.is-tracing-now {
+  background: rgba(196, 124, 50, 0.16);
+  box-shadow: 0 0 0 3px rgba(196, 124, 50, 0.30);
+}
+
+/* Sémantické orámování obtahovacího boxu podle role (modrá a / jantarová b / zelený výsledek) */
+.math-trace-box.is-trace-role-a,
+.math-trace-box.is-trace-role-count {
+  border-color: #7ea6be;
+  background: #f3f8fb;
+}
+
+.math-trace-box.is-trace-role-b {
+  border-color: #d9ae7e;
+  background: #fcf6ee;
+}
+
+.math-trace-box.is-trace-role-result {
+  border-color: #7ba68a;
+  background: #f1f8f3;
+}
+
+/* Úroveň 1 (Poznej číslo): náhled před obtažením číslice */
+.math-count-preview-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 24px;
+  min-height: 112px;
+}
+
+.math-count-preview-pic {
+  width: 58px;
+  height: 58px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.72;
+}
+
+.math-count-preview-pic svg,
+.math-count-preview-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.math-count-preview-text {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-align: center;
+}
+
+/* Úroveň 5 (Z hlavy): 2stupňová záchranná pomoc (Kostky -> Korálky/Dráha) */
+.math-dice-actions-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.math-peek-escalate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.math-mental-helper-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.math-mental-helper-bar {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px dashed var(--border-strong);
+}
+
+.math-mental-helper-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* ==========================================================================
+   ETAPA 5.23: Postupný žebřík úrovní Matematiky (1 -> 5) & vizuální AAK pomoc Ú5
+   ========================================================================== */
+.math-parent-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.math-ladder-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.math-ladder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+}
+
+.math-ladder-kicker {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.math-ladder-desc {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.math-ladder-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.math-ladder-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.math-ladder-step.is-step-before {
+  border-color: #b7d0bf;
+  background: #f1f7f3;
+  color: #3a6349;
+}
+
+.math-ladder-step.is-step-active,
+.math-ladder-step[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(44, 68, 84, 0.18);
+}
+
+.math-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(60, 90, 110, 0.12);
+  font-size: 0.8rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.math-ladder-step.is-step-before .math-step-badge {
+  background: rgba(78, 122, 93, 0.18);
+  color: #2f593d;
+}
+
+.math-ladder-step.is-step-active .math-step-badge,
+.math-ladder-step[aria-pressed="true"] .math-step-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+
+.math-ladder-arrow {
+  color: var(--border-strong);
+  font-weight: 800;
+  font-size: 0.9rem;
+  user-select: none;
+}
+
+.math-subcontrols-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Vizuální AAK pomoc v Úrovni 5 (čitelné i bez čtení textu!) */
+.math-help-visual-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  border: 2px solid #9ab4c4;
+  background: #f6fafc;
+  color: var(--primary);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.math-help-visual-card.is-escalate {
+  border-color: #c8b89f;
+  background: #fbf8f1;
+}
+
+.math-help-aac-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1.5px solid #c4d9cb;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.math-help-aac-slot.is-sm {
+  width: 38px;
+  height: 38px;
+}
+
+.math-help-aac-slot.is-xs {
+  width: 32px;
+  height: 32px;
+}
+
+.math-help-aac-slot svg,
+.math-help-aac-slot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.math-help-arrow {
+  font-weight: 900;
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.math-help-preview-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.math-helper-mini-svg,
+.math-helper-card-svg {
+  display: block;
+}
+
+/* Jednotné zarovnání SVG ikon v tlačítkách a nadpisech po plošném úklidu emoji */
+.brand-title,
+.parent-tab-btn,
+.settings-sec-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }

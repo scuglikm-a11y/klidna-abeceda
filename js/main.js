@@ -216,7 +216,7 @@
         if (exitFocusFill) exitFocusFill.style.width = '0%';
         if (exitFocusLabel) {
           if (global.KlidnaIcons) global.KlidnaIcons.setButton(exitFocusLabel, 'lock', '');
-          else exitFocusLabel.textContent = '🔒';
+          else exitFocusLabel.textContent = 'Odemknout';
         }
       };
 
@@ -265,7 +265,7 @@
         if (global.KlidnaIcons) {
           global.KlidnaIcons.setButton(soundBtn, on ? 'sound' : 'mute', on ? 'Zvuk' : 'Ticho');
         } else {
-          soundBtn.textContent = on ? '🔊 Zvuk' : '🔇 Ticho';
+          soundBtn.textContent = on ? 'Zvuk' : 'Ticho';
         }
       }
     };
@@ -284,7 +284,8 @@
     const voicePill = document.getElementById('global-voice-pill');
     global.KlidnaAudio.onStatusChange((st) => {
       if (!voicePill) return;
-      voicePill.textContent = `🔊 ${st.label}`;
+      if (global.KlidnaIcons) global.KlidnaIcons.setButton(voicePill, 'speaker', st.label);
+      else voicePill.textContent = st.label;
       voicePill.classList.toggle('is-ready', st.state === 'ready');
       voicePill.classList.toggle('is-busy', st.state === 'loading' || st.state === 'synthesizing');
     });
@@ -338,7 +339,7 @@
     updatePwaInstallUI();
   }
 
-  const APP_VERSION = 'e5-19';
+  const APP_VERSION = 'e5-20';
   let swRegistration = null;
 
   function registerServiceWorker() {

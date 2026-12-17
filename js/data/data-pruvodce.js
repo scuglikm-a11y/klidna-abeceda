@@ -34,7 +34,7 @@
       icon: '🪜',
       title: '4 schůdky od fotky k piktogramu (Můstek)',
       situation: 'Dítě nereaguje na kreslený piktogram hrnku, ale svůj modrý hrnek pozná hned.',
-      why: 'Kresba je pro mozek zkratka. Vyfoťte skutečnou věc v CardStudiu a postupujte po 4 schůdcích: 📸 Fotka → 📸+🎨 Můstek (malý symbol v rohu) → 🎨+📸 Obrácený můstek (velký symbol + fotka v rohu) → 🎨 čistý symbol.',
+      why: 'Kresba je pro mozek zkratka. Vyfoťte skutečnou věc v CardStudiu a postupujte po 4 schůdcích: Fotka → Můstek (malý symbol v rohu) → Obrácený můstek (velký symbol + fotka v rohu) → čistý symbol.',
       actionLabel: 'Otevřít Žebřík mých fotek',
       actionType: 'parent-focus',
       actionTarget: 'parent-photo-ladder-card'
@@ -183,8 +183,8 @@
       icon: '📌',
       title: 'Jak zamknout tablet jen do této aplikace (15 s)',
       situation: 'Dítě během učení sjede z obrazovky a vyskočí do YouTube nebo her, takže musíte pořád hlídat displej.',
-      why: 'Android má vestavěné „Připnutí aplikace“ (Nastavení → Zabezpečení → Připnutí aplikací → v Přehledu otevřených oken klepněte na ikonu aplikace → Připnout). Na iPadu stejně funguje „Asistovaný přístup“ (Nastavení → Zpřístupnění → trojklik bočního tlačítka). Během našeho Denního úkolníku má dítě i tak pořád dostupné klidné tlačítko „✋ Pauza“.',
-      actionLabel: 'Otevřít 🧭 Denní úkolník',
+      why: 'Android má vestavěné „Připnutí aplikace“ (Nastavení → Zabezpečení → Připnutí aplikací → v Přehledu otevřených oken klepněte na ikonu aplikace → Připnout). Na iPadu stejně funguje „Asistovaný přístup“ (Nastavení → Zpřístupnění → trojklik bočního tlačítka). Během našeho Denního úkolníku má dítě i tak pořád dostupné klidné tlačítko „Pauza“.',
+      actionLabel: 'Otevřít Denní úkolník',
       actionType: 'route',
       actionTarget: 'planner'
     },
@@ -203,11 +203,11 @@
 
   // Tiché 1věté 💡 vysvětlivky pro klíčové přepínače v Rodičovské zóně (lze hromadně vypnout)
   const SETTING_HINTS = {
-    endGoalCue: '💡 Proč: Malý barevný cíl na konci tahu pomáhá mozku dotáhnout písmenko do konce; časem ho můžete ubrat (Fading).',
-    aacDisplayMode: '💡 Proč: Postupné ubírání opory (Fading) — od reálné fotky přes Můstek (fotka + piktogram) až k obecnému obrázku.',
-    childEraser: '💡 Proč: Skrytá guma brání bezcílnému mazání právě složeného slova (princip Zero Temptation).',
-    mathDots: '💡 Proč: Pomocné tečky u čísel jsou opěrná kolečka — až dítě počítá z hlavy, jedním klikem je vypnete.',
-    calBanner: '💡 Proč: Ranní orientace „Dnes je…“ dává dítěti předvídatelnost, bez přidání další rušivé karty na plochu.'
+    endGoalCue: 'Proč: Malý barevný cíl na konci tahu pomáhá mozku dotáhnout písmenko do konce; časem ho můžete ubrat (Fading).',
+    aacDisplayMode: 'Proč: Postupné ubírání opory (Fading) — od reálné fotky přes Můstek (fotka + piktogram) až k obecnému obrázku.',
+    childEraser: 'Proč: Skrytá guma brání bezcílnému mazání právě složeného slova (princip Zero Temptation).',
+    mathDots: 'Proč: Pomocné tečky u čísel jsou opěrná kolečka — až dítě počítá z hlavy, jedním klikem je vypnete.',
+    calBanner: 'Proč: Ranní orientace „Dnes je…“ dává dítěti předvídatelnost, bez přidání další rušivé karty na plochu.'
   };
 
   // Obsah pro 1stránkový A4 tahák „Pro babičku / školku / asistenta“

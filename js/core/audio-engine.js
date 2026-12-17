@@ -19,7 +19,7 @@
     {
       id: 'kasandra',
       label: 'Kasandra (ženský)',
-      icon: '👩',
+      icon: 'user',
       gender: 'female',
       license: 'CC BY 4.0 (Ondřej Šimek)',
       legacyMp3Dir: 'vlasta'
@@ -27,7 +27,7 @@
     {
       id: 'jirka',
       label: 'Jirka (mužský)',
-      icon: '👨',
+      icon: 'user',
       gender: 'male',
       license: 'CC0 / MIT (OHF-Voice)',
       legacyMp3Dir: 'antonin'
@@ -35,7 +35,7 @@
     {
       id: 'detsky',
       label: 'Dětský (vlastní model)',
-      icon: '👧',
+      icon: 'user',
       gender: 'child',
       license: 'Vlastní autorská nahrávka',
       legacyMp3Dir: ''
@@ -54,6 +54,8 @@
     s = s.replace(/\s*\+\s*/g, ' plus ');
     s = s.replace(/\s*[−–]\s*/g, ' mínus ');
     s = s.replace(/\s*=\s*/g, ' je ');
+    // Přirozená česká výslovnost pro Piper ONNX (koncové slabičné -dm jinak protahuje jako „sedmmm“)
+    s = s.replace(/(^|[^\p{L}])(s)edm(?=$|[^\p{L}])/giu, '$1$2edum');
     // Změkčit ostrý vykřičník a násobnou interpunkci (Piper/espeak jinak láme intonaci)
     s = s.replace(/\?+/g, '?');
     s = s.replace(/!+/g, '.');

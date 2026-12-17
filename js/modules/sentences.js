@@ -582,7 +582,7 @@
               const vowelCls = (s.colorVowels && pack.vowels.has(tok)) ? ' is-vowel' : '';
               return `<span class="letter-tile${vowelCls}" data-block-idx="${bIdx}" data-letter-idx="${lIdx}">${escapeHtml(formatLetterDisplay(tok))}</span>`;
             }).join('');
-            const splitBadge = isEdit ? '<span class="syl-split-badge" aria-hidden="true">✂</span>' : '';
+            const splitBadge = isEdit ? `<span class="syl-split-badge" aria-hidden="true">${global.KlidnaIcons ? global.KlidnaIcons.svg('scissors') : ''}</span>` : '';
             const title = isEdit
               ? `Klepnutím rozdělíš slabiku „${seg.text}“`
               : `Klepnutím přečteš slabiku „${seg.text}“ dohromady`;
@@ -597,21 +597,25 @@
             const nextSeg = segments[segIdx + 1];
             const leftEnd = seg.type === 'group' ? seg.indices[seg.indices.length - 1] : seg.index;
             const rightStart = nextSeg.type === 'group' ? nextSeg.indices[0] : nextSeg.index;
-            segHtml += `<button type="button" class="syl-join-btn" data-action="join-adjacent" data-block-idx="${bIdx}" data-left-end="${leftEnd}" data-right-start="${rightStart}" title="Spojit ${escapeHtml(seg.text)} + ${escapeHtml(nextSeg.text)} do jedné slabiky">🔗</button>`;
+            const linkIco = global.KlidnaIcons ? global.KlidnaIcons.svg('link') : '+';
+            segHtml += `<button type="button" class="syl-join-btn" data-action="join-adjacent" data-block-idx="${bIdx}" data-left-end="${leftEnd}" data-right-start="${rightStart}" title="Spojit ${escapeHtml(seg.text)} + ${escapeHtml(nextSeg.text)} do jedné slabiky">${linkIco}</button>`;
           }
           return segHtml;
         }).join('');
       }
 
+      const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
+      const eyeIco = global.KlidnaIcons ? global.KlidnaIcons.svg('eye') : '';
+      const spkIco = global.KlidnaIcons ? global.KlidnaIcons.svg('speaker') : '';
       const camBtnHtml = (picMode !== 'off' && wordStr.length >= 2 && global.KlidnaCardStudio)
-        ? `<button type="button" class="word-block-cam-btn parent-only-ui" data-action="edit-word-photo" data-block-idx="${bIdx}" title="Přidat nebo upravit vlastní fotku ke slovu „${escapeHtml(wordStr)}“">📷</button>`
+        ? `<button type="button" class="word-block-cam-btn parent-only-ui" data-action="edit-word-photo" data-block-idx="${bIdx}" title="Přidat nebo upravit vlastní fotku ke slovu „${escapeHtml(wordStr)}“">${camIco}</button>`
         : '';
 
       const isPeekHidden = Boolean(pic && picMode === 'peek' && !peekRevealedBlocks.has(block.id));
       let picHtml = '';
       if (pic && isPeekHidden) {
         picHtml = `<div class="word-block-pic-wrap is-cam-only">
-             <button type="button" class="word-block-peek-btn" data-action="peek-block" data-block-idx="${bIdx}" title="Ukázat obrázek ke slovu ${escapeHtml(pic.label)}">👁 Ukázat obrázek</button>
+             <button type="button" class="word-block-peek-btn" data-action="peek-block" data-block-idx="${bIdx}" title="Ukázat obrázek ke slovu ${escapeHtml(pic.label)}">${eyeIco}<span class="ui-btn-lbl">Ukázat obrázek</span></button>
              ${camBtnHtml}
            </div>`;
       } else if (pic) {
@@ -625,7 +629,7 @@
 
       const editBarHtml = (isEdit && block.letters.length > 0)
         ? `<div class="block-edit-bar">
-            <button type="button" class="mini-btn" data-action="speak-block" data-block-idx="${bIdx}">🔊 Slovo</button>
+            <button type="button" class="mini-btn" data-action="speak-block" data-block-idx="${bIdx}">${spkIco}<span class="ui-btn-lbl">Slovo</span></button>
             <button type="button" class="mini-btn" data-action="move-left" data-block-idx="${bIdx}" ${bIdx === 0 ? 'disabled' : ''}>←</button>
             <button type="button" class="mini-btn" data-action="move-right" data-block-idx="${bIdx}" ${bIdx === s.blocks.length - 1 ? 'disabled' : ''}>→</button>
             <button type="button" class="mini-btn" data-action="delete-block" data-block-idx="${bIdx}" title="Smazat slovo">×</button>
@@ -741,18 +745,20 @@
     if (inMission && missionSession.prompt) {
       const pic = findPictureForWord(missionSession.prompt);
       const miniPic = pic ? `<span class="mission-prompt-svg" aria-hidden="true">${pic.svg}</span>` : '';
-      promptHtml = `<span class="mission-prompt-pill">${miniPic}🎯 Úkol: <strong>${escapeHtml(missionSession.prompt)}</strong></span>`;
+      promptHtml = `<span class="mission-prompt-pill">${miniPic}Úkol: <strong>${escapeHtml(missionSession.prompt)}</strong></span>`;
     }
 
+    const starIco = global.KlidnaIcons ? global.KlidnaIcons.svg('star') : '';
+    const resetIco = global.KlidnaIcons ? global.KlidnaIcons.svg('reset') : '';
     const labelTxt = isComplete
-      ? '⭐ Výborně! Úkol splněn'
-      : `🎯 Ještě ${target - count}× pro splnění`;
+      ? `${starIco} Výborně! Úkol splněn`
+      : `Ještě ${target - count}× pro splnění`;
 
     const actionHtml = isComplete
-      ? (inMission ? '' : '<button type="button" class="btn btn-sm btn-sage" data-sent-star-action="reset">↺ Nová série</button>')
+      ? (inMission ? '' : `<button type="button" class="btn btn-sm btn-sage" data-sent-star-action="reset">${resetIco}<span class="ui-btn-lbl">Nová série</span></button>`)
       : `<div class="action-group">
-           <button type="button" class="btn btn-sm btn-primary" data-sent-star-action="add">⭐ +1 splněno</button>
-           ${inMission ? '' : '<button type="button" class="btn btn-sm parent-only-ui" data-sent-star-action="reset" title="Vynulovat sérii">↺</button>'}
+           <button type="button" class="btn btn-sm btn-primary" data-sent-star-action="add">${starIco}<span class="ui-btn-lbl">+1 splněno</span></button>
+           ${inMission ? '' : `<button type="button" class="btn btn-sm parent-only-ui" data-sent-star-action="reset" title="Vynulovat sérii">${resetIco}</button>`}
          </div>`;
 
     bar.innerHTML = `
@@ -835,7 +841,7 @@
     const { escapeHtml } = global.KlidnaI18n;
 
     if (!s.savedSentences || s.savedSentences.length === 0) {
-      listEl.innerHTML = '<span style="color: var(--text-muted); font-size: 0.9rem;">Zatím tu nejsou uložené věty — slož větu a klepni na „★ Uložit větu“.</span>';
+      listEl.innerHTML = '<span style="color: var(--text-muted); font-size: 0.9rem;">Zatím tu nejsou uložené věty — slož větu a klepni na „Uložit větu“.</span>';
       return;
     }
 
@@ -861,7 +867,7 @@
       if (global.KlidnaIcons) {
         global.KlidnaIcons.setButton(btn, isEdit ? 'check' : 'edit', isEdit ? 'Ukončit úpravy slabik' : 'Upravit slabiky');
       } else {
-        btn.textContent = isEdit ? '✓ Ukončit úpravy slabik' : '✏️ Upravit slabiky';
+        btn.textContent = isEdit ? 'Ukončit úpravy slabik' : 'Upravit slabiky';
       }
     }
     if (banner) banner.classList.toggle('hidden', !isEdit);
@@ -1839,7 +1845,7 @@
           {
             id: 'sent-magnet-star-goal',
             type: 'segmented',
-            label: '🧲 Hvězdičky v Slabičném magnetu',
+            label: 'Hvězdičky v Slabičném magnetu',
             hint: 'Výchozí je volný trenažér bez tlaku; pro řízený trénink zapněte 3× nebo 5×.',
             visible: () => getSentState().viewMode === 'magnet',
             getValue: () => String([0, 3, 5].includes(Number(s.magnetStarTarget)) ? Number(s.magnetStarTarget) : 0),
@@ -1858,13 +1864,13 @@
           {
             id: 'sent-pic-mode',
             type: 'segmented',
-            label: '🖼 Obrázky nad slovy (cesta ke čtení)',
+            label: 'Obrázky nad slovy (cesta ke čtení)',
             hint: 'V režimu „Jen po ťuknutí“ dítě nejdřív přečte čisté slovo a pak si ťuknutím ověří obrázek.',
             visible: () => getSentState().viewMode !== 'magnet',
             getValue: () => curPic,
             options: [
-              { value: 'always', label: '🖼 Vždy' },
-              { value: 'peek', label: '👁 Jen po ťuknutí' },
+              { value: 'always', label: 'Vždy' },
+              { value: 'peek', label: 'Jen po ťuknutí' },
               { value: 'off', label: 'Vypnuto' }
             ],
             onChange: (val) => {
@@ -1878,7 +1884,7 @@
           {
             id: 'sent-reverse-scrub',
             type: 'segmented',
-            label: '🔄 Opakování přejetím zpět (věty & slabiky)',
+            label: 'Opakování přejetím zpět (věty & slabiky)',
             hint: 'Dítě může couvnout jezdcem zpět a znovu slyšet slovo nebo spojenou slabiku.',
             getValue: () => String(!(global.KlidnaStorage.getState().reverseScrubEnabled === false)),
             options: [
@@ -1893,7 +1899,7 @@
           {
             id: 'sent-star-goal',
             type: 'segmented',
-            label: '⭐ Přesýpací hvězdičky (dril slabik a slov)',
+            label: 'Přesýpací hvězdičky (dril slabik a slov)',
             hint: 'Jasný začátek a konec cvičení (TEACCH) s klidnou pochvalou po dosypání.',
             getValue: () => String(curStars),
             options: [
@@ -1913,7 +1919,7 @@
           {
             id: 'sent-case',
             type: 'segmented',
-            label: '🔤 Velikost písmen',
+            label: 'Velikost písmen',
             getValue: () => curCase,
             options: [
               { value: 'upper', label: 'VELKÁ (A)' },
@@ -1929,7 +1935,7 @@
           {
             id: 'sent-quick-syl',
             type: 'segmented',
-            label: '🔗 Rychlé slabiky nad klávesnicí',
+            label: 'Rychlé slabiky nad klávesnicí',
             getValue: () => String(curQuick),
             options: [
               { value: 'true', label: 'Zobrazit' },
@@ -1954,7 +1960,7 @@
               details.className = 'drawer-details';
               const summary = document.createElement('summary');
               summary.className = 'drawer-details-summary';
-              summary.innerHTML = `<span>✏️ Upravit seznam rychlých slabik</span><span class="badge-ok">${syls.length}</span>`;
+              summary.innerHTML = `<span>Upravit seznam rychlých slabik</span><span class="badge-ok">${syls.length}</span>`;
               details.appendChild(summary);
 
               const body = document.createElement('div');
@@ -2029,7 +2035,7 @@
           {
             id: 'sent-kbd-layout',
             type: 'segmented',
-            label: '⌨️ Rozložení klávesnice',
+            label: 'Rozložení klávesnice',
             getValue: () => curKbd,
             options: [
               { value: 'az', label: 'Abeceda A–Ž' },
@@ -2045,7 +2051,7 @@
           {
             id: 'sent-color-vowels',
             type: 'segmented',
-            label: '🎨 Barevné samohlásky na klávesnici',
+            label: 'Barevné samohlásky na klávesnici',
             getValue: () => String(curVowels),
             options: [
               { value: 'true', label: 'Zapnuto' },
@@ -2061,7 +2067,7 @@
           {
             id: 'sent-child-eraser',
             type: 'segmented',
-            label: '🧹 Guma a odlepení písmen pro dítě',
+            label: 'Guma a odlepení písmen pro dítě',
             hint: 'Vypnutá guma brání bezcílnému mazání složeného slova (Zero Temptation).',
             getValue: () => String(curEraser),
             options: [
@@ -2078,17 +2084,17 @@
           {
             id: 'sent-rider-icon',
             type: 'segmented',
-            label: '🚗 Jezdec pro plynulé čtení (Sfumato)',
+            label: 'Jezdec pro plynulé čtení (Sfumato)',
             hint: 'Sdílené pro čtecí linku i tečku v obtahování. Výchozí tečka je nejklidnější.',
             getValue: () => {
               const g = global.KlidnaStorage.getState();
               return ['dot', 'car', 'train', 'ladybug'].includes(g.riderIcon) ? g.riderIcon : 'dot';
             },
             options: [
-              { value: 'dot', label: '● Tečka' },
-              { value: 'car', label: '🚗 Autíčko' },
-              { value: 'train', label: '🚂 Vláček' },
-              { value: 'ladybug', label: '🐞 Beruška' }
+              { value: 'dot', label: 'Tečka' },
+              { value: 'car', label: 'Autíčko' },
+              { value: 'train', label: 'Vláček' },
+              { value: 'ladybug', label: 'Beruška' }
             ],
             onChange: (val) => {
               const g = global.KlidnaStorage.getState();
@@ -2199,7 +2205,10 @@
         const homeBtn = document.getElementById('btn-nav-home');
         const titleEl = document.getElementById('topbar-title');
         if (homeBtn) homeBtn.classList.remove('hidden');
-        if (titleEl) titleEl.textContent = `🧩 ${global.KlidnaI18n.t('modSentencesTitle')}`;
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'blocks', global.KlidnaI18n.t('modSentencesTitle'));
+          else titleEl.textContent = global.KlidnaI18n.t('modSentencesTitle');
+        }
         renderAll();
         syncViewModeUI();
         syncSentenceNudge();

@@ -88,7 +88,7 @@
       const csVoices = global.KlidnaAudio.listSystemCzechVoices();
       const opts = ['<option value="">Automaticky nejlepší lokální čeština</option>'].concat(
         csVoices.map((v) => {
-          const tag = v.localService ? '📱 Offline' : '🌐 Online';
+          const tag = v.localService ? 'Offline' : 'Online';
           return `<option value="${escapeHtml(v.voiceURI)}">${escapeHtml(v.name)} (${tag})</option>`;
         })
       );
@@ -97,11 +97,11 @@
       if (sysHint) {
         const offlineCnt = csVoices.filter((v) => v.localService).length;
         if (csVoices.length === 0) {
-          sysHint.textContent = '⚠ Tablet zatím nehlásí český systémový hlas — v režimu letadlo bezpečně zaskočí offline Kasandra.';
+          sysHint.textContent = 'Tablet zatím nehlásí český systémový hlas — v režimu letadlo bezpečně zaskočí offline Kasandra.';
         } else if (offlineCnt > 0) {
-          sysHint.textContent = `✓ Nalezeno ${offlineCnt} lokálních offline českých hlasů v zařízení (celkem ${csVoices.length}).`;
+          sysHint.textContent = `Nalezeno ${offlineCnt} lokálních offline českých hlasů v zařízení (celkem ${csVoices.length}).`;
         } else {
-          sysHint.textContent = `⚠ Nalezeny jen online hlasy (${csVoices.length}) — bez internetu automaticky zaskočí offline Kasandra.`;
+          sysHint.textContent = `Nalezeny jen online hlasy (${csVoices.length}) — bez internetu automaticky zaskočí offline Kasandra.`;
         }
       }
     }
@@ -110,27 +110,31 @@
     const lastErr = typeof global.KlidnaAudio.getLastError === 'function' ? global.KlidnaAudio.getLastError() : '';
     if (statusEl) {
       statusEl.textContent = probe.available
-        ? (lastErr ? `⚠ ${probe.message} (poslední poznámka: ${lastErr})` : `● ${probe.message}`)
-        : `○ ${probe.message}`;
+        ? (lastErr ? `${probe.message} (poslední poznámka: ${lastErr})` : probe.message)
+        : probe.message;
     }
 
     if (slotsEl) {
       const slots = await global.KlidnaAudio.listVoiceSlotsStatus();
+      const ic = global.KlidnaIcons;
       slotsEl.innerHTML = slots.map((slot) => {
         const badge = slot.installed
-          ? `<span class="badge-ok">✓ ${slot.source === 'bundled' ? 'Připraven v balíčku' : 'Uložen v zařízení'} (${escapeHtml(slot.sizeLabel)})</span>`
-          : '<span class="badge-muted">○ Nepřidán</span>';
+          ? `<span class="badge-ok">${slot.source === 'bundled' ? 'Připraven v balíčku' : 'Uložen v zařízení'} (${escapeHtml(slot.sizeLabel)})</span>`
+          : '<span class="badge-muted">Nepřidán</span>';
+        const delIcon = ic ? ic.svg('trash') : '×';
+        const impIcon = ic ? ic.svg('folder') : '';
+        const userIcon = ic ? ic.svg(slot.icon || 'user') : '';
         const delBtn = (slot.installed && slot.source === 'user')
-          ? `<button type="button" class="btn btn-sm" data-slot-del="${escapeHtml(slot.id)}" title="Odebrat model">🗑</button>`
+          ? `<button type="button" class="btn btn-sm" data-slot-del="${escapeHtml(slot.id)}" title="Odebrat model" aria-label="Odebrat model">${delIcon}</button>`
           : '';
         return `
           <div class="voice-slot-row">
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
-              <strong>${slot.icon} ${escapeHtml(slot.label)}</strong>
+              <strong style="display:inline-flex; align-items:center; gap:6px;">${userIcon}${escapeHtml(slot.label)}</strong>
               ${badge}
             </div>
             <div style="display:inline-flex; gap:6px;">
-              <button type="button" class="btn btn-sm" data-slot-import="${escapeHtml(slot.id)}">📂 ${slot.installed ? 'Nahradit' : 'Přidat hlas'}</button>
+              <button type="button" class="btn btn-sm" data-slot-import="${escapeHtml(slot.id)}">${impIcon}<span>${slot.installed ? 'Nahradit' : 'Přidat hlas'}</span></button>
               ${delBtn}
             </div>
           </div>
@@ -140,8 +144,63 @@
 
     if (clipsEl) {
       const count = await global.KlidnaAudio.countCachedClips(st.voiceId === 'system' ? null : st.voiceId);
-      clipsEl.textContent = `🧠 Naučená offline paměť vět: ${count} uloženo`;
+      clipsEl.textContent = `Naučená offline paměť vět: ${count} uloženo`;
     }
+  }
+
+  const HOME_MODULES_META = {
+    tracing:      { titleKey: 'modTracingTitle',      fallback: 'Abeceda a opisování', group: 'Jazyk' },
+    sentences:    { titleKey: 'modSentencesTitle',    fallback: 'Skládání slov a vět', group: 'Jazyk' },
+    math:         { titleKey: 'modMathTitle',         fallback: 'Počítání (+ a −)',    group: 'Matematika' },
+    colorsShapes: { titleKey: 'modColorsShapesTitle', fallback: 'Barvy a tvary',       group: 'Logika' },
+    calendar:     { titleKey: 'modCalendarTitle',     fallback: 'Dny a čas',           group: 'Svět' },
+    wordsAac:     { titleKey: 'modWordsTitle',        fallback: 'Komunikátor (AAK)',   group: 'Komunikace' }
+  };
+
+  function getOrderedModuleIds(st) {
+    if (global.KlidnaStorage && typeof global.KlidnaStorage.sanitizeModuleOrder === 'function') {
+      return global.KlidnaStorage.sanitizeModuleOrder(st && st.moduleOrder);
+    }
+    return ['tracing', 'sentences', 'math', 'colorsShapes', 'calendar', 'wordsAac'];
+  }
+
+  function renderHomeModulesList() {
+    const listEl = document.getElementById('parent-modules-list');
+    if (!listEl) return;
+    const st = global.KlidnaStorage.getState();
+    const order = getOrderedModuleIds(st);
+    const { t, escapeHtml } = global.KlidnaI18n;
+    const vm = st.visibleModules || {};
+    const visibleCount = order.filter((id) => vm[id] !== false).length;
+    const ico = (name) => (global.KlidnaIcons && typeof global.KlidnaIcons.svg === 'function' ? global.KlidnaIcons.svg(name) : '');
+    const tile = (id) => (global.KlidnaIcons && typeof global.KlidnaIcons.tileSvg === 'function' ? global.KlidnaIcons.tileSvg(id, 'parent-mod-tile-svg') : '');
+
+    listEl.innerHTML = order.map((id, idx) => {
+      const meta = HOME_MODULES_META[id] || { titleKey: '', fallback: id, group: '' };
+      const title = (meta.titleKey && typeof t === 'function') ? (t(meta.titleKey) || meta.fallback) : meta.fallback;
+      const isVis = vm[id] !== false;
+      const lockLastOff = isVis && visibleCount <= 1;
+      return `
+        <div class="parent-mod-row${isVis ? '' : ' is-hidden-mod'}" data-mod-id="${escapeHtml(id)}" data-mod-idx="${idx}">
+          <span class="parent-mod-drag" data-mod-drag="${escapeHtml(id)}" title="Přetáhni prstem pro změnu pořadí" aria-hidden="true">${ico('grip')}</span>
+          <div class="parent-mod-arrows">
+            <button type="button" class="btn btn-sm parent-mod-arrow-btn" data-mod-move="up" data-mod-target="${escapeHtml(id)}" aria-label="Posunout ${escapeHtml(title)} nahoru"${idx === 0 ? ' disabled' : ''}>${ico('arrow-up')}</button>
+            <button type="button" class="btn btn-sm parent-mod-arrow-btn" data-mod-move="down" data-mod-target="${escapeHtml(id)}" aria-label="Posunout ${escapeHtml(title)} dolů"${idx === order.length - 1 ? ' disabled' : ''}>${ico('arrow-down')}</button>
+          </div>
+          <span class="parent-mod-icon" aria-hidden="true">${tile(id)}</span>
+          <div class="parent-mod-info">
+            <strong class="parent-mod-title">${escapeHtml(title)}</strong>
+            <span class="parent-mod-group">${escapeHtml(meta.group)} · pozice ${idx + 1}</span>
+          </div>
+          <div class="parent-mod-actions">
+            <button type="button" class="btn btn-sm parent-mod-drawer-btn" data-goto-drawer="${escapeHtml(id)}" title="Otevřít nastavení karty ${escapeHtml(title)}" aria-label="Nastavení karty ${escapeHtml(title)}">${ico('settings')}</button>
+            <button type="button" class="btn btn-sm parent-mod-vis-btn${isVis ? ' is-on' : ''}" data-mod-vis="${escapeHtml(id)}" aria-pressed="${isVis ? 'true' : 'false'}"${lockLastOff ? ' title="Alespoň 1 karta musí zůstat viditelná"' : ''}>
+              ${isVis ? 'Zobrazeno' : 'Skryto'}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
   function syncSettingsUI() {
@@ -173,9 +232,7 @@
     document.querySelectorAll('#seg-parent-gate [data-gate]').forEach((b) => {
       b.setAttribute('aria-pressed', String(st.parentGateEnabled) === b.dataset.gate ? 'true' : 'false');
     });
-    document.querySelectorAll('#seg-visible-modules [data-vis]').forEach((b) => {
-      b.setAttribute('aria-pressed', st.visibleModules[b.dataset.vis] !== false ? 'true' : 'false');
-    });
+    renderHomeModulesList();
     const showCalBanner = !(st.calendar && st.calendar.showHomeBanner === false);
     document.querySelectorAll('#seg-cal-banner [data-cal-banner]').forEach((b) => {
       b.setAttribute('aria-pressed', String(showCalBanner) === b.dataset.calBanner ? 'true' : 'false');
@@ -275,16 +332,18 @@
   }
 
   function formatModeShort(mode) {
-    if (mode === 'photo') return '📸 Fotka';
-    if (mode === 'bridge') return '📸+🎨 Můstek';
-    if (mode === 'bridge_reverse') return '🎨+📸 Obrácený';
-    return '🎨 Symbol';
+    if (mode === 'photo') return 'Fotka';
+    if (mode === 'bridge') return 'Můstek';
+    if (mode === 'bridge_reverse') return 'Obrácený';
+    return 'Symbol';
   }
 
   function renderPhotoLadder() {
     const listEl = document.getElementById('parent-photo-ladder-list');
     if (!listEl || !global.KlidnaMedia) return;
     const { escapeHtml } = global.KlidnaI18n;
+    const ic = global.KlidnaIcons;
+    const camSvg = ic ? ic.svg('camera') : '';
     const keys = typeof global.KlidnaMedia.getAllImageKeys === 'function'
       ? global.KlidnaMedia.getAllImageKeys()
       : [];
@@ -294,9 +353,9 @@
         <div class="photo-ladder-empty">
           <p style="margin: 0 0 8px;">Zatím nemáš vyfocenou žádnou vlastní věc. Začni 1–2 věcmi, které dítě dobře zná:</p>
           <div class="action-group">
-            <button type="button" class="btn btn-sm btn-primary" data-ladder-quick-photo="hrnek">📷 Vyfotit Hrnek</button>
-            <button type="button" class="btn btn-sm btn-primary" data-ladder-quick-photo="auto">📷 Vyfotit Auto</button>
-            <button type="button" class="btn btn-sm" data-ladder-quick-photo="jablko">📷 Vyfotit Jablko</button>
+            <button type="button" class="btn btn-sm btn-primary" data-ladder-quick-photo="hrnek">${camSvg}<span>Vyfotit Hrnek</span></button>
+            <button type="button" class="btn btn-sm btn-primary" data-ladder-quick-photo="auto">${camSvg}<span>Vyfotit Auto</span></button>
+            <button type="button" class="btn btn-sm" data-ladder-quick-photo="jablko">${camSvg}<span>Vyfotit Jablko</span></button>
           </div>
         </div>
       `;
@@ -312,7 +371,7 @@
       let label = meta ? meta.label : key.replace(/^(word:|reward:|custom:)/, '').replace(/_/g, ' ');
       if (key.startsWith('reward:') && global.KlidnaMissionPlan) {
         const rMeta = global.KlidnaMissionPlan.getRewardMeta(key.slice(7), '');
-        if (rMeta && rMeta.displayLabel) label = `🏆 ${rMeta.displayLabel}`;
+        if (rMeta && rMeta.displayLabel) label = `Odměna: ${rMeta.displayLabel}`;
       }
       const fallbackSvg = meta ? meta.svg : '';
       const curMode = global.KlidnaMedia.getCardDisplayMode(key);
@@ -328,7 +387,7 @@
         : `<span style="font-size:0.8rem; color:var(--text-muted);">Vlastní fotka bez piktogramu</span>`;
 
       const promoteHtml = showPromote
-        ? `<div class="photo-ladder-promote"><span>✨ Zvládá (${usage}×) — posunout na <strong>${formatModeShort(nextMode)}</strong>?</span><button type="button" class="btn btn-sm btn-sage" data-ladder-promote="${escapeHtml(key)}" data-ladder-next="${nextMode}">Posunout ➜</button></div>`
+        ? `<div class="photo-ladder-promote"><span>Zvládá (${usage}×) — posunout na <strong>${formatModeShort(nextMode)}</strong>?</span><button type="button" class="btn btn-sm btn-sage" data-ladder-promote="${escapeHtml(key)}" data-ladder-next="${nextMode}">Posunout →</button></div>`
         : `<span class="photo-ladder-usage">Použito: ${usage}×</span>`;
 
       return `
@@ -341,7 +400,7 @@
             </div>
             <div class="photo-ladder-controls">
               <div class="segmented">${modeBtns}</div>
-              <button type="button" class="btn btn-sm" data-ladder-edit="${escapeHtml(key)}" title="Upravit fotku nebo hlas v CardStudiu">📷</button>
+              <button type="button" class="btn btn-sm" data-ladder-edit="${escapeHtml(key)}" title="Upravit fotku nebo hlas v CardStudiu" aria-label="Upravit fotku nebo hlas">${camSvg}</button>
             </div>
           </div>
         </div>
@@ -360,7 +419,7 @@
     if (statsEl && global.KlidnaMedia) {
       const stats = global.KlidnaMedia.getStats();
       const kb = Math.max(0, Math.round((stats.totalBytes || 0) / 1024));
-      statsEl.textContent = `📷 Vlastní fotky: ${stats.imageCount} · 🎙 Hlasové nahrávky: ${stats.audioCount} (${kb} KB lokálně)`;
+      statsEl.textContent = `Vlastní fotky: ${stats.imageCount} · Hlasové nahrávky: ${stats.audioCount} (${kb} KB lokálně)`;
     }
     renderPhotoLadder();
   }
@@ -384,7 +443,7 @@
       )).join('');
       const digitsList = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
       const digitOpts = digitsList.map((d) => (
-        `<option value="${escapeHtml(d.id)}">🔢 ${escapeHtml(d.upper)} (${escapeHtml(d.word)})</option>`
+        `<option value="${escapeHtml(d.id)}">${escapeHtml(d.upper)} (${escapeHtml(d.word)})</option>`
       )).join('');
       letterSel.innerHTML = digitOpts
         ? `<optgroup label="Abeceda (A–Ž)">${alphaOpts}</optgroup><optgroup label="Číslice (0–9)">${digitOpts}</optgroup>`
@@ -416,7 +475,7 @@
                 `<option value="${escapeHtml(it.id)}"${it.id === step.letterId ? ' selected' : ''}>${escapeHtml(it.upper)} ${escapeHtml(it.lower)} (${escapeHtml(it.word)})</option>`
               )).join('');
               const digitOpts = digitsList.map((d) => (
-                `<option value="${escapeHtml(d.id)}"${d.id === step.letterId ? ' selected' : ''}>🔢 ${escapeHtml(d.upper)} (${escapeHtml(d.word)})</option>`
+                `<option value="${escapeHtml(d.id)}"${d.id === step.letterId ? ' selected' : ''}>${escapeHtml(d.upper)} (${escapeHtml(d.word)})</option>`
               )).join('');
               const allOpts = digitOpts
                 ? `<optgroup label="Abeceda">${letterOpts}</optgroup><optgroup label="Číslice 0–9">${digitOpts}</optgroup>`
@@ -439,31 +498,34 @@
             } else if (step.module === 'math') {
               const curCh = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
               const curVis = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
-              const curTrace = step.traceResult !== false;
-      const curVisMode = ['objects', 'line', 'beads', 'numbers'].includes(step.visualMode) ? step.visualMode : 'objects';
-      const hideOp = step.level === 'count' || step.level === 'hands';
-      const hideHandsOp = step.level !== 'hands';
-      const hideCh = step.level === 'hands';
-      const hideVisMode = step.level !== 'visual' && step.level !== 'numbers';
-      const curHandsOp = ['fill', 'add', 'sub'].includes(step.handsOp) ? step.handsOp : 'fill';
-      fieldsHtml = `
-        <select class="select-field select-compact" data-m-edit-field="level" data-m-idx="${idx}" aria-label="Úroveň">
-          <option value="hands"${step.level === 'hands' ? ' selected' : ''}>0 Na místa</option>
-          <option value="count"${step.level === 'count' ? ' selected' : ''}>1 Počítání</option>
-          <option value="visual"${step.level === 'visual' || step.level === 'numbers' ? ' selected' : ''}>2 Příklady (+/−)</option>
-        </select>
-        <select class="select-field select-compact${hideVisMode ? ' hidden' : ''}" data-m-edit-field="visualMode" data-m-idx="${idx}" aria-label="Pomůcka">
-          <option value="objects"${curVisMode === 'objects' ? ' selected' : ''}>Obrázky</option>
-          <option value="beads"${curVisMode === 'beads' ? ' selected' : ''}>Korálky</option>
-          <option value="line"${curVisMode === 'line' ? ' selected' : ''}>Dráha</option>
-          <option value="numbers"${curVisMode === 'numbers' ? ' selected' : ''}>Z hlavy</option>
-        </select>
+              const curTraceDepth = ['full', 'result', 'off'].includes(step.traceDepth)
+                ? step.traceDepth
+                : (step.traceResult === false ? 'off' : 'full');
+              const curVisMode = ['objects', 'line', 'beads', 'numbers'].includes(step.visualMode) ? step.visualMode : 'objects';
+              const curTierVal = step.level === 'hands'
+                ? 'tier1_hands'
+                : (step.level === 'count'
+                  ? 'tier1_count'
+                  : (curVisMode === 'beads' ? 'tier3_beads' : (curVisMode === 'line' ? 'tier4_line' : (curVisMode === 'numbers' || step.level === 'numbers' ? 'tier5_numbers' : 'tier2_objects'))));
+              const hideOp = step.level === 'count' || step.level === 'hands';
+              const hideHandsOp = step.level !== 'hands';
+              const hideCh = step.level === 'hands';
+              const curHandsOp = ['fill', 'add', 'sub'].includes(step.handsOp) ? step.handsOp : 'fill';
+              fieldsHtml = `
+                <select class="select-field select-compact" data-m-edit-field="mathTier" data-m-idx="${idx}" aria-label="Úroveň matematiky">
+                  <option value="tier1_count"${curTierVal === 'tier1_count' ? ' selected' : ''}>1 · Čísla (Poznej číslo)</option>
+                  <option value="tier1_hands"${curTierVal === 'tier1_hands' ? ' selected' : ''}>1 · Čísla (Na místa 1:1)</option>
+                  <option value="tier2_objects"${curTierVal === 'tier2_objects' ? ' selected' : ''}>2 · Obrázky (+ / −)</option>
+                  <option value="tier3_beads"${curTierVal === 'tier3_beads' ? ' selected' : ''}>3 · Korálky (+ / −)</option>
+                  <option value="tier4_line"${curTierVal === 'tier4_line' ? ' selected' : ''}>4 · Dráha (+ / −)</option>
+                  <option value="tier5_numbers"${curTierVal === 'tier5_numbers' ? ' selected' : ''}>5 · Z hlavy (+ / −)</option>
+                </select>
                 <select class="select-field select-compact${hideOp ? ' hidden' : ''}" data-m-edit-field="op" data-m-idx="${idx}" aria-label="Operace">
                   <option value="add"${step.op === 'add' ? ' selected' : ''}>jen +</option>
                   <option value="sub"${step.op === 'sub' ? ' selected' : ''}>jen −</option>
                   <option value="mix"${step.op === 'mix' ? ' selected' : ''}>+ i −</option>
                 </select>
-                <select class="select-field select-compact${hideHandsOp ? ' hidden' : ''}" data-m-edit-field="handsOp" data-m-idx="${idx}" aria-label="Podrežim Úrovně 0">
+                <select class="select-field select-compact${hideHandsOp ? ' hidden' : ''}" data-m-edit-field="handsOp" data-m-idx="${idx}" aria-label="Podrežim Na místa">
                   <option value="fill"${curHandsOp === 'fill' ? ' selected' : ''}>Na místa (1:1)</option>
                   <option value="add"${curHandsOp === 'add' ? ' selected' : ''}>+ Přidej</option>
                   <option value="sub"${curHandsOp === 'sub' ? ' selected' : ''}>− Dej pryč</option>
@@ -479,13 +541,14 @@
                   <option value="4"${curCh === 4 ? ' selected' : ''}>4 volby</option>
                 </select>
                 <select class="select-field select-compact${hideCh ? ' hidden' : ''}" data-m-edit-field="choiceVisual" data-m-idx="${idx}" aria-label="Vzhled odpovědí">
-                  <option value="objects"${curVis === 'objects' ? ' selected' : ''}>🐱+3 Obrázky</option>
-                  <option value="dots"${curVis === 'dots' ? ' selected' : ''}>•••+3 Tečky</option>
-                  <option value="number"${curVis === 'number' ? ' selected' : ''}>3 Jen číslo</option>
+                  <option value="objects"${curVis === 'objects' ? ' selected' : ''}>Obrázky + číslo</option>
+                  <option value="dots"${curVis === 'dots' ? ' selected' : ''}>Tečky + číslo</option>
+                  <option value="number"${curVis === 'number' ? ' selected' : ''}>Jen číslo</option>
                 </select>
-                <select class="select-field select-compact${hideCh ? ' hidden' : ''}" data-m-edit-field="traceResult" data-m-idx="${idx}" aria-label="Obtáhnout výsledek">
-                  <option value="true"${curTrace ? ' selected' : ''}>✏️ + Obtah</option>
-                  <option value="false"${!curTrace ? ' selected' : ''}>Bez obtahu</option>
+                <select class="select-field select-compact${hideCh ? ' hidden' : ''}" data-m-edit-field="traceDepth" data-m-idx="${idx}" aria-label="Obtahování číslic">
+                  <option value="full"${curTraceDepth === 'full' ? ' selected' : ''}>Obtah: a, b i =</option>
+                  <option value="result"${curTraceDepth === 'result' ? ' selected' : ''}>Obtah: jen výsledek</option>
+                  <option value="off"${curTraceDepth === 'off' ? ' selected' : ''}>Bez obtahu</option>
                 </select>
                 <select class="select-field select-compact" data-m-edit-field="count" data-m-idx="${idx}" aria-label="Počet příkladů">${buildCountOpts('math', step.count)}</select>
               `;
@@ -507,7 +570,7 @@
             } else if (step.module === 'match') {
               const curCh = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 3;
               fieldsHtml = `
-                <span style="font-weight:700; color:var(--primary);">🔗 Fotka → Symbol</span>
+                <span style="font-weight:700; color:var(--primary);">Fotka → Symbol</span>
                 <select class="select-field select-compact" data-m-edit-field="choiceCount" data-m-idx="${idx}" aria-label="Počet možností">
                   <option value="2"${curCh === 2 ? ' selected' : ''}>2 volby</option>
                   <option value="3"${curCh === 3 ? ' selected' : ''}>3 volby</option>
@@ -522,17 +585,17 @@
               const curShape = step.shapeId || 'circle';
               const trShapes = (global.COLORS_SHAPES_DATA && global.COLORS_SHAPES_DATA.TRACEABLE_SHAPES) || [];
               const shapeOpts = trShapes.map((s) => (
-                `<option value="${escapeHtml(s.id)}"${s.id === curShape ? ' selected' : ''}>${s.symbol} ${escapeHtml(s.name)}</option>`
+                `<option value="${escapeHtml(s.id)}"${s.id === curShape ? ' selected' : ''}>${escapeHtml(s.name)}</option>`
               )).join('');
               fieldsHtml = `
                 <select class="select-field select-compact" data-m-edit-field="csMode" data-m-idx="${idx}" aria-label="Režim barev a tvarů">
-                  <option value="find"${curMode === 'find' ? ' selected' : ''}>🎯 Najdi</option>
-                  <option value="trace"${curMode === 'trace' ? ' selected' : ''}>✏️ Obtáhni tvar</option>
+                  <option value="find"${curMode === 'find' ? ' selected' : ''}>Najdi</option>
+                  <option value="trace"${curMode === 'trace' ? ' selected' : ''}>Obtáhni tvar</option>
                 </select>
                 <select class="select-field select-compact${curMode === 'trace' ? ' hidden' : ''}" data-m-edit-field="focus" data-m-idx="${idx}" aria-label="Co hledat">
-                  <option value="colors"${curFocus === 'colors' ? ' selected' : ''}>🎨 Barvy</option>
-                  <option value="shapes"${curFocus === 'shapes' ? ' selected' : ''}>🔷 Tvary</option>
-                  <option value="both"${curFocus === 'both' ? ' selected' : ''}>✨ Barva + tvar</option>
+                  <option value="colors"${curFocus === 'colors' ? ' selected' : ''}>Barvy</option>
+                  <option value="shapes"${curFocus === 'shapes' ? ' selected' : ''}>Tvary</option>
+                  <option value="both"${curFocus === 'both' ? ' selected' : ''}>Barva + tvar</option>
                 </select>
                 <select class="select-field select-compact${curMode === 'trace' ? ' hidden' : ''}" data-m-edit-field="choiceCount" data-m-idx="${idx}" aria-label="Počet možností">
                   <option value="2"${curCh === 2 ? ' selected' : ''}>2 volby</option>
@@ -547,8 +610,8 @@
               const curMLvl = ['phonemes', 'words2', 'words3'].includes(step.magnetLevel) ? step.magnetLevel : 'words2';
               fieldsHtml = `
                 <select class="select-field select-compact" data-m-edit-field="sentMode" data-m-idx="${idx}" aria-label="Režim slov">
-                  <option value="builder"${curSMode === 'builder' ? ' selected' : ''}>🧩 Skládání vět</option>
-                  <option value="magnet"${curSMode === 'magnet' ? ' selected' : ''}>🧲 Slabičný magnet</option>
+                  <option value="builder"${curSMode === 'builder' ? ' selected' : ''}>Skládání vět</option>
+                  <option value="magnet"${curSMode === 'magnet' ? ' selected' : ''}>Slabičný magnet</option>
                 </select>
                 <select class="select-field select-compact${curSMode !== 'magnet' ? ' hidden' : ''}" data-m-edit-field="magnetLevel" data-m-idx="${idx}" aria-label="Úroveň magnetu">
                   <option value="phonemes"${curMLvl === 'phonemes' ? ' selected' : ''}>1 Hlásky</option>
@@ -561,12 +624,12 @@
             }
             const modSelectHtml = `
               <select class="select-field select-compact" data-m-edit-field="module" data-m-idx="${idx}" aria-label="Typ úkolu">
-                <option value="tracing"${step.module === 'tracing' ? ' selected' : ''}>✏️ Opisování</option>
-                <option value="math"${step.module === 'math' ? ' selected' : ''}>➕ Matematika</option>
-                <option value="sentences"${step.module === 'sentences' ? ' selected' : ''}>🧩 Slova</option>
-                <option value="calendar"${step.module === 'calendar' ? ' selected' : ''}>📅 Čas</option>
-                <option value="match"${step.module === 'match' ? ' selected' : ''}>🔗 Fotka→Symbol</option>
-                <option value="colorsShapes"${step.module === 'colorsShapes' ? ' selected' : ''}>🎨 Barvy/tvary</option>
+                <option value="tracing"${step.module === 'tracing' ? ' selected' : ''}>Opisování</option>
+                <option value="math"${step.module === 'math' ? ' selected' : ''}>Matematika</option>
+                <option value="sentences"${step.module === 'sentences' ? ' selected' : ''}>Slova</option>
+                <option value="calendar"${step.module === 'calendar' ? ' selected' : ''}>Čas</option>
+                <option value="match"${step.module === 'match' ? ' selected' : ''}>Fotka → Symbol</option>
+                <option value="colorsShapes"${step.module === 'colorsShapes' ? ' selected' : ''}>Barvy a tvary</option>
               </select>
             `;
             return `
@@ -576,17 +639,18 @@
                   ${modSelectHtml}
                   ${fieldsHtml}
                 </div>
-                <button type="button" class="btn btn-sm btn-sage" data-m-edit-done="${idx}">✓ Hotovo</button>
+                <button type="button" class="btn btn-sm btn-sage" data-m-edit-done="${idx}">Hotovo</button>
               </div>
             `;
           }
 
+          const editIcon = global.KlidnaIcons ? global.KlidnaIcons.svg('edit') : 'Upravit';
           return `
             <div class="mission-builder-row">
               <span>${idx + 1}. ${escapeHtml(mp.formatStepFull(step))}</span>
               <div style="display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px;">
                 <select class="select-field select-compact" data-m-quick-count="${idx}" title="Rychle změnit počet opakování" aria-label="Počet opakování kroku ${idx + 1}">${buildCountOpts(step.module, step.count, step.csMode)}</select>
-                <button type="button" class="btn btn-sm" data-m-edit="${idx}" title="Upravit celý krok">✏️</button>
+                <button type="button" class="btn btn-sm" data-m-edit="${idx}" title="Upravit celý krok" aria-label="Upravit krok">${editIcon}</button>
                 <button type="button" class="btn btn-sm" data-m-move="${idx}" data-m-dir="-1"${idx === 0 ? ' disabled' : ''} title="Posunout nahoru">↑</button>
                 <button type="button" class="btn btn-sm" data-m-move="${idx}" data-m-dir="1"${idx === steps.length - 1 ? ' disabled' : ''} title="Posunout dolů">↓</button>
                 <button type="button" class="btn btn-sm" data-m-del="${idx}" title="Odebrat krok">×</button>
@@ -649,25 +713,24 @@
     const mathHandsOpSel = document.getElementById('mission-add-math-hands-op');
     const mathChSel = document.getElementById('mission-add-math-choices');
     const mathVisSel = document.getElementById('mission-add-math-choice-visual');
-    const mathVisModeSel = document.getElementById('mission-add-math-visual-mode');
     const mathTrSel = document.getElementById('mission-add-math-trace-result');
+    const mTierVal = mathLvlSel ? mathLvlSel.value : 'tier2_objects';
+    const isHandsTier = mTierVal === 'tier1_hands' || mTierVal === 'hands';
+    const isCountTier = mTierVal === 'tier1_count' || mTierVal === 'count';
     if (mathLvlSel && mathOpSel) {
-      mathOpSel.classList.toggle('hidden', mathLvlSel.value === 'count' || mathLvlSel.value === 'hands');
+      mathOpSel.classList.toggle('hidden', isCountTier || isHandsTier);
     }
     if (mathLvlSel && mathHandsOpSel) {
-      mathHandsOpSel.classList.toggle('hidden', mathLvlSel.value !== 'hands');
-    }
-    if (mathLvlSel && mathVisModeSel) {
-      mathVisModeSel.classList.toggle('hidden', mathLvlSel.value !== 'visual' && mathLvlSel.value !== 'numbers');
+      mathHandsOpSel.classList.toggle('hidden', !isHandsTier);
     }
     if (mathLvlSel && mathChSel) {
-      mathChSel.classList.toggle('hidden', mathLvlSel.value === 'hands');
+      mathChSel.classList.toggle('hidden', isHandsTier);
     }
     if (mathLvlSel && mathVisSel) {
-      mathVisSel.classList.toggle('hidden', mathLvlSel.value === 'hands');
+      mathVisSel.classList.toggle('hidden', isHandsTier);
     }
     if (mathLvlSel && mathTrSel) {
-      mathTrSel.classList.toggle('hidden', mathLvlSel.value === 'hands');
+      mathTrSel.classList.toggle('hidden', isHandsTier);
     }
 
     // 4) Karta odměny + uložené rutiny
@@ -845,7 +908,7 @@
           const ok = await global.KlidnaAudio.speakPreview('system', 'Ahoj, dneska nám to půjde skvěle.');
           const statusEl = document.getElementById('parent-voice-status');
           if (!ok && statusEl) {
-            statusEl.textContent = '⚠ Systémový český hlas tabletu neodpověděl (zkontroluj v Androidu Převod textu na řeč, nebo nech zapnutou Kasandru).';
+            statusEl.textContent = 'Systémový český hlas tabletu neodpověděl (zkontroluj v Androidu Převod textu na řeč, nebo nech zapnutou Kasandru).';
           }
         }
       });
@@ -972,14 +1035,124 @@
     bindSeg('seg-reverse-scrub', 'reverse-scrub', (val) => {
       global.KlidnaStorage.getState().reverseScrubEnabled = (val !== 'false');
     });
-    bindSeg('seg-visible-modules', 'vis', (val) => {
-      const vm = global.KlidnaStorage.getState().visibleModules;
-      const nextVal = vm[val] === false;
-      // Vždy ponecháme viditelnou alespoň 1 kartu
-      const activeCount = Object.values(vm).filter((x) => x !== false).length;
-      if (!nextVal && activeCount <= 1) return;
-      vm[val] = nextVal;
-    });
+    // Pořadí, viditelnost & přetahování karet úvodní plochy (Etapa 5.21)
+    const modListEl = document.getElementById('parent-modules-list');
+    if (modListEl) {
+      const refreshHomeAfterOrderChange = () => {
+        global.KlidnaStorage.save();
+        renderHomeModulesList();
+        if (global.KlidnaHomeModule && typeof global.KlidnaHomeModule.render === 'function') {
+          global.KlidnaHomeModule.render();
+        }
+      };
+
+      modListEl.addEventListener('click', (ev) => {
+        const moveBtn = ev.target && ev.target.closest ? ev.target.closest('[data-mod-move]') : null;
+        if (moveBtn && !moveBtn.disabled) {
+          const dir = moveBtn.dataset.modMove === 'up' ? -1 : 1;
+          const modId = moveBtn.dataset.modTarget;
+          const st = global.KlidnaStorage.getState();
+          const order = getOrderedModuleIds(st);
+          const idx = order.indexOf(modId);
+          const nextIdx = idx + dir;
+          if (idx >= 0 && nextIdx >= 0 && nextIdx < order.length) {
+            const tmp = order[idx];
+            order[idx] = order[nextIdx];
+            order[nextIdx] = tmp;
+            st.moduleOrder = order;
+            if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+            refreshHomeAfterOrderChange();
+          }
+          return;
+        }
+
+        const visBtn = ev.target && ev.target.closest ? ev.target.closest('[data-mod-vis]') : null;
+        if (visBtn) {
+          const modId = visBtn.dataset.modVis;
+          const st = global.KlidnaStorage.getState();
+          const vm = st.visibleModules || (st.visibleModules = {});
+          const nextVal = vm[modId] === false;
+          const order = getOrderedModuleIds(st);
+          const activeCount = order.filter((id) => vm[id] !== false).length;
+          if (!nextVal && activeCount <= 1) return;
+          vm[modId] = nextVal;
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          refreshHomeAfterOrderChange();
+        }
+      });
+
+      // Prstové i myšové přetahování řádku za úchyt ☰ (Pointer Events — 100 % funkční na tabletu i myši)
+      let draggingRow = null;
+      let dragPointerId = null;
+
+      const finishModDrag = () => {
+        if (!draggingRow) return;
+        draggingRow.classList.remove('is-dragging');
+        const rows = Array.from(modListEl.querySelectorAll('.parent-mod-row'));
+        const newOrder = rows.map((r) => r.dataset.modId).filter(Boolean);
+        draggingRow = null;
+        dragPointerId = null;
+        if (newOrder.length > 0) {
+          const st = global.KlidnaStorage.getState();
+          st.moduleOrder = (global.KlidnaStorage && typeof global.KlidnaStorage.sanitizeModuleOrder === 'function')
+            ? global.KlidnaStorage.sanitizeModuleOrder(newOrder)
+            : newOrder;
+          refreshHomeAfterOrderChange();
+        }
+      };
+
+      modListEl.addEventListener('pointerdown', (ev) => {
+        const handle = ev.target && ev.target.closest ? ev.target.closest('[data-mod-drag]') : null;
+        if (!handle) return;
+        const row = handle.closest('.parent-mod-row');
+        if (!row) return;
+        ev.preventDefault();
+        draggingRow = row;
+        dragPointerId = ev.pointerId;
+        row.classList.add('is-dragging');
+        if (typeof handle.setPointerCapture === 'function' && ev.pointerId !== undefined) {
+          try { handle.setPointerCapture(ev.pointerId); } catch (_e) { /* ignore */ }
+        }
+      });
+
+      modListEl.addEventListener('pointermove', (ev) => {
+        if (!draggingRow || (dragPointerId !== null && ev.pointerId !== dragPointerId)) return;
+        ev.preventDefault();
+        const siblings = Array.from(modListEl.querySelectorAll('.parent-mod-row')).filter((r) => r !== draggingRow);
+        let inserted = false;
+        for (let i = 0; i < siblings.length; i++) {
+          const rect = siblings[i].getBoundingClientRect();
+          if (ev.clientY < rect.top + rect.height / 2) {
+            modListEl.insertBefore(draggingRow, siblings[i]);
+            inserted = true;
+            break;
+          }
+        }
+        if (!inserted) {
+          modListEl.appendChild(draggingRow);
+        }
+      });
+
+      modListEl.addEventListener('pointerup', finishModDrag);
+      modListEl.addEventListener('pointercancel', finishModDrag);
+    }
+
+    const btnResetModOrder = document.getElementById('btn-reset-module-order');
+    if (btnResetModOrder) {
+      btnResetModOrder.addEventListener('click', () => {
+        const st = global.KlidnaStorage.getState();
+        const defOrder = (global.KlidnaStorage && Array.isArray(global.KlidnaStorage.DEFAULT_MODULE_ORDER))
+          ? global.KlidnaStorage.DEFAULT_MODULE_ORDER.slice()
+          : ['tracing', 'sentences', 'math', 'colorsShapes', 'calendar', 'wordsAac'];
+        st.moduleOrder = defOrder;
+        global.KlidnaStorage.save();
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        renderHomeModulesList();
+        if (global.KlidnaHomeModule && typeof global.KlidnaHomeModule.render === 'function') {
+          global.KlidnaHomeModule.render();
+        }
+      });
+    }
 
     const childInput = document.getElementById('input-child-name');
     if (childInput) {
@@ -1066,18 +1239,26 @@
           const layoutMode = (document.getElementById('mission-add-trace-layout') || {}).value === 'row' ? 'row' : 'single';
           step = { id, module: 'tracing', letterId, letterCase, count, layoutMode };
         } else if (missionAddModule === 'math') {
-          const level = (document.getElementById('mission-add-math-level') || {}).value || 'visual';
+          const rawTier = (document.getElementById('mission-add-math-level') || {}).value || 'tier2_objects';
+          let level = 'visual';
+          let visualMode = 'objects';
+          if (rawTier === 'tier1_hands' || rawTier === 'hands') level = 'hands';
+          else if (rawTier === 'tier1_count' || rawTier === 'count') level = 'count';
+          else if (rawTier === 'tier3_beads') visualMode = 'beads';
+          else if (rawTier === 'tier4_line') visualMode = 'line';
+          else if (rawTier === 'tier5_numbers' || rawTier === 'numbers') visualMode = 'numbers';
           const op = (document.getElementById('mission-add-math-op') || {}).value || 'add';
           const handsOp = (document.getElementById('mission-add-math-hands-op') || {}).value || 'fill';
           const rawRange = Number((document.getElementById('mission-add-math-range') || {}).value) || 5;
-          const range = (level !== 'numbers' && rawRange > 10) ? 10 : rawRange;
+          const allow20 = level === 'visual' && visualMode !== 'objects';
+          const range = (!allow20 && rawRange > 10) ? 10 : rawRange;
           const choiceCount = Number((document.getElementById('mission-add-math-choices') || {}).value) || 4;
           const choiceVisual = (document.getElementById('mission-add-math-choice-visual') || {}).value || 'objects';
-          const rawVisMode = (document.getElementById('mission-add-math-visual-mode') || {}).value;
-          const visualMode = ['objects', 'line', 'beads', 'numbers'].includes(rawVisMode) ? rawVisMode : 'objects';
-          const traceResult = ((document.getElementById('mission-add-math-trace-result') || {}).value !== 'false');
+          const rawTr = (document.getElementById('mission-add-math-trace-result') || {}).value || 'full';
+          const traceDepth = ['full', 'result', 'off'].includes(rawTr) ? rawTr : (rawTr === 'false' ? 'off' : 'full');
+          const traceResult = traceDepth !== 'off';
           const count = Number((document.getElementById('mission-add-math-count') || {}).value) || 3;
-          step = { id, module: 'math', level, handsOp, range, op, choiceCount, choiceVisual, visualMode, traceResult, count };
+          step = { id, module: 'math', level, handsOp, range, op, choiceCount, choiceVisual, visualMode, traceDepth, traceResult, count };
         } else if (missionAddModule === 'calendar') {
           const level = (document.getElementById('mission-add-cal-level') || {}).value || 'days';
           const choiceCount = Number((document.getElementById('mission-add-cal-choices') || {}).value) || 4;
@@ -1263,8 +1444,20 @@
 
         if (field === 'count' || field === 'range' || field === 'choiceCount') {
           step[field] = Number(el.value) || step[field];
+        } else if (field === 'mathTier') {
+          const v = el.value;
+          if (v === 'tier1_hands') { step.level = 'hands'; step.visualMode = 'objects'; }
+          else if (v === 'tier1_count') { step.level = 'count'; step.visualMode = 'objects'; }
+          else if (v === 'tier3_beads') { step.level = 'visual'; step.visualMode = 'beads'; }
+          else if (v === 'tier4_line') { step.level = 'visual'; step.visualMode = 'line'; }
+          else if (v === 'tier5_numbers') { step.level = 'visual'; step.visualMode = 'numbers'; }
+          else { step.level = 'visual'; step.visualMode = 'objects'; }
+        } else if (field === 'traceDepth') {
+          step.traceDepth = ['full', 'result', 'off'].includes(el.value) ? el.value : 'full';
+          step.traceResult = step.traceDepth !== 'off';
         } else if (field === 'traceResult') {
           step.traceResult = el.value !== 'false';
+          step.traceDepth = step.traceResult ? 'full' : 'off';
         } else if (field === 'prompt') {
           step.prompt = String(el.value || '').trim().slice(0, 24);
         } else {
@@ -1279,8 +1472,9 @@
             else if (step.letterCase !== 'digits' && String(step.letterId || '').startsWith('num-')) step.letterId = 'a';
           }
         }
-        if (step.module === 'math' && step.level !== 'numbers' && step.range > 10) {
-          step.range = 10;
+        if (step.module === 'math') {
+          const allow20 = step.level === 'visual' && step.visualMode !== 'objects';
+          if (!allow20 && step.range > 10) step.range = 10;
         }
         global.KlidnaStorage.save();
         if (shouldRerender) renderMissionBuilder();
@@ -1544,12 +1738,14 @@
           btnClearMedia.textContent = 'Opravdu smazat fotky a nahrávky? Klepni znovu';
           setTimeout(() => {
             btnClearMedia.dataset.armed = 'false';
-            btnClearMedia.textContent = '🗑 Smazat jen vlastní fotky a hlasy';
+            if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnClearMedia, 'trash', 'Smazat jen vlastní fotky a hlasy');
+            else btnClearMedia.textContent = 'Smazat jen vlastní fotky a hlasy';
           }, 5000);
           return;
         }
         btnClearMedia.dataset.armed = 'false';
-        btnClearMedia.textContent = '🗑 Smazat jen vlastní fotky a hlasy';
+        if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnClearMedia, 'trash', 'Smazat jen vlastní fotky a hlasy');
+        else btnClearMedia.textContent = 'Smazat jen vlastní fotky a hlasy';
         await global.KlidnaMedia.deleteAllMedia();
         renderMediaSummary();
         const msgEl = document.getElementById('parent-backup-msg');
@@ -1896,7 +2092,8 @@
           if (resetArmedTimer) clearTimeout(resetArmedTimer);
           resetArmedTimer = setTimeout(() => {
             resetBtn.dataset.armed = 'false';
-            resetBtn.textContent = '⚠ Tovární reset (smazat všechna data ze zařízení)';
+            if (global.KlidnaIcons) global.KlidnaIcons.setButton(resetBtn, 'warn', 'Tovární reset (smazat všechna data ze zařízení)');
+            else resetBtn.textContent = 'Tovární reset (smazat všechna data ze zařízení)';
           }, 5000);
           return;
         }
@@ -1921,9 +2118,13 @@
         const titleEl = document.getElementById('topbar-title');
         if (homeBtn) {
           homeBtn.classList.remove('hidden');
-          homeBtn.textContent = '← Domů';
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(homeBtn, 'home', 'Domů');
+          else homeBtn.textContent = '← Domů';
         }
-        if (titleEl) titleEl.textContent = '🧭 Denní úkolník';
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'planner', 'Denní úkolník');
+          else titleEl.textContent = 'Denní úkolník';
+        }
         renderMissionBuilder();
       }
     });
@@ -1935,9 +2136,14 @@
         if (homeBtn) {
           homeBtn.classList.remove('hidden');
           const prev = global.KlidnaRouter.getLastNonParentRoute();
-          homeBtn.textContent = prev && prev !== 'home' ? '← Zpět' : '← Domů';
+          const lbl = prev && prev !== 'home' ? 'Zpět' : 'Domů';
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(homeBtn, 'home', lbl);
+          else homeBtn.textContent = `← ${lbl}`;
         }
-        if (titleEl) titleEl.textContent = '⚙ Rodičovská zóna';
+        if (titleEl) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(titleEl, 'settings', 'Rodičovská zóna');
+          else titleEl.textContent = 'Rodičovská zóna';
+        }
         setSettingsSection(activeSettingsSection);
         syncSettingsUI();
         renderVoiceSection();
@@ -1945,7 +2151,10 @@
       },
       onLeave: () => {
         const homeBtn = document.getElementById('btn-nav-home');
-        if (homeBtn) homeBtn.textContent = '← Domů';
+        if (homeBtn) {
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(homeBtn, 'home', 'Domů');
+          else homeBtn.textContent = '← Domů';
+        }
       }
     });
   }

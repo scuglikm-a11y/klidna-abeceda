@@ -69,14 +69,18 @@
     if (!box || !data || !Array.isArray(data.CARDS) || data.CARDS.length === 0) return;
 
     const card = data.CARDS[tipIndex % data.CARDS.length];
+    const bulbIco = global.KlidnaIcons ? global.KlidnaIcons.svg('bulb') : '';
+    const compIco = global.KlidnaIcons ? global.KlidnaIcons.svg('compass') : '';
+    const resetIco = global.KlidnaIcons ? global.KlidnaIcons.svg('reset') : '';
+    const closeIco = global.KlidnaIcons ? global.KlidnaIcons.svg('close') : '×';
     box.innerHTML = `
       <div class="parent-tip-body">
-        <strong>💡 Tip dne — ${esc(card.title)}:</strong> ${esc(card.why)}
+        <strong>${bulbIco} Tip dne — ${esc(card.title)}:</strong> ${esc(card.why)}
       </div>
       <div class="action-group">
-        <button type="button" class="btn btn-sm" data-tip-action="next">Další tip ↻</button>
-        <button type="button" class="btn btn-sm btn-sage" data-tip-action="open-guide">🧭 Celý průvodce</button>
-        <button type="button" class="btn btn-sm" data-tip-action="hide" title="Skrýt tipy a vysvětlivky pro rodiče" aria-label="Skrýt tipy">×</button>
+        <button type="button" class="btn btn-sm" data-tip-action="next">${resetIco}<span class="ui-btn-lbl">Další tip</span></button>
+        <button type="button" class="btn btn-sm btn-sage" data-tip-action="open-guide">${compIco}<span class="ui-btn-lbl">Celý průvodce</span></button>
+        <button type="button" class="btn btn-sm" data-tip-action="hide" title="Skrýt tipy a vysvětlivky pro rodiče" aria-label="Skrýt tipy">${closeIco}</button>
       </div>
     `;
   }
@@ -126,25 +130,35 @@
      2. PRŮVODCE PRO RODIČE (15s KARTY POROZUMĚNÍ)
      ========================================================================== */
 
+  const GUIDE_CAT_ICONS = {
+    start: 'compass',
+    calm: 'bulb',
+    routine: 'calendar',
+    paper: 'print'
+  };
+
   function renderGuideView() {
     const data = global.PARENT_GUIDE_DATA;
     if (!data) return;
+    const ic = global.KlidnaIcons;
 
     const catBar = document.getElementById('guide-categories-bar');
     if (catBar) {
       catBar.innerHTML = data.CATEGORIES.map((c) => {
         const active = c.id === activeGuideCat;
-        return `<button type="button" class="guide-cat-btn" data-guide-cat="${esc(c.id)}" aria-pressed="${active ? 'true' : 'false'}">${esc(c.icon)} ${esc(c.label)}</button>`;
+        const iconHtml = ic ? ic.svg(GUIDE_CAT_ICONS[c.id] || 'book') : '';
+        return `<button type="button" class="guide-cat-btn" data-guide-cat="${esc(c.id)}" aria-pressed="${active ? 'true' : 'false'}">${iconHtml}<span>${esc(c.label)}</span></button>`;
       }).join('');
     }
 
     const grid = document.getElementById('guide-cards-grid');
     if (grid) {
       const cards = data.CARDS.filter((c) => c.category === activeGuideCat);
+      const cardIconHtml = ic ? ic.svg(GUIDE_CAT_ICONS[activeGuideCat] || 'book') : '';
       grid.innerHTML = cards.map((card) => `
         <article class="guide-card">
           <div class="guide-card-head">
-            <span aria-hidden="true">${esc(card.icon)}</span>
+            <span aria-hidden="true">${cardIconHtml}</span>
             <span>${esc(card.title)}</span>
           </div>
           <p class="guide-card-sit">„${esc(card.situation)}“</p>
@@ -182,8 +196,8 @@
       const matchable = typeof mod.getMatchableCards === 'function' ? mod.getMatchableCards() : [];
       const out = [];
       matchable.forEach((c) => {
-        out.push({ ...c, _forceMode: 'photo', _pairTag: '📸' });
-        out.push({ ...c, _forceMode: 'svg', _pairTag: '🎨' });
+        out.push({ ...c, _forceMode: 'photo', _pairTag: 'Fotka' });
+        out.push({ ...c, _forceMode: 'svg', _pairTag: 'Symbol' });
       });
       return out;
     }
@@ -223,7 +237,7 @@
         <div class="ps-sheet">
           <div class="ps-sheet-header">
             <div>
-              <h3 class="ps-sheet-title">✂️ AAK komunikační kartičky — ${esc(titleLabel)}</h3>
+              <h3 class="ps-sheet-title">AAK komunikační kartičky — ${esc(titleLabel)}</h3>
               <p class="ps-sheet-sub">${esc(emptyMsg)}</p>
             </div>
           </div>
@@ -258,7 +272,7 @@
       <div class="ps-sheet">
         <div class="ps-sheet-header">
           <div>
-            <h3 class="ps-sheet-title">✂️ Suchozipové AAK kartičky — ${esc(titleLabel)}</h3>
+            <h3 class="ps-sheet-title">Suchozipové AAK kartičky — ${esc(titleLabel)}</h3>
             <p class="ps-sheet-sub">Velikost ${sizeTxt} · Počet karet: ${cards.length}${o.aacCutMarks ? ' · Přerušovaná linka = okraj na stříhání a laminaci' : ''}</p>
           </div>
           <span class="ps-sheet-badge">A4 · Klidná slova v2</span>
@@ -359,7 +373,7 @@
       <div class="ps-sheet">
         <div class="ps-sheet-header">
           <div>
-            <h3 class="ps-sheet-title">✏️ Pracovní list: písmenko ${esc(item.upper)} ${esc(item.lower)}</h3>
+            <h3 class="ps-sheet-title">Pracovní list: písmenko ${esc(item.upper)} ${esc(item.lower)}</h3>
             <p class="ps-sheet-sub">Stejný tvar jako v aplikaci — začni u zelené tečky a obtahuj pastelkou nebo tužkou</p>
           </div>
           <span class="ps-sheet-badge">A4 · Přenos na papír</span>
@@ -400,7 +414,7 @@
       const mp = global.KlidnaMissionPlan;
       const mission = st.mission || { steps: [], rewardId: 'play', rewardLabel: '' };
       const steps = Array.isArray(mission.steps) ? mission.steps : [];
-      const rewMeta = mp ? mp.getRewardMeta(mission.rewardId) : { label: 'Odměna', icon: '🏆' };
+      const rewMeta = mp ? mp.getRewardMeta(mission.rewardId) : { label: 'Odměna', icon: 'trophy' };
       const rewTitle = String(mission.rewardLabel || '').trim() || rewMeta.label;
       const rewPic = mp ? mp.getRewardSvg(mission.rewardId) : '';
 
@@ -423,7 +437,7 @@
         <div class="ps-sheet">
           <div class="ps-sheet-header">
             <div>
-              <h3 class="ps-sheet-title">🧭 Denní plán úkolů${childName ? ` — ${esc(childName)}` : ''}</h3>
+              <h3 class="ps-sheet-title">Denní plán úkolů${childName ? ` — ${esc(childName)}` : ''}</h3>
               <p class="ps-sheet-sub">Po každém splněném kole vybarvi jednu hvězdičku ☆ — na konci čeká odměna!</p>
             </div>
             <span class="ps-sheet-badge">A4 · TEACCH plán</span>
@@ -434,7 +448,7 @@
           <div class="ps-mission-reward-box">
             <div class="ps-mission-reward-pic">${rewPic}</div>
             <div>
-              <div style="font-size: 9.5pt; font-weight: 800; color: #3c6a43;">🏆 POTOM (ODMĚNA PO SPLNĚNÍ):</div>
+              <div style="font-size: 9.5pt; font-weight: 800; color: #3c6a43;">POTOM (ODMĚNA PO SPLNĚNÍ):</div>
               <div style="font-size: 18pt; font-weight: 900; color: #1f2d34;">${esc(rewTitle)}</div>
             </div>
           </div>
@@ -450,7 +464,7 @@
     const rowsHtml = days.map((day) => {
       const key = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(day.name) : `word:${day.id}`;
       const picHtml = renderCardVisual(key, day.svg);
-      const tag = day.isWeekend ? '🏠 Víkend (doma)' : '🎒 Všední den';
+      const tag = day.isWeekend ? 'Víkend (doma)' : 'Všední den';
       const rowBg = day.color || day.bg || '#f7fafb';
       return `
         <div class="ps-week-row" style="border-color: ${esc(day.border)}; background: ${esc(rowBg)};">
@@ -461,9 +475,9 @@
               <div class="ps-week-day-tag">${tag}</div>
             </div>
           </div>
-          <div class="ps-week-slot">☀️ Ráno</div>
-          <div class="ps-week-slot">🌤 Odpoledne</div>
-          <div class="ps-week-slot">🌙 Večer</div>
+          <div class="ps-week-slot">Ráno</div>
+          <div class="ps-week-slot">Odpoledne</div>
+          <div class="ps-week-slot">Večer</div>
         </div>
       `;
     }).join('');
@@ -472,7 +486,7 @@
       <div class="ps-sheet">
         <div class="ps-sheet-header">
           <div>
-            <h3 class="ps-sheet-title">📅 Týdenní přehled Po–Ne na lednici${childName ? ` — ${esc(childName)}` : ''}</h3>
+            <h3 class="ps-sheet-title">Týdenní přehled Po–Ne na lednici${childName ? ` — ${esc(childName)}` : ''}</h3>
             <p class="ps-sheet-sub">Stejné barvy dnů jako v aplikaci · Do okének nalepte suchý zip pro kartičky nebo napište fixou na fólii</p>
           </div>
           <span class="ps-sheet-badge">A4 · Týdenní pás</span>
@@ -505,7 +519,7 @@
       <div class="ps-sheet">
         <div class="ps-sheet-header">
           <div>
-            <h3 class="ps-sheet-title">💛 ${esc(title)}</h3>
+            <h3 class="ps-sheet-title">${esc(title)}</h3>
             <p class="ps-sheet-sub">${esc(data.subtitle)}</p>
           </div>
           <span class="ps-sheet-badge">${esc(data.badge)}</span>
@@ -514,7 +528,7 @@
         <div class="ps-grandma-rules">${rulesHtml}</div>
 
         <div class="ps-grandma-notes">
-          <p class="ps-grandma-notes-title">✏️ ${esc(data.notesTitle)}</p>
+          <p class="ps-grandma-notes-title">${esc(data.notesTitle)}</p>
           <div class="ps-grandma-line"></div>
           <div class="ps-grandma-line"></div>
           <div class="ps-grandma-line"></div>

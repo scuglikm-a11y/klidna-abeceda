@@ -147,18 +147,18 @@
       appTitle: 'Klidná slova a abeceda',
       parentBtn: 'Pro rodiče',
       homeBtn: 'Domů',
-      modSentencesTitle: 'Skládání slov a vět',
-      modSentencesDesc: 'Písmenka, spojování slabik a čtení vět',
       modTracingTitle: 'Abeceda a opisování',
-      modTracingDesc: '42 písmen, čísla 0–9 a tah prstem',
-      modWordsTitle: 'Slova a komunikátor',
-      modWordsDesc: 'Obrázkové kartičky AAK a vlastní fotky',
+      modTracingDesc: '42 písmen, číslice 0–9 a vedený tah prstem',
+      modSentencesTitle: 'Skládání slov a vět',
+      modSentencesDesc: 'Slabiky, slabičný magnet a plynulé čtení',
       modMathTitle: 'Počítání (+ a −)',
-      modMathDesc: 'Obrázkové sčítání, odčítání a 1:1',
-      modCalendarTitle: 'Čas, dny a rok',
-      modCalendarDesc: 'Dny v týdnu, roční období a procvičování',
+      modMathDesc: 'Obrázky, korálky, číselná dráha a z hlavy',
       modColorsShapesTitle: 'Barvy a tvary',
-      modColorsShapesDesc: 'Objevování, hledání a obtahování tvarů'
+      modColorsShapesDesc: 'Objevování, hledání a obtahování tvarů',
+      modCalendarTitle: 'Dny a čas',
+      modCalendarDesc: 'Dny v týdnu, roční období a procvičování',
+      modWordsTitle: 'Komunikátor (AAK)',
+      modWordsDesc: 'Komunikační kartičky a vlastní fotky'
     }
   };
 })(window);

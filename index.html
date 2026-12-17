@@ -26,7 +26,7 @@
         <button type="button" class="btn btn-sm hidden" id="btn-nav-home" aria-label="Zpět na rozcestník">
           <span class="ui-icon" data-ui-icon="home"></span><span class="ui-btn-lbl">Domů</span>
         </button>
-        <h1 class="brand-title" id="topbar-title">☀ Klidná slova a abeceda</h1>
+        <h1 class="brand-title" id="topbar-title"><span class="ui-icon" data-ui-icon="sun"></span><span class="ui-btn-lbl">Klidná slova a abeceda</span></h1>
       </div>
 
       <div class="topbar-right">
@@ -72,8 +72,8 @@
       <!-- Horní lišta modulu (skryje se v režimu „🔒 Jen pro dítě“) -->
       <div class="sentences-actions parent-only-ui">
         <div class="segmented" id="sent-view-mode-seg" aria-label="Režim Skládání slov">
-          <button type="button" class="seg-btn" data-sent-mode="builder" aria-pressed="true">🧩 Věty</button>
-          <button type="button" class="seg-btn" data-sent-mode="magnet" aria-pressed="false">🧲 Slabičný magnet</button>
+          <button type="button" class="seg-btn" data-sent-mode="builder" aria-pressed="true"><span class="ui-icon" data-ui-icon="blocks"></span><span class="ui-btn-lbl">Věty</span></button>
+          <button type="button" class="seg-btn" data-sent-mode="magnet" aria-pressed="false"><span class="ui-icon" data-ui-icon="magnet"></span><span class="ui-btn-lbl">Slabičný magnet</span></button>
         </div>
         <div class="action-group" id="sent-builder-toolbar">
           <button type="button" class="btn btn-sage" id="btn-toggle-edit-syllables" aria-pressed="false">
@@ -107,7 +107,7 @@
       <!-- Lišta nápovědy při zapnutém režimu 1klikového spojování slabik -->
       <div class="edit-mode-banner parent-only-ui hidden" id="edit-syllables-banner" role="status">
         <span id="edit-syllables-hint">
-          Klepni na 🔗 mezi písmenky a hned je spojíš do jedné slabiky. Klepnutím na spojenou slabiku ji rozdělíš.
+          Klepni na spoj mezi písmenky a hned je spojíš do jedné slabiky. Klepnutím na spojenou slabiku ji rozdělíš.
         </span>
         <div class="action-group">
           <button type="button" class="btn btn-sm" id="btn-auto-syllables" title="Automaticky rozdělí aktivní slovo na české slabiky">
@@ -152,7 +152,7 @@
 
       <!-- Uložené věty (skryté v režimu „🔒 Jen pro dítě“) -->
       <div class="panel-card parent-only-ui" id="saved-sentences-card">
-        <span class="section-label">★ Uložené věty (klepnutím otevřeš)</span>
+        <span class="section-label"><span class="ui-icon" data-ui-icon="star"></span> Uložené věty (klepnutím otevřeš)</span>
         <div class="saved-sentences-list" id="saved-sentences-list"></div>
       </div>
       </div>
@@ -166,8 +166,8 @@
       <!-- Horní nastavovací lišta (skryje se v režimu „🔒 Jen pro dítě“) -->
       <div class="sentences-actions parent-only-ui">
         <div class="segmented" id="tracing-level-seg">
-          <button type="button" class="seg-btn" data-level="guided" aria-pressed="true">🟢 Vedené obtahování</button>
-          <button type="button" class="seg-btn" data-level="free" aria-pressed="false">✏️ Volné opisování</button>
+          <button type="button" class="seg-btn" data-level="guided" aria-pressed="true"><span class="ui-icon" data-ui-icon="rail"></span><span class="ui-btn-lbl">Vedené obtahování</span></button>
+          <button type="button" class="seg-btn" data-level="free" aria-pressed="false"><span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Volné opisování</span></button>
         </div>
         <div class="action-group">
           <div class="segmented" id="tracing-case-seg" aria-label="Sada znaků k obtahování">
@@ -242,27 +242,68 @@
 
     <!-- OBRAZOVKA 4: ➕ JEDNODUCHÁ MATEMATIKA (+ A -) — Etapa 3 -->
     <section id="view-math" data-view="math" class="hidden math-layout">
-      <!-- Horní nastavovací lišta (zamkne se v režimu „🔒 Jen pro dítě“) -->
-      <div class="sentences-actions parent-only-ui">
-        <div class="segmented" id="math-level-seg">
-          <button type="button" class="seg-btn" data-math-level="hands">0 · Na místa</button>
-          <button type="button" class="seg-btn" data-math-level="count">1 · Počítání</button>
-          <button type="button" class="seg-btn" data-math-level="visual">2 · Příklady (+ / −)</button>
+      <!-- Horní nastavovací blok — jasný postupný žebřík 5 úrovní (mizí v režimu „Jen pro dítě“) -->
+      <div class="math-parent-header parent-only-ui">
+        <div class="math-ladder-bar">
+          <div class="math-ladder-head">
+            <span class="math-ladder-kicker">Úroveň (od nejlehčí po nejtěžší)</span>
+            <span class="math-ladder-desc" id="math-tier-desc">Úroveň 2 z 5: Sčítání a odčítání s obrázky</span>
+          </div>
+          <div class="math-ladder-track" id="math-level-seg" role="group" aria-label="Úrovně matematiky 1 až 5">
+            <button type="button" class="math-ladder-step" data-math-tier="1" aria-pressed="false">
+              <span class="math-step-badge" aria-hidden="true">1</span>
+              <span class="ui-icon" data-ui-icon="edit"></span>
+              <span class="math-step-lbl">Čísla</span>
+            </button>
+            <span class="math-ladder-arrow" aria-hidden="true">→</span>
+            <button type="button" class="math-ladder-step" data-math-tier="2" aria-pressed="true">
+              <span class="math-step-badge" aria-hidden="true">2</span>
+              <span class="ui-icon" data-ui-icon="objects"></span>
+              <span class="math-step-lbl">Obrázky</span>
+            </button>
+            <span class="math-ladder-arrow" aria-hidden="true">→</span>
+            <button type="button" class="math-ladder-step" data-math-tier="3" aria-pressed="false">
+              <span class="math-step-badge" aria-hidden="true">3</span>
+              <span class="ui-icon" data-ui-icon="beads"></span>
+              <span class="math-step-lbl">Korálky</span>
+            </button>
+            <span class="math-ladder-arrow" aria-hidden="true">→</span>
+            <button type="button" class="math-ladder-step" data-math-tier="4" aria-pressed="false">
+              <span class="math-step-badge" aria-hidden="true">4</span>
+              <span class="ui-icon" data-ui-icon="line"></span>
+              <span class="math-step-lbl">Dráha</span>
+            </button>
+            <span class="math-ladder-arrow" aria-hidden="true">→</span>
+            <button type="button" class="math-ladder-step" data-math-tier="5" aria-pressed="false">
+              <span class="math-step-badge" aria-hidden="true">5</span>
+              <span class="ui-icon" data-ui-icon="numbers"></span>
+              <span class="math-step-lbl">Z hlavy</span>
+            </button>
+          </div>
         </div>
-        <div class="action-group">
-          <div class="segmented" id="math-op-seg">
-            <button type="button" class="seg-btn" data-math-op="add">+</button>
-            <button type="button" class="seg-btn" data-math-op="sub">−</button>
-            <button type="button" class="seg-btn" data-math-op="mix">+ / −</button>
+
+        <div class="math-subcontrols-bar">
+          <div class="action-group math-top-subcontrols">
+            <div class="segmented hidden" id="math-tier1-sub-seg" aria-label="Podrežim Úrovně 1">
+              <button type="button" class="seg-btn" data-math-tier1-sub="count" aria-pressed="true">Poznej číslo</button>
+              <button type="button" class="seg-btn" data-math-tier1-sub="hands" aria-pressed="false">Na místa (1:1)</button>
+            </div>
+            <div class="segmented" id="math-op-seg">
+              <button type="button" class="seg-btn" data-math-op="add">+</button>
+              <button type="button" class="seg-btn" data-math-op="sub">−</button>
+              <button type="button" class="seg-btn" data-math-op="mix">+ / −</button>
+            </div>
+            <div class="segmented hidden" id="math-hands-op-seg" aria-label="Podrežim Na místa 1:1">
+              <button type="button" class="seg-btn" data-math-hands-op="fill" aria-pressed="true">Na místa</button>
+              <button type="button" class="seg-btn" data-math-hands-op="add" aria-pressed="false">+ Přidej</button>
+              <button type="button" class="seg-btn" data-math-hands-op="sub" aria-pressed="false">− Pryč</button>
+            </div>
           </div>
-          <div class="segmented hidden" id="math-hands-op-seg" aria-label="Podrežim Úrovně 0">
-            <button type="button" class="seg-btn" data-math-hands-op="fill" aria-pressed="true">Na místa</button>
-            <button type="button" class="seg-btn" data-math-hands-op="add" aria-pressed="false">+ Přidej</button>
-            <button type="button" class="seg-btn" data-math-hands-op="sub" aria-pressed="false">− Pryč</button>
+          <div class="action-group">
+            <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="math" title="Nastavení karty Matematika">
+              <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
+            </button>
           </div>
-          <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="math" title="Nastavení karty Matematika">
-            <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
-          </button>
         </div>
       </div>
 
@@ -270,21 +311,15 @@
       <div class="panel-card math-stage-card">
         <div class="math-top-row">
           <div id="math-star-bar" aria-label="Postup lekce"></div>
-          <div class="segmented math-visual-mode-seg parent-only-ui hidden" id="math-visual-mode-seg" aria-label="Zobrazení příkladu">
-            <button type="button" class="seg-btn" data-math-visual-mode="objects" id="btn-math-vmode-objects" aria-pressed="true"><span class="ui-icon" data-ui-icon="objects"></span><span class="ui-btn-lbl">Obrázky</span></button>
-            <button type="button" class="seg-btn" data-math-visual-mode="beads" id="btn-math-vmode-beads" aria-pressed="false"><span class="ui-icon" data-ui-icon="beads"></span><span class="ui-btn-lbl">Korálky</span></button>
-            <button type="button" class="seg-btn" data-math-visual-mode="line" id="btn-math-vmode-line" aria-pressed="false"><span class="ui-icon" data-ui-icon="line"></span><span class="ui-btn-lbl">Dráha</span></button>
-            <button type="button" class="seg-btn" data-math-visual-mode="numbers" id="btn-math-vmode-numbers" aria-pressed="false"><span class="ui-icon" data-ui-icon="numbers"></span><span class="ui-btn-lbl">Z hlavy</span></button>
-          </div>
           <div class="action-group">
-            <button type="button" class="btn btn-sm parent-only-ui" id="btn-math-custom-toggle" aria-expanded="false" title="Zadat vlastní příklad"><span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Vlastní</span></button>
+            <button type="button" class="btn btn-sm parent-only-ui" id="btn-math-custom-toggle" aria-expanded="false" title="Zadat vlastní číslo nebo příklad"><span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Vlastní</span></button>
             <button type="button" class="btn btn-sm btn-sage" id="btn-math-speak"><span class="ui-icon" data-ui-icon="speaker"></span><span class="ui-btn-lbl">Přečíst</span></button>
           </div>
         </div>
 
-        <!-- Kontextový zadávač vlastního příkladu (Etapa 5.17, jen rodič, 0 klávesnice na tabletu) -->
+        <!-- Kontextový zadávač vlastního čísla / příkladu (jen rodič, 0 klávesnice na tabletu) -->
         <div class="math-custom-bar parent-only-ui hidden" id="math-custom-bar" aria-label="Vlastní příklad">
-          <span class="math-custom-lbl">Vlastní příklad:</span>
+          <span class="math-custom-lbl" id="math-custom-lbl">Vlastní příklad:</span>
           <div class="math-custom-stepper is-role-a">
             <button type="button" class="math-step-btn" data-custom-step="a-dec" aria-label="Snížit první číslo">−</button>
             <span class="math-step-val" id="math-custom-a">4</span>
@@ -294,7 +329,7 @@
             <button type="button" class="seg-btn" data-custom-op="add" aria-pressed="true">+</button>
             <button type="button" class="seg-btn" data-custom-op="sub" aria-pressed="false">−</button>
           </div>
-          <div class="math-custom-stepper is-role-b">
+          <div class="math-custom-stepper is-role-b" id="math-custom-b-wrap">
             <button type="button" class="math-step-btn" data-custom-step="b-dec" aria-label="Snížit druhé číslo">−</button>
             <span class="math-step-val" id="math-custom-b">2</span>
             <button type="button" class="math-step-btn" data-custom-step="b-inc" aria-label="Zvýšit druhé číslo">+</button>
@@ -316,7 +351,7 @@
         <!-- Kolejnicové obtahování výsledné číslice (0–9) přímo na místě voleb (Etapa 5.10, 0 px poskok) -->
         <div class="math-trace-box hidden" id="math-trace-box" aria-label="Obtahování výsledného čísla">
           <div class="math-trace-head">
-            <span class="math-trace-prompt" id="math-trace-prompt">✏️ Obtáhni výsledek prstem:</span>
+            <span class="math-trace-prompt" id="math-trace-prompt">1</span>
             <div class="action-group" style="gap: 6px;">
               <button type="button" class="math-trace-color-btn" id="btn-math-trace-color" title="Změnit barvu tužky" aria-label="Změnit barvu tužky">
                 <span class="math-trace-color-dot" id="math-trace-color-dot" aria-hidden="true"></span>
@@ -340,8 +375,8 @@
       <div class="sentences-actions parent-only-ui">
         <div class="action-group">
           <div class="segmented" id="aac-mode-seg" aria-label="Režim modulu Slova a AAK">
-            <button type="button" class="seg-btn" data-aac-view-mode="comm" aria-pressed="true">🗣 Komunikátor</button>
-            <button type="button" class="seg-btn" data-aac-view-mode="match" aria-pressed="false">🔗 Fotka → Symbol</button>
+            <button type="button" class="seg-btn" data-aac-view-mode="comm" aria-pressed="true"><span class="ui-icon" data-ui-icon="chat"></span><span class="ui-btn-lbl">Komunikátor</span></button>
+            <button type="button" class="seg-btn" data-aac-view-mode="match" aria-pressed="false"><span class="ui-icon" data-ui-icon="link"></span><span class="ui-btn-lbl">Fotka → Symbol</span></button>
           </div>
           <button type="button" class="btn btn-sm btn-primary" id="btn-aac-edit-mode" aria-pressed="false"><span class="ui-icon" data-ui-icon="camera"></span><span class="ui-btn-lbl">Upravit / přidat karty</span></button>
         </div>
@@ -400,8 +435,8 @@
       <!-- Horní lišta režimu (zmizí v 🔒 Jen pro dítě) -->
       <div class="sentences-actions parent-only-ui">
         <div class="segmented" id="cal-mode-seg">
-          <button type="button" class="seg-btn" data-cal-mode="overview" aria-pressed="true">☀️ Ranní přehled</button>
-          <button type="button" class="seg-btn" data-cal-mode="practice" aria-pressed="false">🎯 Procvičování</button>
+          <button type="button" class="seg-btn" data-cal-mode="overview" aria-pressed="true"><span class="ui-icon" data-ui-icon="sun"></span><span class="ui-btn-lbl">Ranní přehled</span></button>
+          <button type="button" class="seg-btn" data-cal-mode="practice" aria-pressed="false"><span class="ui-icon" data-ui-icon="target"></span><span class="ui-btn-lbl">Procvičování</span></button>
         </div>
         <div class="action-group">
           <div class="segmented hidden" id="cal-level-seg">
@@ -461,9 +496,9 @@
     <section id="view-colors-shapes" data-view="colorsShapes" class="hidden cs-layout">
       <div class="sentences-actions">
         <div class="segmented" id="seg-cs-mode" aria-label="Režim modulu Barvy a tvary">
-          <button type="button" class="seg-btn" data-cs-mode="explore" aria-pressed="true">👀 Objevuj</button>
-          <button type="button" class="seg-btn" data-cs-mode="find" aria-pressed="false">🎯 Najdi</button>
-          <button type="button" class="seg-btn" data-cs-mode="trace" aria-pressed="false">✏️ Obtáhni tvar</button>
+          <button type="button" class="seg-btn" data-cs-mode="explore" aria-pressed="true"><span class="ui-icon" data-ui-icon="explore"></span><span class="ui-btn-lbl">Objevuj</span></button>
+          <button type="button" class="seg-btn" data-cs-mode="find" aria-pressed="false"><span class="ui-icon" data-ui-icon="target"></span><span class="ui-btn-lbl">Najdi</span></button>
+          <button type="button" class="seg-btn" data-cs-mode="trace" aria-pressed="false"><span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Obtáhni tvar</span></button>
         </div>
         <button type="button" class="btn btn-sm btn-card-settings parent-only-ui" data-open-module-drawer="colorsShapes" title="Nastavení karty Barvy a tvary">
           <span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Nastavení</span>
@@ -474,8 +509,8 @@
       <div id="cs-explore-stage" class="panel-card cs-stage-card">
         <div class="cs-sub-bar">
           <div class="segmented" id="seg-cs-explore-tab" aria-label="Přepínač barev a tvarů">
-            <button type="button" class="seg-btn" data-cs-explore-tab="colors" aria-pressed="true">🎨 Barvy</button>
-            <button type="button" class="seg-btn" data-cs-explore-tab="shapes" aria-pressed="false">🔷 Tvary</button>
+            <button type="button" class="seg-btn" data-cs-explore-tab="colors" aria-pressed="true"><span class="ui-icon" data-ui-icon="palette"></span><span class="ui-btn-lbl">Barvy</span></button>
+            <button type="button" class="seg-btn" data-cs-explore-tab="shapes" aria-pressed="false"><span class="ui-icon" data-ui-icon="shapes"></span><span class="ui-btn-lbl">Tvary</span></button>
           </div>
           <span class="cs-sub-hint">Klepni na kartu a uslyšíš název nahlas</span>
         </div>
@@ -488,9 +523,9 @@
           <div id="cs-find-star-bar" aria-label="Postup série"></div>
           <div class="action-group">
             <div class="segmented parent-only-ui" id="seg-cs-find-focus" aria-label="Co dítě hledá">
-              <button type="button" class="seg-btn" data-cs-find-focus="colors" aria-pressed="true">🎨 Barvy</button>
-              <button type="button" class="seg-btn" data-cs-find-focus="shapes" aria-pressed="false">🔷 Tvary</button>
-              <button type="button" class="seg-btn" data-cs-find-focus="both" aria-pressed="false">✨ Barva + tvar</button>
+              <button type="button" class="seg-btn" data-cs-find-focus="colors" aria-pressed="true"><span class="ui-icon" data-ui-icon="palette"></span><span class="ui-btn-lbl">Barvy</span></button>
+              <button type="button" class="seg-btn" data-cs-find-focus="shapes" aria-pressed="false"><span class="ui-icon" data-ui-icon="shapes"></span><span class="ui-btn-lbl">Tvary</span></button>
+              <button type="button" class="seg-btn" data-cs-find-focus="both" aria-pressed="false"><span class="ui-icon" data-ui-icon="sparkles"></span><span class="ui-btn-lbl">Barva + tvar</span></button>
             </div>
             <button type="button" class="btn btn-sm btn-sage" id="btn-cs-find-speak">
               <span class="ui-icon" data-ui-icon="speaker"></span><span class="ui-btn-lbl">Zopakovat</span>
@@ -517,11 +552,11 @@
         </div>
 
         <div class="cs-trace-board-row">
-          <button type="button" class="btn cs-trace-nav-btn" id="btn-cs-trace-prev" aria-label="Předchozí tvar">◀</button>
+          <button type="button" class="btn cs-trace-nav-btn" id="btn-cs-trace-prev" aria-label="Předchozí tvar"><span class="ui-icon" data-ui-icon="prev"></span></button>
           <div class="cs-trace-canvas-wrap">
             <canvas id="cs-trace-canvas" class="cs-trace-canvas" width="440" height="320" aria-label="Plátno pro obtahování tvaru"></canvas>
           </div>
-          <button type="button" class="btn cs-trace-nav-btn" id="btn-cs-trace-next" aria-label="Další tvar">▶</button>
+          <button type="button" class="btn cs-trace-nav-btn" id="btn-cs-trace-next" aria-label="Další tvar"><span class="ui-icon" data-ui-icon="next"></span></button>
         </div>
 
         <div class="cs-trace-footer">
@@ -550,13 +585,13 @@
       <div class="panel-card mission-step-card" id="mission-step-card"></div>
     </section>
 
-    <!-- SAMOSTATNÁ OBRAZOVKA: 🧭 DENNÍ ÚKOLNÍK (vyčleněný mimo Nastavení — Etapa 5.1) -->
+    <!-- SAMOSTATNÁ OBRAZOVKA: DENNÍ ÚKOLNÍK -->
     <section id="view-mission-planner" data-view="planner" class="hidden">
       <div class="sentences-actions" style="margin-bottom: 12px;">
         <div>
-          <h2 style="margin: 0; color: var(--primary);">🧭 Denní úkolník</h2>
+          <h2 style="margin: 0; color: var(--primary); display: inline-flex; align-items: center; gap: 8px;"><span class="ui-icon" data-ui-icon="planner"></span><span>Denní úkolník</span></h2>
           <p style="margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted);">
-            Slož 1 až 5 konkrétních úkolů za sebou → vyber odměnu „Potom“ → spusť s klidným zámkem „🔒 Jen pro dítě“.
+            Slož 1 až 5 konkrétních úkolů za sebou → vyber odměnu „Potom“ → spusť s klidným zámkem „Jen pro dítě“.
           </p>
         </div>
         <div class="action-group">
@@ -571,12 +606,12 @@
         <!-- Přidání dalšího kroku do plánu (vč. volby 2 / 3 / 4 možností u Matematiky a Času) -->
         <div class="mission-adder-box">
           <div class="segmented" id="seg-mission-add-mod">
-            <button type="button" class="seg-btn" data-m-mod="tracing" aria-pressed="true">✏️ Písmeno</button>
-            <button type="button" class="seg-btn" data-m-mod="math" aria-pressed="false">➕ Matematika</button>
-            <button type="button" class="seg-btn" data-m-mod="sentences" aria-pressed="false">🧩 Skládání</button>
-            <button type="button" class="seg-btn" data-m-mod="calendar" aria-pressed="false">📅 Čas</button>
-            <button type="button" class="seg-btn" data-m-mod="match" aria-pressed="false">🔗 Fotka→Symbol</button>
-            <button type="button" class="seg-btn" data-m-mod="colorsShapes" aria-pressed="false">🎨 Barvy/tvary</button>
+            <button type="button" class="seg-btn" data-m-mod="tracing" aria-pressed="true"><span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Písmeno</span></button>
+            <button type="button" class="seg-btn" data-m-mod="math" aria-pressed="false"><span class="ui-icon" data-ui-icon="beads"></span><span class="ui-btn-lbl">Matematika</span></button>
+            <button type="button" class="seg-btn" data-m-mod="sentences" aria-pressed="false"><span class="ui-icon" data-ui-icon="blocks"></span><span class="ui-btn-lbl">Skládání</span></button>
+            <button type="button" class="seg-btn" data-m-mod="calendar" aria-pressed="false"><span class="ui-icon" data-ui-icon="calendar"></span><span class="ui-btn-lbl">Čas</span></button>
+            <button type="button" class="seg-btn" data-m-mod="match" aria-pressed="false"><span class="ui-icon" data-ui-icon="link"></span><span class="ui-btn-lbl">Fotka→Symbol</span></button>
+            <button type="button" class="seg-btn" data-m-mod="colorsShapes" aria-pressed="false"><span class="ui-icon" data-ui-icon="palette"></span><span class="ui-btn-lbl">Barvy/tvary</span></button>
           </div>
 
           <div class="mission-adder-fields" id="mission-add-tracing-fields">
@@ -600,22 +635,19 @@
 
           <div class="mission-adder-fields hidden" id="mission-add-math-fields">
             <select id="mission-add-math-level" class="select-field" aria-label="Úroveň matematiky">
-              <option value="hands">0 🧺 Dej na místa (1:1)</option>
-              <option value="count">1 Počítání obrázků</option>
-              <option value="visual" selected>2 · Příklady (+ / −)</option>
-            </select>
-            <select id="mission-add-math-visual-mode" class="select-field" aria-label="Pomůcka nad příkladem">
-              <option value="objects" selected>Obrázky</option>
-              <option value="beads">Posuvné korálky</option>
-              <option value="line">Číselná dráha</option>
-              <option value="numbers">Z hlavy (čísla)</option>
+              <option value="tier1_count">1 · Čísla (Poznej číslo)</option>
+              <option value="tier1_hands">1 · Čísla (Na místa 1:1)</option>
+              <option value="tier2_objects" selected>2 · Obrázky (+ / −)</option>
+              <option value="tier3_beads">3 · Korálky (+ / −)</option>
+              <option value="tier4_line">4 · Dráha (+ / −)</option>
+              <option value="tier5_numbers">5 · Z hlavy (+ / −)</option>
             </select>
             <select id="mission-add-math-op" class="select-field" aria-label="Operace">
               <option value="add">jen +</option>
               <option value="sub">jen −</option>
               <option value="mix">+ i −</option>
             </select>
-            <select id="mission-add-math-hands-op" class="select-field hidden" aria-label="Podrežim Úrovně 0">
+            <select id="mission-add-math-hands-op" class="select-field hidden" aria-label="Podrežim Na místa">
               <option value="fill">Na místa (1:1)</option>
               <option value="add">+ Přidej</option>
               <option value="sub">− Dej pryč</option>
@@ -631,13 +663,14 @@
               <option value="4" selected>4 možnosti</option>
             </select>
             <select id="mission-add-math-choice-visual" class="select-field" aria-label="Vzhled tlačítek odpovědí">
-              <option value="objects" selected>🐱+3 Obrázky</option>
-              <option value="dots">•••+3 Tečky</option>
-              <option value="number">3 Jen číslo</option>
+              <option value="objects" selected>Obrázky + číslo</option>
+              <option value="dots">Tečky + číslo</option>
+              <option value="number">Jen číslo</option>
             </select>
-            <select id="mission-add-math-trace-result" class="select-field" aria-label="Obtáhnout výsledek po výběru">
-              <option value="true" selected>✏️ + Obtáhnout číslo</option>
-              <option value="false">Bez obtahování</option>
+            <select id="mission-add-math-trace-result" class="select-field" aria-label="Obtahování číslic">
+              <option value="full" selected>Obtah: a, b i výsledek</option>
+              <option value="result">Obtah: jen výsledek</option>
+              <option value="off">Bez obtahování</option>
             </select>
             <select id="mission-add-math-count" class="select-field" aria-label="Počet příkladů">
               <option value="3" selected>3 příklady</option>
@@ -648,8 +681,8 @@
 
           <div class="mission-adder-fields hidden" id="mission-add-sent-fields">
             <select id="mission-add-sent-mode" class="select-field" aria-label="Režim slov">
-              <option value="builder" selected>🧩 Skládání vět</option>
-              <option value="magnet">🧲 Slabičný magnet</option>
+              <option value="builder" selected>Skládání vět</option>
+              <option value="magnet">Slabičný magnet</option>
             </select>
             <select id="mission-add-sent-magnet-level" class="select-field hidden" aria-label="Úroveň magnetu">
               <option value="phonemes">1 Hlásky → Slabika</option>
@@ -695,13 +728,13 @@
 
           <div class="mission-adder-fields hidden" id="mission-add-cs-fields">
             <select id="mission-add-cs-mode" class="select-field" aria-label="Režim barev a tvarů">
-              <option value="find" selected>🎯 Najdi</option>
-              <option value="trace">✏️ Obtáhni tvar</option>
+              <option value="find" selected>Najdi</option>
+              <option value="trace">Obtáhni tvar</option>
             </select>
             <select id="mission-add-cs-focus" class="select-field" aria-label="Co dítě hledá">
-              <option value="colors" selected>🎨 Barvy</option>
-              <option value="shapes">🔷 Tvary</option>
-              <option value="both">✨ Barva + tvar</option>
+              <option value="colors" selected>Barvy</option>
+              <option value="shapes">Tvary</option>
+              <option value="both">Barva + tvar</option>
             </select>
             <select id="mission-add-cs-choices" class="select-field" aria-label="Počet možností odpovědi">
               <option value="2">2 možnosti</option>
@@ -709,12 +742,12 @@
               <option value="4">4 možnosti</option>
             </select>
             <select id="mission-add-cs-shape" class="select-field hidden" aria-label="Tvar k obtahování">
-              <option value="circle" selected>○ Kruh</option>
-              <option value="square">□ Čtverec</option>
-              <option value="triangle">△ Trojúhelník</option>
-              <option value="rectangle">▭ Obdélník</option>
-              <option value="diamond">◇ Kosočtverec</option>
-              <option value="heart">♡ Srdce</option>
+              <option value="circle" selected>Kruh</option>
+              <option value="square">Čtverec</option>
+              <option value="triangle">Trojúhelník</option>
+              <option value="rectangle">Obdélník</option>
+              <option value="diamond">Kosočtverec</option>
+              <option value="heart">Srdce</option>
             </select>
             <select id="mission-add-cs-count" class="select-field" aria-label="Počet úkolů">
               <option value="3" selected>3×</option>
@@ -728,14 +761,14 @@
         <!-- Výběr karty odměny „Co bude potom“ + rychlé rutiny -->
         <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--border);">
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-            <span class="section-label" style="margin: 0;">🏆 Potom:</span>
+            <span class="section-label" style="margin: 0; display: inline-flex; align-items: center; gap: 5px;"><span class="ui-icon" data-ui-icon="trophy"></span><span>Potom:</span></span>
             <div class="segmented" id="seg-mission-reward">
-              <button type="button" class="seg-btn" data-m-reward="play">🚗 Hraní</button>
-              <button type="button" class="seg-btn" data-m-reward="story">⭐ Pohádka</button>
-              <button type="button" class="seg-btn" data-m-reward="snack">🍎 Svačina</button>
-              <button type="button" class="seg-btn" data-m-reward="outside">⚽ Ven</button>
-              <button type="button" class="seg-btn" data-m-reward="book">📖 Knížka</button>
-              <button type="button" class="seg-btn" data-m-reward="rest">🛋 Pauza</button>
+              <button type="button" class="seg-btn" data-m-reward="play"><span class="ui-icon" data-ui-icon="car-line"></span><span class="ui-btn-lbl">Hraní</span></button>
+              <button type="button" class="seg-btn" data-m-reward="story"><span class="ui-icon" data-ui-icon="star"></span><span class="ui-btn-lbl">Pohádka</span></button>
+              <button type="button" class="seg-btn" data-m-reward="snack"><span class="ui-icon" data-ui-icon="apple"></span><span class="ui-btn-lbl">Svačina</span></button>
+              <button type="button" class="seg-btn" data-m-reward="outside"><span class="ui-icon" data-ui-icon="ball"></span><span class="ui-btn-lbl">Ven</span></button>
+              <button type="button" class="seg-btn" data-m-reward="book"><span class="ui-icon" data-ui-icon="book"></span><span class="ui-btn-lbl">Knížka</span></button>
+              <button type="button" class="seg-btn" data-m-reward="rest"><span class="ui-icon" data-ui-icon="couch"></span><span class="ui-btn-lbl">Pauza</span></button>
             </div>
             <input type="text" id="input-mission-reward-label" class="input-text" style="width: 155px;" maxlength="28" placeholder="Vlastní (např. Lego)" autocomplete="off">
             <button type="button" class="btn btn-sm" id="btn-mission-reward-photo" title="Přidat vlastní fotku odměny"><span class="ui-icon" data-ui-icon="camera"></span><span class="ui-btn-lbl">Fotka odměny</span></button>
@@ -743,7 +776,7 @@
 
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;" id="parent-mission-routines-wrap">
             <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
-              🔔 Připomínka:
+              <span class="ui-icon" data-ui-icon="bell"></span><span>Připomínka:</span>
               <select id="select-planner-nudge-delay" class="select-field select-compact" aria-label="Klidné připomenutí při odběhnutí od úkolu">
                 <option value="0">Vypnuto</option>
                 <option value="30">za 30 s</option>
@@ -765,60 +798,60 @@
       </div>
     </section>
 
-    <!-- OBRAZOVKA: ⚙ RODIČOVSKÁ ZÓNA -->
+    <!-- OBRAZOVKA: RODIČOVSKÁ ZÓNA -->
     <section id="view-parent" data-view="parent" class="hidden">
       <div class="sentences-actions" style="margin-bottom: 12px;">
-        <h2 style="margin: 0; color: var(--primary);">⚙ Rodičovská zóna</h2>
-        <button type="button" class="btn btn-primary" id="btn-parent-back">Hotovo — zpět ✓</button>
+        <h2 style="margin: 0; color: var(--primary); display: inline-flex; align-items: center; gap: 8px;"><span class="ui-icon" data-ui-icon="settings"></span><span>Rodičovská zóna</span></h2>
+        <button type="button" class="btn btn-primary" id="btn-parent-back"><span class="ui-icon" data-ui-icon="check"></span><span class="ui-btn-lbl">Hotovo — zpět</span></button>
       </div>
 
       <!-- 3 přehledné hlavní záložky Rodičovské zóny -->
       <div class="parent-tabs-bar" id="parent-tabs-bar" role="tablist" aria-label="Sekce Rodičovské zóny" style="margin-bottom: 14px;">
-        <button type="button" class="parent-tab-btn" role="tab" data-parent-tab="settings" aria-selected="true">⚙ Nastavení</button>
-        <button type="button" class="parent-tab-btn" role="tab" data-parent-tab="guide" aria-selected="false">🧭 Průvodce (15 s)</button>
-        <button type="button" class="parent-tab-btn" role="tab" data-parent-tab="print" aria-selected="false">🖨 A4 Tiskové studio</button>
+        <button type="button" class="parent-tab-btn" role="tab" data-parent-tab="settings" aria-selected="true"><span class="ui-icon" data-ui-icon="settings"></span><span>Nastavení</span></button>
+        <button type="button" class="parent-tab-btn" role="tab" data-parent-tab="guide" aria-selected="false"><span class="ui-icon" data-ui-icon="compass"></span><span>Průvodce (15 s)</span></button>
+        <button type="button" class="parent-tab-btn" role="tab" data-parent-tab="print" aria-selected="false"><span class="ui-icon" data-ui-icon="print"></span><span>A4 Tiskové studio</span></button>
       </div>
 
-      <!-- ZÁLOŽKA 1: ⚙ OBECNÉ NASTAVENÍ (3 čisté obecné sekce — nastavení jednotlivých karet je uvnitř karet pod ⚙!) -->
+      <!-- ZÁLOŽKA 1: OBECNÉ NASTAVENÍ -->
       <div id="parent-panel-settings">
         <div class="parent-tip-banner" id="parent-tip-of-day" style="margin-bottom: 12px;"></div>
 
         <div class="settings-sections-bar" id="settings-sections-bar" role="tablist" aria-label="Kategorie obecného nastavení">
-          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="child" aria-selected="true">👦 Dítě &amp; pochvala</button>
-          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="voice" aria-selected="false">🔊 Hlas &amp; fotky</button>
-          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="backup" aria-selected="false">🛡 Záloha &amp; data</button>
+          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="child" aria-selected="true"><span class="ui-icon" data-ui-icon="user"></span><span>Dítě &amp; pochvala</span></button>
+          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="voice" aria-selected="false"><span class="ui-icon" data-ui-icon="sound"></span><span>Hlas &amp; fotky</span></button>
+          <button type="button" class="settings-sec-btn" role="tab" data-settings-sec="backup" aria-selected="false"><span class="ui-icon" data-ui-icon="shield"></span><span>Záloha &amp; data</span></button>
         </div>
 
-        <!-- SEKCE 1: 👦 DÍTĚ, POCHVALA & OBECNÉ -->
+        <!-- SEKCE 1: DÍTĚ, POCHVALA & OBECNÉ -->
         <div id="settings-sec-child" class="settings-sec-panel">
           <div class="panel-card" style="display: flex; flex-direction: column; gap: 16px;">
             <div>
-              <label class="section-label" for="input-child-name">👦 Jméno dítěte (zobrazuje se na rozcestníku a v tisku)</label>
+              <label class="section-label" for="input-child-name">Jméno dítěte (zobrazuje se na rozcestníku a v tisku)</label>
               <input type="text" id="input-child-name" class="input-text" style="width: 100%; max-width: 340px;" maxlength="24" placeholder="Např. Martínek, Anička…" autocomplete="off">
               <div style="margin-top: 10px;">
-                <label class="section-label" for="input-child-name-speech" style="font-size: 0.85rem;">🗣 Jak jméno vyslovit (nepovinné — jen pro hlas, na displeji se neukáže)</label>
+                <label class="section-label" for="input-child-name-speech" style="font-size: 0.85rem;">Jak jméno vyslovit (nepovinné — jen pro hlas, na displeji se neukáže)</label>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                   <input type="text" id="input-child-name-speech" class="input-text" style="width: 100%; max-width: 260px;" maxlength="32" placeholder="Např. Martíínku (pokud hlas jméno polyká)" autocomplete="off">
-                  <button type="button" class="btn btn-sm btn-sage" id="btn-test-child-name">▶ Vyzkoušet hlas</button>
+                  <button type="button" class="btn btn-sm btn-sage" id="btn-test-child-name"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Vyzkoušet hlas</span></button>
                 </div>
               </div>
             </div>
 
             <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">🌟 Styl pochvaly za splněný úkol (Opisování, Matematika, Věty, Čas)</span>
+              <span class="section-label">Styl pochvaly za splněný úkol (Opisování, Matematika, Věty, Čas)</span>
               <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
                 <div class="segmented" id="seg-reward-style">
-                  <button type="button" class="seg-btn" data-reward-style="calm">🌿 Tichá (jen tón)</button>
-                  <button type="button" class="seg-btn" data-reward-style="pas">⭐ Veselá PAS (doporučeno)</button>
-                  <button type="button" class="seg-btn" data-reward-style="playful">🎉 Hravá (víc hvězdiček)</button>
+                  <button type="button" class="seg-btn" data-reward-style="calm"><span class="ui-icon" data-ui-icon="leaf"></span><span class="ui-btn-lbl">Tichá (jen tón)</span></button>
+                  <button type="button" class="seg-btn" data-reward-style="pas"><span class="ui-icon" data-ui-icon="star"></span><span class="ui-btn-lbl">Veselá PAS (doporučeno)</span></button>
+                  <button type="button" class="seg-btn" data-reward-style="playful"><span class="ui-icon" data-ui-icon="sparkles"></span><span class="ui-btn-lbl">Hravá (víc hvězdiček)</span></button>
                 </div>
-                <button type="button" class="btn btn-sm btn-sage" id="btn-test-reward">▶ Vyzkoušet pochvalu</button>
+                <button type="button" class="btn btn-sm btn-sage" id="btn-test-reward"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Vyzkoušet pochvalu</span></button>
               </div>
-              <p class="parent-setting-hint">💡 Proč: I děti s PAS mají radost z pochvaly — naše hvězdičky pomalu plují bez blikání a bez posunu plochy.</p>
+              <p class="parent-setting-hint">Proč: I děti s PAS mají radost z pochvaly — naše hvězdičky pomalu plují bez blikání a bez posunu plochy.</p>
             </div>
 
             <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">🔔 Klidný návrat k úkolu (když dítě odběhne nebo odhlédne)</span>
+              <span class="section-label">Klidný návrat k úkolu (když dítě odběhne nebo odhlédne)</span>
               <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px;">
                 <div class="segmented" id="seg-nudge-delay" aria-label="Čas nečinnosti před klidnou připomínkou">
                   <button type="button" class="seg-btn" data-nudge-delay="0">Vypnuto</button>
@@ -827,62 +860,50 @@
                   <button type="button" class="seg-btn" data-nudge-delay="60">60 s</button>
                 </div>
                 <div class="segmented" id="seg-nudge-mode" aria-label="Styl klidné připomínky">
-                  <button type="button" class="seg-btn" data-nudge-mode="tone">🔔 Jen tón</button>
-                  <button type="button" class="seg-btn" data-nudge-mode="voice">🔔→🗣 Tón, pak hlas</button>
+                  <button type="button" class="seg-btn" data-nudge-mode="tone"><span class="ui-icon" data-ui-icon="bell"></span><span class="ui-btn-lbl">Jen tón</span></button>
+                  <button type="button" class="seg-btn" data-nudge-mode="voice"><span class="ui-icon" data-ui-icon="speaker"></span><span class="ui-btn-lbl">Tón, pak hlas</span></button>
                 </div>
-                <button type="button" class="btn btn-sm btn-sage" id="btn-test-nudge">▶ Vyzkoušet</button>
+                <button type="button" class="btn btn-sm btn-sage" id="btn-test-nudge"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Vyzkoušet</span></button>
               </div>
-              <p class="parent-setting-hint">💡 Proč: Poprvé zazní jen jemný tón (šance vrátit se sám bez závislosti na hlase), až napodruhé klidná věta s odměnou — pak ticho. Nikdy v AAK komunikátoru.</p>
+              <p class="parent-setting-hint">Proč: Poprvé zazní jen jemný tón (šance vrátit se sám bez závislosti na hlase), až napodruhé klidná věta s odměnou — pak ticho. Nikdy v AAK komunikátoru.</p>
             </div>
 
             <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">🏠 Co vidí dítě na hlavní obrazovce</span>
-              <div class="segmented" id="seg-visible-modules" style="margin-bottom: 12px;">
-                <button type="button" class="seg-btn" data-vis="sentences">🧩 Skládání</button>
-                <button type="button" class="seg-btn" data-vis="tracing">✏️ Opisování</button>
-                <button type="button" class="seg-btn" data-vis="wordsAac">🖼 Slova AAK</button>
-                <button type="button" class="seg-btn" data-vis="math">➕ Počítání</button>
-                <button type="button" class="seg-btn" data-vis="calendar">📅 Čas a dny</button>
-                <button type="button" class="seg-btn" data-vis="colorsShapes">🎨 Barvy a tvary</button>
-              </div>
-
-              <div style="padding-top: 10px; border-top: 1px dashed var(--border);">
-                <span class="section-label">⚙ Nastavení jednotlivých karet (otevře kartu i její boční šuplík)</span>
-                <p class="parent-setting-hint" style="margin-top: 0;">Nastavení konkrétního cvičení teď najdete přímo uvnitř dané karty pod tlačítkem <strong>⚙ Nastavení</strong>:</p>
-                <div class="parent-module-shortcuts" id="parent-module-shortcuts">
-                  <button type="button" class="btn btn-sm" data-goto-drawer="sentences">🧩 Skládání slov</button>
-                  <button type="button" class="btn btn-sm" data-goto-drawer="tracing">✏️ Opisování</button>
-                  <button type="button" class="btn btn-sm" data-goto-drawer="math">➕ Matematika</button>
-                  <button type="button" class="btn btn-sm" data-goto-drawer="wordsAac">🖼 Slova &amp; AAK</button>
-                  <button type="button" class="btn btn-sm" data-goto-drawer="calendar">📅 Čas a dny</button>
-                  <button type="button" class="btn btn-sm" data-goto-drawer="colorsShapes">🎨 Barvy a tvary</button>
+              <div class="parent-modules-head">
+                <div>
+                  <span class="section-label" style="margin: 0;">Hlavní obrazovka — pořadí, zobrazení &amp; nastavení karet</span>
+                  <p class="parent-setting-hint" style="margin: 3px 0 0;">Pořadí uprav šipkami nebo přetažením za úchyt. Dítěti zůstanou karty na ploše pevně zamčené na svém místě.</p>
                 </div>
+                <button type="button" class="btn btn-sm" id="btn-reset-module-order" title="Vrátit výchozí pořadí: Abeceda, Skládání slov, Počítání, Barvy a tvary, Dny, Komunikátor">
+                  <span class="ui-icon" data-ui-icon="reset"></span><span class="ui-btn-lbl">Výchozí pořadí</span>
+                </button>
               </div>
+              <div class="parent-modules-list" id="parent-modules-list" aria-label="Seznam modulů na hlavní obrazovce"></div>
             </div>
 
             <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">🚗 Jezdec pro plynulé čtení (Sfumato) &amp; obtahování</span>
+              <span class="section-label">Jezdec pro plynulé čtení (Sfumato) &amp; obtahování</span>
               <div class="segmented" id="seg-rider-icon" aria-label="Styl jezdce pro čtení a obtahování">
-                <button type="button" class="seg-btn" data-rider-icon="dot">● Tečka (klidná PAS)</button>
-                <button type="button" class="seg-btn" data-rider-icon="car">🚗 Autíčko</button>
-                <button type="button" class="seg-btn" data-rider-icon="train">🚂 Vláček</button>
-                <button type="button" class="seg-btn" data-rider-icon="ladybug">🐞 Beruška</button>
+                <button type="button" class="seg-btn" data-rider-icon="dot">Tečka (klidná PAS)</button>
+                <button type="button" class="seg-btn" data-rider-icon="car">Autíčko</button>
+                <button type="button" class="seg-btn" data-rider-icon="train">Vláček</button>
+                <button type="button" class="seg-btn" data-rider-icon="ladybug">Beruška</button>
               </div>
-              <p class="parent-setting-hint">💡 Proč: Ve Skládání slov vede prst dítěte po lince pod slovem i celou větou. V Obtahování zůstává čára čistá a motiv je jen malá silueta uvnitř tečky.</p>
+              <p class="parent-setting-hint">Proč: Ve Skládání slov vede prst dítěte po lince pod slovem i celou větou. V Obtahování zůstává čára čistá a motiv je jen malá silueta uvnitř tečky.</p>
             </div>
 
             <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">🔄 Opakování přejetím zpět (věty, slabiky &amp; počítání obrázků)</span>
+              <span class="section-label">Opakování přejetím zpět (věty, slabiky &amp; počítání obrázků)</span>
               <div class="segmented" id="seg-reverse-scrub" aria-label="Zpětné přehrávání při couvnutí prstem">
                 <button type="button" class="seg-btn" data-reverse-scrub="true">Zapnuto (doporučeno)</button>
                 <button type="button" class="seg-btn" data-reverse-scrub="false">Vypnuto (jen dopředu)</button>
               </div>
-              <p class="parent-setting-hint">💡 Proč: Dětem, které rády opakují slabiky, slova nebo počítání obrázků dokola, umožňuje couvnout prstem zpět. Pokud dítě couvání spíš ruší, jedním klikem ho vypnete.</p>
+              <p class="parent-setting-hint">Proč: Dětem, které rády opakují slabiky, slova nebo počítání obrázků dokola, umožňuje couvnout prstem zpět. Pokud dítě couvání spíš ruší, jedním klikem ho vypnete.</p>
             </div>
 
             <div style="padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 18px;">
               <div>
-                <span class="section-label">🔒 Dětská pojistka nastavení a Úkolníku</span>
+                <span class="section-label">Dětská pojistka nastavení a Úkolníku</span>
                 <div class="segmented" id="seg-parent-gate">
                   <button type="button" class="seg-btn" data-gate="true">Podržení 1,5 s (doporučeno)</button>
                   <button type="button" class="seg-btn" data-gate="false">Vypnuto</button>
@@ -890,7 +911,7 @@
               </div>
 
               <div>
-                <span class="section-label">🎨 Barevný kabát pro oči</span>
+                <span class="section-label">Barevný kabát pro oči</span>
                 <div class="segmented" id="seg-theme">
                   <button type="button" class="seg-btn" data-theme="haven-pas">Haven PAS (světlý)</button>
                   <button type="button" class="seg-btn" data-theme="warm-paper">Teplý papír</button>
@@ -900,40 +921,40 @@
 
             <div style="padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
               <div>
-                <span class="section-label" style="margin: 0;">📲 Instalace na plochu tabletu (bez prohlížeče a adresy)</span>
+                <span class="section-label" style="margin: 0;">Instalace na plochu tabletu (bez prohlížeče a adresy)</span>
                 <p id="parent-pwa-status" style="margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted);">
                   V Google Chrome klepni na tlačítko vpravo nebo v menu ⋮ → „Nainstalovat aplikaci“.
                 </p>
               </div>
-              <button type="button" class="btn btn-sm btn-primary hidden" id="btn-install-pwa">📲 Nainstalovat jako aplikaci</button>
+              <button type="button" class="btn btn-sm btn-primary hidden" id="btn-install-pwa"><span class="ui-icon" data-ui-icon="smartphone"></span><span class="ui-btn-lbl">Nainstalovat jako aplikaci</span></button>
             </div>
           </div>
         </div>
 
-        <!-- SEKCE 3: 🔊 HLAS, ČTENÍ & STYL FOTEK -->
+        <!-- SEKCE 3: HLAS, ČTENÍ & STYL FOTEK -->
         <div id="settings-sec-voice" class="settings-sec-panel hidden">
           <div class="parent-grid">
             <div class="panel-card">
-              <span class="section-label">🔊 Offline hlas aplikace (100 % bez internetu)</span>
+              <span class="section-label">Offline hlas aplikace (100 % bez internetu)</span>
               <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
                 <select id="parent-voice-select" class="select-field" style="flex: 1 1 220px;" aria-label="Výběr hlasu">
-                  <option value="kasandra">👩 Kasandra — ženský hlas (offline ONNX)</option>
-                  <option value="jirka">👨 Jirka — mužský hlas (offline ONNX)</option>
-                  <option value="detsky">👧 Dětský — vlastní model (offline ONNX)</option>
-                  <option value="system">💻 Systémový hlas tabletu (Web Speech)</option>
+                  <option value="kasandra">Kasandra — ženský hlas (offline ONNX)</option>
+                  <option value="jirka">Jirka — mužský hlas (offline ONNX)</option>
+                  <option value="detsky">Dětský — vlastní model (offline ONNX)</option>
+                  <option value="system">Systémový hlas tabletu (Web Speech)</option>
                 </select>
-                <button type="button" class="btn btn-sm btn-sage" id="btn-parent-test-word">▶ Slovo</button>
-                <button type="button" class="btn btn-sm btn-primary" id="btn-parent-test-sentence">▶ Celá věta</button>
+                <button type="button" class="btn btn-sm btn-sage" id="btn-parent-test-word"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Slovo</span></button>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-parent-test-sentence"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Celá věta</span></button>
               </div>
 
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px;">
-                <span style="font-size: 0.84rem; font-weight: 700; color: var(--text-muted);">⚖️ Porovnat na 1 klik:</span>
-                <button type="button" class="btn btn-sm" id="btn-compare-onnx">▶ Kasandra (ONNX)</button>
-                <button type="button" class="btn btn-sm" id="btn-compare-system">▶ Hlas tabletu</button>
+                <span style="font-size: 0.84rem; font-weight: 700; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px;"><span class="ui-icon" data-ui-icon="scale"></span><span>Porovnat na 1 klik:</span></span>
+                <button type="button" class="btn btn-sm" id="btn-compare-onnx"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Kasandra (ONNX)</span></button>
+                <button type="button" class="btn btn-sm" id="btn-compare-system"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Hlas tabletu</span></button>
               </div>
 
               <div id="parent-system-voice-row" class="hidden" style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-soft); border: 1px solid var(--border);">
-                <label for="parent-system-voice-select" style="font-size: 0.84rem; font-weight: 700; color: var(--primary);">💻 Český hlas v tabletu (při výpadku offline automaticky zaskočí Kasandra):</label>
+                <label for="parent-system-voice-select" style="font-size: 0.84rem; font-weight: 700; color: var(--primary);">Český hlas v tabletu (při výpadku offline automaticky zaskočí Kasandra):</label>
                 <select id="parent-system-voice-select" class="select-field" aria-label="Výběr českého systémového hlasu tabletu">
                   <option value="">Automaticky nejlepší lokální čeština</option>
                 </select>
@@ -947,7 +968,7 @@
 
               <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px;">
                 <span id="parent-clips-count" style="font-size: 0.86rem; color: var(--text-muted);">Naučená paměť vět: 0</span>
-                <button type="button" class="btn btn-sm" id="btn-parent-clear-clips">🗑 Vymazat jen paměť vět</button>
+                <button type="button" class="btn btn-sm" id="btn-parent-clear-clips"><span class="ui-icon" data-ui-icon="trash"></span><span class="ui-btn-lbl">Vymazat jen paměť vět</span></button>
               </div>
 
               <p class="license-note">
@@ -957,7 +978,7 @@
 
             <div class="panel-card" style="display: flex; flex-direction: column; gap: 14px;">
               <div>
-                <span class="section-label">🐢 Rychlost řeči (PAS tempo)</span>
+                <span class="section-label">Rychlost řeči (PAS tempo)</span>
                 <div class="segmented" id="seg-speech-rate">
                   <button type="button" class="seg-btn" data-rate="slow">Pomalu</button>
                   <button type="button" class="seg-btn" data-rate="calm">Klidně (PAS)</button>
@@ -966,7 +987,7 @@
               </div>
 
               <div>
-                <span class="section-label">🗣 Výslovnost jednotlivých písmen</span>
+                <span class="section-label">Výslovnost jednotlivých písmen</span>
                 <div class="segmented" id="seg-letter-mode">
                   <button type="button" class="seg-btn" data-letter-mode="phonetic">Hláska (m, s)</button>
                   <button type="button" class="seg-btn" data-letter-mode="name">Název (em, es)</button>
@@ -974,14 +995,14 @@
               </div>
 
               <div style="padding-top: 10px; border-top: 1px solid var(--border);">
-                <span class="section-label" style="margin-bottom: 6px;">🪜 Výchozí stupeň karet s vlastní fotkou (4stupňový žebřík)</span>
+                <span class="section-label" style="margin-bottom: 6px;">Výchozí stupeň karet s vlastní fotkou (4stupňový žebřík)</span>
                 <div class="segmented" id="seg-aac-default-mode">
-                  <button type="button" class="seg-btn" data-aac-mode="photo">📸 Fotka</button>
-                  <button type="button" class="seg-btn" data-aac-mode="bridge">📸+🎨 Můstek</button>
-                  <button type="button" class="seg-btn" data-aac-mode="bridge_reverse">🎨+📸 Obrácený</button>
-                  <button type="button" class="seg-btn" data-aac-mode="svg">🎨 Symbol</button>
+                  <button type="button" class="seg-btn" data-aac-mode="photo"><span class="ui-icon" data-ui-icon="camera"></span><span class="ui-btn-lbl">Fotka</span></button>
+                  <button type="button" class="seg-btn" data-aac-mode="bridge"><span class="ui-icon" data-ui-icon="layers"></span><span class="ui-btn-lbl">Můstek</span></button>
+                  <button type="button" class="seg-btn" data-aac-mode="bridge_reverse">Obrácený</button>
+                  <button type="button" class="seg-btn" data-aac-mode="svg"><span class="ui-icon" data-ui-icon="palette"></span><span class="ui-btn-lbl">Symbol</span></button>
                 </div>
-                <p class="parent-setting-hint">💡 Proč: 4 klidné schůdky od skutečné fotky přes Můstek a Obrácený můstek až k obecnému symbolu.</p>
+                <p class="parent-setting-hint">Proč: 4 klidné schůdky od skutečné fotky přes Můstek a Obrácený můstek až k obecnému symbolu.</p>
               </div>
             </div>
           </div>
@@ -990,56 +1011,56 @@
           <div class="panel-card" id="parent-photo-ladder-card" style="margin-top: 14px;">
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
               <div>
-                <span class="section-label" style="margin: 0;">🪜 Žebřík mých fotek (od fotky k symbolu)</span>
+                <span class="section-label" style="margin: 0;">Žebřík mých fotek (od fotky k symbolu)</span>
                 <p style="margin: 4px 0 0; font-size: 0.84rem; color: var(--text-muted);">
                   Stupeň se nikdy nemění bez tvého souhlasu — po 15 úspěšných použitích ti jen tiše navrhneme posun o krok dál.
                 </p>
               </div>
               <div class="action-group">
-                <button type="button" class="btn btn-sm btn-sage" id="btn-ladder-open-match">🔗 Trénink Fotka → Symbol</button>
-                <button type="button" class="btn btn-sm" id="btn-ladder-print-pairs">🖨 Tisk párů A4</button>
+                <button type="button" class="btn btn-sm btn-sage" id="btn-ladder-open-match"><span class="ui-icon" data-ui-icon="link"></span><span class="ui-btn-lbl">Trénink Fotka → Symbol</span></button>
+                <button type="button" class="btn btn-sm" id="btn-ladder-print-pairs"><span class="ui-icon" data-ui-icon="print"></span><span class="ui-btn-lbl">Tisk párů A4</span></button>
               </div>
             </div>
             <div id="parent-photo-ladder-list" class="photo-ladder-list"></div>
           </div>
         </div>
 
-        <!-- SEKCE 4: 🛡 ZÁLOHA, SOUKROMÍ & RESET -->
+        <!-- SEKCE 4: ZÁLOHA, SOUKROMÍ & RESET -->
         <div id="settings-sec-backup" class="settings-sec-panel hidden">
           <div class="panel-card" style="display: flex; flex-direction: column; gap: 12px;">
-            <span class="section-label">🛡 Záloha a soukromí (vše zůstává jen v tomto zařízení)</span>
-            <p id="parent-media-stats" style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">📷 Vlastní fotky: 0 · 🎙 Hlasové nahrávky: 0</p>
+            <span class="section-label">Záloha a soukromí (vše zůstává jen v tomto zařízení)</span>
+            <p id="parent-media-stats" style="margin: 0; font-size: 0.9rem; color: var(--text-muted);">Vlastní fotky: 0 · Hlasové nahrávky: 0</p>
             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-              <button type="button" class="btn btn-sm" id="btn-export-json">⬇ Export zálohy (.json)</button>
-              <button type="button" class="btn btn-sm" id="btn-import-json">⬆ Import zálohy (.json)</button>
-              <button type="button" class="btn btn-sm" id="btn-parent-clear-media">🗑 Smazat jen vlastní fotky a hlasy</button>
+              <button type="button" class="btn btn-sm" id="btn-export-json"><span class="ui-icon" data-ui-icon="download"></span><span class="ui-btn-lbl">Export zálohy (.json)</span></button>
+              <button type="button" class="btn btn-sm" id="btn-import-json"><span class="ui-icon" data-ui-icon="upload"></span><span class="ui-btn-lbl">Import zálohy (.json)</span></button>
+              <button type="button" class="btn btn-sm" id="btn-parent-clear-media"><span class="ui-icon" data-ui-icon="trash"></span><span class="ui-btn-lbl">Smazat jen vlastní fotky a hlasy</span></button>
               <input type="file" id="input-import-json" accept="application/json,.json" class="hidden">
             </div>
             <p id="parent-backup-msg" style="margin: 0; font-size: 0.86rem; color: var(--text-muted);" aria-live="polite"></p>
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border);">
-              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-19</span>
-              <button type="button" class="btn btn-sm" id="btn-check-pwa-update">↻ Zkontrolovat aktualizaci</button>
+              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-20</span>
+              <button type="button" class="btn btn-sm" id="btn-check-pwa-update"><span class="ui-icon" data-ui-icon="reset"></span><span class="ui-btn-lbl">Zkontrolovat aktualizaci</span></button>
             </div>
             <div style="padding-top: 10px; border-top: 1px solid var(--border);">
               <button type="button" class="btn btn-sm btn-accent" id="btn-factory-reset">
-                ⚠ Tovární reset (smazat všechna data ze zařízení)
+                <span class="ui-icon" data-ui-icon="warn"></span><span class="ui-btn-lbl">Tovární reset (smazat všechna data ze zařízení)</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- ZÁLOŽKA 2: 🧭 PRŮVODCE PRVNÍ POMOCI PRO RODIČE (15s Karty porozumění) -->
+      <!-- ZÁLOŽKA 2: PRŮVODCE PRVNÍ POMOCI PRO RODIČE -->
       <div id="parent-panel-guide" class="guide-layout hidden">
         <div class="panel-card" style="display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
             <div>
-              <span class="section-label" style="margin: 0;">🧭 15sekundové „Karty porozumění“ — lidsky a bez žargonu</span>
+              <span class="section-label" style="margin: 0;">15sekundové „Karty porozumění“ — lidsky a bez žargonu</span>
               <p style="margin: 4px 0 0; font-size: 0.88rem; color: var(--text-muted);">
                 Krátké praktické taháky pro chvíle, kdy nevíte, jak začít nebo proč aplikace funguje právě takto.
               </p>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-guide-print-grandma">🖨 Vytisknout 1 list A4 pro babičku / školku</button>
+            <button type="button" class="btn btn-primary" id="btn-guide-print-grandma"><span class="ui-icon" data-ui-icon="print"></span><span class="ui-btn-lbl">Vytisknout 1 list A4 pro babičku / školku</span></button>
           </div>
           <div class="guide-cat-bar" id="guide-categories-bar" aria-label="Témata průvodce"></div>
         </div>
@@ -1048,7 +1069,7 @@
 
         <div class="guide-footer-bar">
           <div>
-            <span class="section-label" style="margin-bottom: 6px;">💡 Tipy dne a tiché vysvětlivky v Nastavení</span>
+            <span class="section-label" style="margin-bottom: 6px;">Tipy dne a tiché vysvětlivky v Nastavení</span>
             <div class="segmented" id="seg-parent-tips">
               <button type="button" class="seg-btn" data-parent-tips="true" aria-pressed="true">Zobrazovat</button>
               <button type="button" class="seg-btn" data-parent-tips="false" aria-pressed="false">Skrýt</button>
@@ -1058,16 +1079,16 @@
         </div>
       </div>
 
-      <!-- ZÁLOŽKA 3: 🖨 A4 TISKOVÉ STUDIO (100 % offline tisk & PDF) -->
+      <!-- ZÁLOŽKA 3: A4 TISKOVÉ STUDIO -->
       <div id="parent-panel-print" class="print-studio-layout hidden">
         <div class="panel-card print-controls-card">
           <div>
             <span class="section-label">1. Vyber, co chceš vytisknout na list A4</span>
             <div class="segmented" id="seg-print-template">
-              <button type="button" class="seg-btn" data-print-tpl="aac" aria-pressed="true">✂️ Suchozipové AAK kartičky</button>
-              <button type="button" class="seg-btn" data-print-tpl="letter" aria-pressed="false">✏️ Písmenko na tužku</button>
-              <button type="button" class="seg-btn" data-print-tpl="schedule" aria-pressed="false">📅 Týdenní pás &amp; Plán</button>
-              <button type="button" class="seg-btn" data-print-tpl="grandma" aria-pressed="false">👵 1 list pro babičku / školku</button>
+              <button type="button" class="seg-btn" data-print-tpl="aac" aria-pressed="true"><span class="ui-icon" data-ui-icon="scissors"></span><span class="ui-btn-lbl">Suchozipové AAK kartičky</span></button>
+              <button type="button" class="seg-btn" data-print-tpl="letter" aria-pressed="false"><span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Písmenko na tužku</span></button>
+              <button type="button" class="seg-btn" data-print-tpl="schedule" aria-pressed="false"><span class="ui-icon" data-ui-icon="calendar"></span><span class="ui-btn-lbl">Týdenní pás &amp; Plán</span></button>
+              <button type="button" class="seg-btn" data-print-tpl="grandma" aria-pressed="false"><span class="ui-icon" data-ui-icon="users"></span><span class="ui-btn-lbl">1 list pro babičku / školku</span></button>
             </div>
           </div>
 
@@ -1076,17 +1097,17 @@
             <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem;">
               Sada karet:
               <select id="print-aac-source" class="select-field" aria-label="Sada AAK karet k tisku">
-                <option value="start6">🌟 Start balíček (prvních 6 slov)</option>
-                <option value="core12">🧭 Jádrová komunikace (12 slov)</option>
-                <option value="pairs">🔗 Párovací dvojice (moje fotky + symboly)</option>
-                <option value="Moje karty">⭐ Moje vlastní karty</option>
-                <option value="Jídlo">🍎 Jídlo a pití</option>
-                <option value="Hračky">🚗 Hračky a aktivity</option>
-                <option value="Doma">🏠 Doma &amp; Režim</option>
-                <option value="Lidé a pocity">👨‍👩‍👧 Lidé &amp; Pocity</option>
-                <option value="Zvířata">🐾 Zvířata</option>
-                <option value="Kde a jaký">🧭 Kde &amp; Jaký</option>
-                <option value="Čas">📅 Čas a dny</option>
+                <option value="start6">Start balíček (prvních 6 slov)</option>
+                <option value="core12">Jádrová komunikace (12 slov)</option>
+                <option value="pairs">Párovací dvojice (moje fotky + symboly)</option>
+                <option value="Moje karty">Moje vlastní karty</option>
+                <option value="Jídlo">Jídlo a pití</option>
+                <option value="Hračky">Hračky a aktivity</option>
+                <option value="Doma">Doma &amp; Režim</option>
+                <option value="Lidé a pocity">Lidé &amp; Pocity</option>
+                <option value="Zvířata">Zvířata</option>
+                <option value="Kde a jaký">Kde &amp; Jaký</option>
+                <option value="Čas">Čas a dny</option>
               </select>
             </label>
 
@@ -1121,14 +1142,14 @@
           <!-- Volby pro Šablonu 3: Týdenní pás & Denní plán -->
           <div class="print-options-row hidden" id="print-opts-schedule">
             <div class="segmented" id="seg-print-schedule-mode">
-              <button type="button" class="seg-btn" data-sched-mode="week" aria-pressed="true">📅 Týdenní rozvrh Po–Ne (na lednici)</button>
-              <button type="button" class="seg-btn" data-sched-mode="mission" aria-pressed="false">🧭 Aktuální Denní plán úkolů</button>
+              <button type="button" class="seg-btn" data-sched-mode="week" aria-pressed="true"><span class="ui-icon" data-ui-icon="calendar"></span><span class="ui-btn-lbl">Týdenní rozvrh Po–Ne (na lednici)</span></button>
+              <button type="button" class="seg-btn" data-sched-mode="mission" aria-pressed="false"><span class="ui-icon" data-ui-icon="planner"></span><span class="ui-btn-lbl">Aktuální Denní plán úkolů</span></button>
             </div>
           </div>
 
           <div class="print-action-bar">
             <p style="margin: 0; font-size: 0.85rem; color: var(--text-muted); flex: 1 1 260px;">
-              💡 Na tabletu bez tiskárny zvol v okně tisku cíl <strong>„Uložit jako PDF“</strong> (formát A4 na výšku). Vlastní fotky zůstávají 100 % jen u tebe.
+              Na tabletu bez tiskárny zvol v okně tisku cíl <strong>„Uložit jako PDF“</strong> (formát A4 na výšku). Vlastní fotky zůstávají 100 % jen u tebe.
             </p>
             <button type="button" class="btn btn-primary" id="btn-print-execute"><span class="ui-icon" data-ui-icon="print"></span><span class="ui-btn-lbl">Vytisknout / Uložit PDF (A4)</span></button>
           </div>
