@@ -23,6 +23,7 @@
   let traceLocked = false;
   let railInstance = null;
   let nextTimer = null;
+  let viewEpoch = 0;
   let initialized = false;
 
   function getCsState() {
@@ -404,6 +405,7 @@
 
     // Správná odpověď! Počkáme na dohrání celé pochvaly (žádné přerušení dalším úkolem uprostřed věty)
     const roundRef = findState;
+    const epochRef = viewEpoch;
     findState.locked = true;
     findState.wrongStreak = 0;
     btn.classList.add('is-correct');
@@ -418,7 +420,8 @@
         await global.KlidnaAudio.speak(task.praiseText, { kind: 'sentence' });
       } catch (_e) { /* tichý fallback */ }
     }
-    if (findState !== roundRef) return;
+    if (findState !== roundRef || viewEpoch !== epochRef) return;
+    if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() !== 'colorsShapes') return;
 
     if (finished) {
       if (global.KlidnaReward) {
@@ -426,7 +429,8 @@
       }
       clearPendingTimer();
       nextTimer = setTimeout(() => {
-        if (findState !== roundRef) return;
+        if (findState !== roundRef || viewEpoch !== epochRef) return;
+        if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() !== 'colorsShapes') return;
         if (activeSession && typeof activeSession.onComplete === 'function') {
           const cb = activeSession.onComplete;
           activeSession = null;
@@ -438,7 +442,8 @@
     } else {
       clearPendingTimer();
       nextTimer = setTimeout(() => {
-        if (findState !== roundRef) return;
+        if (findState !== roundRef || viewEpoch !== epochRef) return;
+        if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() !== 'colorsShapes') return;
         findState.locked = false;
         findState.task = generateFindTask();
         renderFindTask(true);
@@ -1049,6 +1054,7 @@
           updateNudgeContext();
         },
         onLeave: () => {
+          viewEpoch += 1;
           clearPendingTimer();
           if (railInstance) railInstance.stopDemo();
           if (global.KlidnaNudge) global.KlidnaNudge.setContext({ eligible: false });

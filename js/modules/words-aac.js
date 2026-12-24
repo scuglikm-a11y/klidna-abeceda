@@ -1220,9 +1220,9 @@
       subtitle: 'Pevné pozice karet zůstávají neměnné (Motor Planning).',
       getItems: () => {
         const aac = getAacState();
-        const curDensity = aac.coreDensity === 'start' ? 'start' : 'classic';
+        const curDensity = aac.density === 'start' ? 'start' : 'classic';
         const curFringeVisible = aac.hideFringeFolders !== true;
-        const curStrip = aac.showSentenceStrip !== false;
+        const curStrip = aac.showSentenceBar !== false;
         const curDefMode = ['photo', 'bridge', 'bridge_reverse', 'svg'].includes(aac.defaultDisplayMode)
           ? aac.defaultDisplayMode
           : 'bridge';
@@ -1242,7 +1242,7 @@
             ],
             onChange: (val) => {
               const st = getAacState();
-              st.coreDensity = val === 'start' ? 'start' : 'classic';
+              st.density = val === 'start' ? 'start' : 'classic';
               global.KlidnaStorage.save();
               renderAll();
             }
@@ -1275,7 +1275,7 @@
             ],
             onChange: (val) => {
               const st = getAacState();
-              st.showSentenceStrip = val === 'true';
+              st.showSentenceBar = val === 'true';
               global.KlidnaStorage.save();
               renderAll();
             }

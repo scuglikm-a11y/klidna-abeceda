@@ -168,8 +168,8 @@
         const startPlanBtn = ev.target && ev.target.closest ? ev.target.closest('[data-start-morning-plan]') : null;
         if (startPlanBtn) {
           if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
-          if (global.KlidnaMissionPlan && typeof global.KlidnaMissionPlan.start === 'function') {
-            global.KlidnaMissionPlan.start();
+          if (global.KlidnaMissionPlan && typeof global.KlidnaMissionPlan.startPlan === 'function') {
+            global.KlidnaMissionPlan.startPlan();
           }
           return;
         }

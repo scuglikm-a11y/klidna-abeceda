@@ -597,6 +597,9 @@
   }
 
   function triggerPrint() {
+    if (global.KlidnaModuleDrawer && typeof global.KlidnaModuleDrawer.close === 'function') {
+      global.KlidnaModuleDrawer.close();
+    }
     const html = buildCurrentSheetHtml();
     const root = document.getElementById('print-sheet-root');
     if (root) {

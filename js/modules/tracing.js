@@ -2095,6 +2095,7 @@
       onLeave: () => {
         stopDemoAnimation();
         stopHintPulse();
+        missionSession = null;
         if (rowAdvanceTimer) {
           clearTimeout(rowAdvanceTimer);
           rowAdvanceTimer = null;

@@ -1735,7 +1735,8 @@
         if (!global.KlidnaMedia) return;
         if (btnClearMedia.dataset.armed !== 'true') {
           btnClearMedia.dataset.armed = 'true';
-          btnClearMedia.textContent = 'Opravdu smazat fotky a nahrávky? Klepni znovu';
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnClearMedia, 'trash', 'Opravdu smazat fotky a nahrávky? Klepni znovu');
+          else btnClearMedia.textContent = 'Opravdu smazat fotky a nahrávky? Klepni znovu';
           setTimeout(() => {
             btnClearMedia.dataset.armed = 'false';
             if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnClearMedia, 'trash', 'Smazat jen vlastní fotky a hlasy');
@@ -2088,7 +2089,8 @@
       resetBtn.addEventListener('click', async () => {
         if (resetBtn.dataset.armed !== 'true') {
           resetBtn.dataset.armed = 'true';
-          resetBtn.textContent = 'Opravdu SMAZAT VŠE? Klepni znovu';
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(resetBtn, 'warn', 'Opravdu SMAZAT VŠE? Klepni znovu');
+          else resetBtn.textContent = 'Opravdu SMAZAT VŠE? Klepni znovu';
           if (resetArmedTimer) clearTimeout(resetArmedTimer);
           resetArmedTimer = setTimeout(() => {
             resetBtn.dataset.armed = 'false';

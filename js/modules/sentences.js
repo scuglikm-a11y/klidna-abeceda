@@ -1835,7 +1835,7 @@
           ? s.pictureMode
           : (s.showPictures === false ? 'off' : 'always');
         const curStars = [0, 3, 5].includes(Number(s.starGoalTarget)) ? Number(s.starGoalTarget) : 0;
-        const curCase = s.uppercase === false ? 'lower' : 'upper';
+        const curCase = s.letterCase === 'lower' ? 'lower' : 'upper';
         const curKbd = s.keyboardLayout === 'qwerty' ? 'qwerty' : 'az';
         const curVowels = s.colorVowels !== false;
         const curQuick = s.showQuickSyllables !== false;
@@ -1927,7 +1927,7 @@
             ],
             onChange: (val) => {
               const st = getSentState();
-              st.uppercase = val !== 'lower';
+              st.letterCase = val === 'lower' ? 'lower' : 'upper';
               global.KlidnaStorage.save();
               renderAll();
             }

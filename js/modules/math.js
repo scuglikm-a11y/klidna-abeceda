@@ -51,6 +51,7 @@
   let resultRailInstance = null;
   let guideHighlightTimer = null;
   let lineMilestoneTimer = null;
+  let resetActiveDrags = null;
   let customBarOpen = false;
   let customDraft = { a: 4, op: 'add', b: 2 };
 
@@ -3802,6 +3803,13 @@
       let mathScrub = null; // { pointerId, lastSlotKey, lastAt, moved }
       let suppressMathClickUntil = 0;
 
+      resetActiveDrags = () => {
+        beadsDrag = null;
+        nlineDrag = null;
+        mathScrub = null;
+        clearMathScrubHighlight();
+      };
+
       const clearMathScrubHighlight = () => {
         visualArea.querySelectorAll('.math-item-btn.is-scrub-active').forEach((el) => {
           el.classList.remove('is-scrub-active');
@@ -4694,6 +4702,8 @@
       onLeave: () => {
         clearLineMilestoneTimer();
         destroyResultRail();
+        sessionCallback = null;
+        if (typeof resetActiveDrags === 'function') resetActiveDrags();
         if (guideHighlightTimer) {
           clearTimeout(guideHighlightTimer);
           guideHighlightTimer = null;
@@ -4703,9 +4713,14 @@
     });
   }
 
+  function endSession() {
+    sessionCallback = null;
+  }
+
   global.KlidnaMathModule = {
     init,
     startSession,
+    endSession,
     startNewProblem,
     applyCustomProblem,
     getActiveTier,

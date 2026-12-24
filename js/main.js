@@ -221,7 +221,7 @@
       };
 
       const startExitHold = (ev) => {
-        if (ev.type === 'pointerdown' && ev.button !== 0) return;
+        if (ev.type === 'pointerdown' && ev.button !== undefined && ev.button !== 0 && ev.pointerType === 'mouse') return;
         fStart = performance.now();
         if (exitFocusLabel) exitFocusLabel.textContent = 'Drž 2 s…';
 
@@ -339,7 +339,7 @@
     updatePwaInstallUI();
   }
 
-  const APP_VERSION = 'e5-20';
+  const APP_VERSION = 'e5-21';
   let swRegistration = null;
 
   function registerServiceWorker() {

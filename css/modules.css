@@ -7323,6 +7323,12 @@ body.hide-parent-tips #parent-tip-of-day {
   user-select: none;
 }
 
+@media (max-width: 680px) {
+  .math-ladder-arrow {
+    display: none;
+  }
+}
+
 .math-subcontrols-bar {
   display: flex;
   flex-wrap: wrap;

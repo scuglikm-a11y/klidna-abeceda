@@ -585,6 +585,7 @@
   }
 
   .app-shell,
+  #module-drawer-backdrop,
   #card-studio-modal,
   #btn-exit-focus,
   .drag-ghost {

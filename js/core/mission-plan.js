@@ -322,6 +322,9 @@
     if (global.KlidnaTracingModule && typeof global.KlidnaTracingModule.endSession === 'function') {
       global.KlidnaTracingModule.endSession();
     }
+    if (global.KlidnaMathModule && typeof global.KlidnaMathModule.endSession === 'function') {
+      global.KlidnaMathModule.endSession();
+    }
     if (global.KlidnaSentencesModule && typeof global.KlidnaSentencesModule.endSession === 'function') {
       global.KlidnaSentencesModule.endSession();
     }
