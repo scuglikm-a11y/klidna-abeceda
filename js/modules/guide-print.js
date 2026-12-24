@@ -335,8 +335,124 @@
       + esc(raw.slice(idx + target.length));
   }
 
+  function formatTokenForNameCase(tok, idx, mode) {
+    const up = String(tok || '').toUpperCase();
+    if (mode === 'upper') return up;
+    if (mode === 'lower') {
+      if (idx === 0) return up === 'CH' ? 'Ch' : up;
+      return up.toLowerCase();
+    }
+    return up;
+  }
+
+  function splitNameChunksForA4(tokens, syllables) {
+    if (tokens.length <= 7) return [tokens];
+    // Rozdělit delší jméno (>7 znaků) na 2 přirozené půlky ideálně na hranici slabiky
+    const tokenize = (global.KlidnaStorage && typeof global.KlidnaStorage.tokenizeCzechUpper === 'function')
+      ? global.KlidnaStorage.tokenizeCzechUpper
+      : (s) => Array.from(String(s || '').toUpperCase());
+    if (Array.isArray(syllables) && syllables.length >= 2) {
+      let acc = [];
+      let bestSplit = Math.ceil(tokens.length / 2);
+      let bestDiff = 99;
+      syllables.forEach((syl, idx) => {
+        if (idx === syllables.length - 1) return;
+        acc = acc.concat(tokenize(syl));
+        const diff = Math.abs(acc.length - tokens.length / 2);
+        if (acc.length >= 2 && tokens.length - acc.length >= 2 && diff < bestDiff) {
+          bestDiff = diff;
+          bestSplit = acc.length;
+        }
+      });
+      return [tokens.slice(0, bestSplit), tokens.slice(bestSplit)];
+    }
+    const mid = Math.ceil(tokens.length / 2);
+    return [tokens.slice(0, mid), tokens.slice(mid)];
+  }
+
+  function buildChildNameWorksheetHtml(opts) {
+    const o = Object.assign({}, printOpts, opts || {});
+    const ln = (global.KlidnaStorage && typeof global.KlidnaStorage.getChildLearningName === 'function')
+      ? global.KlidnaStorage.getChildLearningName()
+      : null;
+    if (!ln || !Array.isArray(ln.tokens) || ln.tokens.length === 0) {
+      return buildLetterWorksheetHtml(Object.assign({}, o, { letterId: 'a' }));
+    }
+
+    const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
+    const fallbackSvg = typeof global.KlidnaStorage.getChildAvatarFallbackSvg === 'function'
+      ? global.KlidnaStorage.getChildAvatarFallbackSvg()
+      : '';
+    const heroPicHtml = renderCardVisual(avKey, fallbackSvg);
+    const caseMode = o.letterCase || 'both';
+    const chunks = splitNameChunksForA4(ln.tokens, ln.syllables);
+
+    const makeRowModes = () => {
+      if (chunks.length === 1) {
+        if (caseMode === 'upper') return ['upper', 'upper', 'upper'];
+        if (caseMode === 'lower') return ['lower', 'lower', 'lower'];
+        return ['upper', 'lower', 'lower'];
+      }
+      if (caseMode === 'upper') return ['upper', 'upper'];
+      if (caseMode === 'lower') return ['lower', 'lower'];
+      return ['upper', 'lower'];
+    };
+
+    const rowModes = makeRowModes();
+    let globalRowIdx = 0;
+    const rowsHtml = rowModes.map((rMode, setIdx) => {
+      let charOffset = 0;
+      const chunkHtml = chunks.map((chunk) => {
+        const isFirstSet = setIdx === 0;
+        const cells = chunk.map((tok, cIdx) => {
+          const ch = formatTokenForNameCase(tok, charOffset + cIdx, rMode);
+          const svgChar = ch === 'Ch' ? 'CH' : ch;
+          const svg = buildLetterSvgFromStrokes(svgChar, {
+            isHero: false,
+            dashed: !isFirstSet,
+            showStartDots: setIdx <= 1
+          });
+          return `<div class="ps-letter-cell">${svg}</div>`;
+        }).join('');
+        charOffset += chunk.length;
+        const rNum = globalRowIdx++;
+        return `<div class="ps-letter-practice-row ps-name-practice-row" data-row="${rNum}" style="grid-template-columns: repeat(${chunk.length}, minmax(0, 1fr));">${cells}</div>`;
+      }).join('');
+      return `<div class="ps-name-set">${chunkHtml}</div>`;
+    }).join('');
+
+    const sylDisplay = ln.syllables.join(' · ');
+
+    return `
+      <div class="ps-sheet">
+        <div class="ps-sheet-header">
+          <div>
+            <h3 class="ps-sheet-title">Pracovní list: píšu svoje jméno (${esc(ln.displayWord)})</h3>
+            <p class="ps-sheet-sub">Stejné školní tahy jako v aplikaci — začni u zelené tečky a obtahuj pastelkou nebo tužkou</p>
+          </div>
+          <span class="ps-sheet-badge">A4 · Moje jméno</span>
+        </div>
+
+        <div class="ps-letter-hero">
+          <div class="ps-letter-hero-pic">${heroPicHtml}</div>
+          <div>
+            <div class="ps-letter-hero-big">${esc(ln.word)}</div>
+            <div class="ps-letter-hero-word">Slabiky: <strong>${esc(sylDisplay)}</strong></div>
+          </div>
+        </div>
+
+        <div class="ps-letter-rows ps-name-rows">${rowsHtml}</div>
+
+        <div class="ps-sheet-footer">Klidná slova a abeceda v2 · Vlastní jméno motivuje ke čtení i psaní — každý pokus se počítá.</div>
+      </div>
+    `;
+  }
+
   function buildLetterWorksheetHtml(opts) {
     const o = Object.assign({}, printOpts, opts || {});
+    if (o.letterId === '__child_name__') {
+      return buildChildNameWorksheetHtml(o);
+    }
     const alpha = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
     const item = alpha.find((x) => x.id === o.letterId) || alpha[0];
     if (!item) return '<div class="ps-sheet"><p>Katalog písmen není dostupný.</p></div>';
@@ -548,9 +664,18 @@
 
   function populateLetterSelect() {
     const sel = document.getElementById('print-letter-select');
-    if (!sel || sel.options.length > 0) return;
+    if (!sel) return;
     const alpha = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
-    sel.innerHTML = alpha.map((it) => (
+    const ln = (global.KlidnaStorage && typeof global.KlidnaStorage.getChildLearningName === 'function')
+      ? global.KlidnaStorage.getChildLearningName()
+      : null;
+    const childOpt = ln
+      ? `<option value="__child_name__">Moje jméno — ${esc(ln.formatted)}</option>`
+      : '';
+    if (!ln && printOpts.letterId === '__child_name__') {
+      printOpts.letterId = (alpha[0] && alpha[0].id) || 'a';
+    }
+    sel.innerHTML = childOpt + alpha.map((it) => (
       `<option value="${esc(it.id)}">${esc(it.upper)} ${esc(it.lower)} — ${esc(it.word)}</option>`
     )).join('');
     sel.value = printOpts.letterId;

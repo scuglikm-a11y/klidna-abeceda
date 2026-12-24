@@ -7329,6 +7329,32 @@ body.hide-parent-tips #parent-tip-of-day {
   }
 }
 
+/* Etapa 5.25: Živé 2slovné rámce ve Skládání slov & zvýraznění karty Moje jméno v Magnetu */
+.sentence-frames-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.sentence-frame-chip {
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--primary);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.sentence-frame-chip.is-personal {
+  border-color: #8ab49a;
+  background: #edf6f0;
+  color: #2f5b40;
+}
+
+.magnet-card.is-child-name-card {
+  border-color: #8ab49a;
+}
+
 .math-subcontrols-bar {
   display: flex;
   flex-wrap: wrap;

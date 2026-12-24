@@ -69,8 +69,36 @@
   function findPictureForWord(word) {
     const clean = String(word || '').trim().toLowerCase();
     if (!clean) return null;
+    const { stripDiacritics } = global.KlidnaI18n;
+
+    // Personalizace (Etapa 5.25): pokud dítě poskládá vlastní jméno, ukáže se jeho fotka / portrét!
+    if (global.KlidnaStorage && typeof global.KlidnaStorage.getChildLearningName === 'function') {
+      const ln = global.KlidnaStorage.getChildLearningName();
+      const rawChild = String((global.KlidnaStorage.getState() || {}).childName || '').trim().toLowerCase();
+      const lnLow = ln ? ln.word.toLowerCase() : '';
+      const cleanNoDia = stripDiacritics(clean);
+      const matchesChild = (lnLow && (clean === lnLow || cleanNoDia === stripDiacritics(lnLow)))
+        || (rawChild && rawChild.length >= 2 && (clean === rawChild || cleanNoDia === stripDiacritics(rawChild)));
+      if (matchesChild) {
+        const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
+        const fallbackSvg = typeof global.KlidnaStorage.getChildAvatarFallbackSvg === 'function'
+          ? global.KlidnaStorage.getChildAvatarFallbackSvg()
+          : '';
+        const visual = (global.KlidnaMedia && typeof global.KlidnaMedia.renderVisualHtml === 'function')
+          ? global.KlidnaMedia.renderVisualHtml(avKey, fallbackSvg)
+          : fallbackSvg;
+        return {
+          label: (ln && ln.displayWord) || word,
+          svg: visual,
+          rawSvg: fallbackSvg,
+          role: 'person',
+          mediaKey: avKey
+        };
+      }
+    }
+
     const map = getWordLookup();
-    const base = map.get(clean) || map.get(global.KlidnaI18n.stripDiacritics(clean)) || null;
+    const base = map.get(clean) || map.get(stripDiacritics(clean)) || null;
     const mediaKey = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(clean) : '';
     const hasCustomPhoto = Boolean(mediaKey && global.KlidnaMedia && global.KlidnaMedia.hasImage(mediaKey));
 
@@ -834,7 +862,100 @@
     }
   }
 
+  function buildBlockFromSyllables(syls, idSuffix) {
+    const pack = global.KlidnaI18n.getPack();
+    const letters = [];
+    const groups = [];
+    (syls || []).forEach((syl) => {
+      const toks = pack && typeof pack.tokenizeWord === 'function'
+        ? pack.tokenizeWord(syl)
+        : Array.from(String(syl || '').toUpperCase());
+      if (!toks || toks.length === 0) return;
+      const start = letters.length;
+      const idxs = [];
+      toks.forEach((t, offset) => {
+        letters.push(t);
+        idxs.push(start + offset);
+      });
+      if (idxs.length >= 2) groups.push(idxs);
+    });
+    const blk = { id: `blk-${Date.now()}-${idSuffix || 0}`, letters, groups, color: '', locked: false };
+    normalizeGroups(blk);
+    return blk;
+  }
+
+  function getSentenceFramesList() {
+    const ln = (global.KlidnaStorage && typeof global.KlidnaStorage.getChildLearningName === 'function')
+      ? global.KlidnaStorage.getChildLearningName()
+      : null;
+    const frames = [];
+    if (ln) {
+      frames.push({
+        id: 'frame-ahoj-child',
+        label: `AHOJ ${ln.word}`,
+        isPersonalized: true,
+        words: [['A', 'HOJ'], ln.syllables],
+        openSlot: false
+      });
+      frames.push({
+        id: 'frame-ja-jsem-child',
+        label: `JÁ JSEM ${ln.word}`,
+        isPersonalized: true,
+        words: [['JÁ'], ['JSEM'], ln.syllables],
+        openSlot: false
+      });
+    } else {
+      frames.push({
+        id: 'frame-ahoj-open',
+        label: 'AHOJ ___',
+        words: [['A', 'HOJ']],
+        openSlot: true
+      });
+    }
+    frames.push(
+      { id: 'frame-mam-open',   label: 'MÁM ___',   words: [['MÁM']],      openSlot: true },
+      { id: 'frame-vidim-open', label: 'VIDÍM ___', words: [['VI', 'DÍM']], openSlot: true },
+      { id: 'frame-chci-open',  label: 'CHCI ___',  words: [['CHCI']],     openSlot: true }
+    );
+    return frames;
+  }
+
+  function applySentenceFrame(frameId) {
+    const frame = getSentenceFramesList().find((f) => f.id === frameId);
+    if (!frame) return false;
+    const s = getSentState();
+    pushUndo();
+    const blocks = frame.words.map((syls, idx) => buildBlockFromSyllables(syls, idx));
+    if (frame.openSlot) {
+      blocks.push({ id: `blk-${Date.now()}-open`, letters: [], groups: [], color: '', locked: false });
+      s.activeBlockIndex = blocks.length - 1;
+    } else {
+      s.activeBlockIndex = blocks.length - 1;
+    }
+    s.blocks = blocks;
+    s.editSyllablesMode = false;
+    global.KlidnaStorage.save();
+    renderAll();
+    const speakText = frame.words.map((ws) => ws.join('')).join(' ').toLowerCase();
+    if (global.KlidnaAudio) {
+      global.KlidnaAudio.playSoftTap();
+      if (speakText) global.KlidnaAudio.speak(`${speakText}.`, { kind: 'sentence', rate: 0.92 });
+    }
+    return true;
+  }
+
+  function renderSentenceFrames() {
+    const bar = document.getElementById('sentence-frames-bar');
+    if (!bar) return;
+    const { escapeHtml } = global.KlidnaI18n;
+    const frames = getSentenceFramesList();
+    bar.innerHTML = frames.map((f) => (
+      `<button type="button" class="btn btn-sm sentence-frame-chip${f.isPersonalized ? ' is-personal' : ''}" data-sentence-frame="${escapeHtml(f.id)}">${escapeHtml(formatLetterDisplay(f.label))}</button>`
+    )).join('');
+  }
+
   function renderSavedSentences() {
+    renderSentenceFrames();
     const listEl = document.getElementById('saved-sentences-list');
     if (!listEl) return;
     const s = getSentState();
@@ -1661,6 +1782,14 @@
       }
     }
 
+    const framesBar = document.getElementById('sentence-frames-bar');
+    if (framesBar) {
+      framesBar.addEventListener('click', (ev) => {
+        const fBtn = ev.target && ev.target.closest ? ev.target.closest('[data-sentence-frame]') : null;
+        if (fBtn) applySentenceFrame(fBtn.dataset.sentenceFrame);
+      });
+    }
+
     const savedList = document.getElementById('saved-sentences-list');
     if (savedList) {
       savedList.addEventListener('click', (ev) => {
@@ -2277,7 +2406,10 @@
     renderCanvas,
     exitEditMode,
     setViewMode,
+    syncMagnetLevelUI: () => syncViewModeUI(),
     findPictureForWord,
+    getSentenceFramesList,
+    applySentenceFrame,
     startSession,
     endSession,
     speakWholeBlockSfumato,

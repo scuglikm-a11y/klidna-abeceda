@@ -339,7 +339,7 @@
     updatePwaInstallUI();
   }
 
-  const APP_VERSION = 'e5-21';
+  const APP_VERSION = 'e5-22';
   let swRegistration = null;
 
   function registerServiceWorker() {

@@ -63,6 +63,7 @@
       },
       childName: '',
       childNameSpeech: '',       // volitelná fonetická výslovnost jména jen pro hlas (na obrazovce zůstává childName)
+      childNameSyllables: '',    // volitelné slabiky 1. pádu pro Magnet, Věty a A4 tisk (např. LU-KÁŠ)
       visibleModules: {
         tracing: true,
         sentences: true,
@@ -325,6 +326,7 @@
     }
     if (typeof raw.childName === 'string') next.childName = raw.childName.trim().slice(0, 24);
     if (typeof raw.childNameSpeech === 'string') next.childNameSpeech = raw.childNameSpeech.trim().slice(0, 32);
+    if (typeof raw.childNameSyllables === 'string') next.childNameSyllables = sanitizeNameSyllables(raw.childNameSyllables);
 
     if (raw.visibleModules && typeof raw.visibleModules === 'object') {
       DEFAULT_MODULE_ORDER.forEach((k) => {
@@ -666,6 +668,124 @@
     window.location.reload();
   }
 
+  const CHILD_AVATAR_KEY = 'child:avatar';
+  const CS_VOWEL_SET = new Set(['A', 'Á', 'E', 'É', 'Ě', 'I', 'Í', 'O', 'Ó', 'U', 'Ú', 'Ů', 'Y', 'Ý']);
+  const CS_DIPHTHONGS = new Set(['AU', 'OU', 'EU']);
+  const CS_ONSET_CLUSTERS = new Set([
+    'BR', 'BL', 'PR', 'PL', 'DR', 'DL', 'TR', 'TL', 'GR', 'GL', 'KR', 'KL',
+    'VR', 'VL', 'FR', 'FL', 'CHR', 'CHL', 'BŘ', 'PŘ', 'DŘ', 'TŘ', 'KŘ', 'ST', 'SK', 'SP', 'SM', 'SN', 'SL', 'SV'
+  ]);
+
+  function sanitizeNameSyllables(raw) {
+    return String(raw || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ\-\s]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32);
+  }
+
+  function tokenizeCzechUpper(str) {
+    const up = String(str || '').toUpperCase().replace(/[^A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]/g, '');
+    const out = [];
+    for (let i = 0; i < up.length; i++) {
+      if (up[i] === 'C' && up[i + 1] === 'H') {
+        out.push('CH');
+        i += 1;
+      } else {
+        out.push(up[i]);
+      }
+    }
+    return out;
+  }
+
+  // Lehký český slabikovač jmen (respektuje spřežku CH, dvojhlásky AU/OU/EU i běžné souhláskové skupiny)
+  function suggestNameSyllables(rawName) {
+    const tokens = tokenizeCzechUpper(rawName);
+    if (tokens.length === 0) return '';
+    if (tokens.length <= 2) return tokens.join('');
+
+    // Najít jádra slabik (samohlásky + sloučené dvojhlásky AU/OU/EU)
+    const nuclei = [];
+    for (let i = 0; i < tokens.length; i++) {
+      if (CS_VOWEL_SET.has(tokens[i])) {
+        const pair = (i + 1 < tokens.length) ? (tokens[i] + tokens[i + 1]) : '';
+        if (CS_DIPHTHONGS.has(pair)) {
+          nuclei.push({ start: i, end: i + 1 });
+          i += 1;
+        } else {
+          nuclei.push({ start: i, end: i });
+        }
+      }
+    }
+    if (nuclei.length <= 1) return tokens.join('');
+
+    const splitAt = [];
+    for (let n = 0; n < nuclei.length - 1; n++) {
+      const cStart = nuclei[n].end + 1;
+      const cEnd = nuclei[n + 1].start - 1;
+      const cCount = cEnd - cStart + 1;
+      if (cCount <= 0) {
+        splitAt.push(nuclei[n + 1].start);
+      } else if (cCount === 1) {
+        splitAt.push(cStart);
+      } else {
+        const pair2 = tokens[cEnd - 1] + tokens[cEnd];
+        if (cCount === 2 && CS_ONSET_CLUSTERS.has(pair2)) {
+          splitAt.push(cStart);
+        } else {
+          splitAt.push(cStart + 1);
+        }
+      }
+    }
+
+    const parts = [];
+    let prev = 0;
+    splitAt.forEach((pos) => {
+      if (pos > prev) parts.push(tokens.slice(prev, pos).join(''));
+      prev = pos;
+    });
+    if (prev < tokens.length) parts.push(tokens.slice(prev).join(''));
+    return parts.filter(Boolean).join('-');
+  }
+
+  function getChildLearningName() {
+    const explicit = sanitizeNameSyllables(state && state.childNameSyllables);
+    const fallbackRaw = String((state && state.childName) || '').trim();
+    const formatted = explicit || suggestNameSyllables(fallbackRaw);
+    if (!formatted) return null;
+    const rawParts = formatted.split('-').filter(Boolean);
+    const word = rawParts.join('');
+    if (word.length < 2) return null;
+    const tokens = tokenizeCzechUpper(word);
+    // Pro 1slabičné jméno v Magnetu rozložíme po hláskách, pro víceslabičné po slabikách
+    const pieces = rawParts.length >= 2 ? rawParts.slice(0, 5) : tokens.slice(0, 5);
+    return {
+      formatted,
+      syllables: rawParts,
+      pieces,
+      tokens,
+      word,
+      displayWord: word.charAt(0) + word.slice(1).toLowerCase(),
+      isExplicit: Boolean(explicit),
+      mediaKey: CHILD_AVATAR_KEY
+    };
+  }
+
+  function getChildAvatarFallbackSvg() {
+    if (Array.isArray(global.WORDS_DATA)) {
+      const ja = global.WORDS_DATA.find((w) => w && (w.id === 'core-ja' || String(w.slovo || '').toLowerCase() === 'já'));
+      if (ja && ja.fallbackSvg) return ja.fallbackSvg;
+    }
+    return '<svg viewBox="0 0 80 80" width="64" height="64" aria-hidden="true">'
+      + '<circle cx="40" cy="40" r="32" fill="#e6f0ec" stroke="#2c3e44" stroke-width="2.4"/>'
+      + '<circle cx="40" cy="30" r="12" fill="#f7dfd0" stroke="#2c3e44" stroke-width="2.2"/>'
+      + '<path d="M20 62 C23 48, 57 48, 60 62" fill="#9bc0d8" stroke="#2c3e44" stroke-width="2.2" stroke-linecap="round"/>'
+      + '</svg>';
+  }
+
   function getSpokenChildName() {
     const sp = String((state && state.childNameSpeech) || '').trim();
     if (sp) return sp;
@@ -678,7 +798,13 @@
 
   global.KlidnaStorage = {
     DEFAULT_MODULE_ORDER,
+    CHILD_AVATAR_KEY,
     sanitizeModuleOrder,
+    sanitizeNameSyllables,
+    tokenizeCzechUpper,
+    suggestNameSyllables,
+    getChildLearningName,
+    getChildAvatarFallbackSvg,
     load,
     save,
     getState,

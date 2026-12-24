@@ -150,10 +150,16 @@
       <!-- Velká tabletová klávesnice písmenek -->
       <div class="keyboard-card" id="keyboard-card" aria-label="Klávesnice písmen"></div>
 
-      <!-- Uložené věty (skryté v režimu „🔒 Jen pro dítě“) -->
+      <!-- Živé 2slovné rámce + Uložené věty (skryté v režimu „Jen pro dítě“) -->
       <div class="panel-card parent-only-ui" id="saved-sentences-card">
-        <span class="section-label"><span class="ui-icon" data-ui-icon="star"></span> Uložené věty (klepnutím otevřeš)</span>
-        <div class="saved-sentences-list" id="saved-sentences-list"></div>
+        <div class="sentence-frames-section" id="sentence-frames-section">
+          <span class="section-label"><span class="ui-icon" data-ui-icon="sparkles"></span> Živé 2slovné rámce (1 klik připraví začátek, dítě doplní konec)</span>
+          <div class="sentence-frames-bar" id="sentence-frames-bar"></div>
+        </div>
+        <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);">
+          <span class="section-label"><span class="ui-icon" data-ui-icon="star"></span> Uložené věty (klepnutím otevřeš)</span>
+          <div class="saved-sentences-list" id="saved-sentences-list"></div>
+        </div>
       </div>
       </div>
 
@@ -831,9 +837,19 @@
               <div style="margin-top: 10px;">
                 <label class="section-label" for="input-child-name-speech" style="font-size: 0.85rem;">Jak jméno vyslovit (nepovinné — jen pro hlas, na displeji se neukáže)</label>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                  <input type="text" id="input-child-name-speech" class="input-text" style="width: 100%; max-width: 260px;" maxlength="32" placeholder="Např. Martíínku (pokud hlas jméno polyká)" autocomplete="off">
+                  <input type="text" id="input-child-name-speech" class="input-text" style="width: 100%; max-width: 260px;" maxlength="32" placeholder="Např. Lukášku (pokud hlas jméno polyká)" autocomplete="off">
                   <button type="button" class="btn btn-sm btn-sage" id="btn-test-child-name"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Vyzkoušet hlas</span></button>
                 </div>
+              </div>
+              <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);">
+                <label class="section-label" for="input-child-name-syllables" style="font-size: 0.85rem;">Jméno po slabikách pro učení (1. pád — Slabičný magnet, Věty a A4 písanka)</label>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                  <input type="text" id="input-child-name-syllables" class="input-text" style="width: 100%; max-width: 240px; text-transform: uppercase;" maxlength="32" placeholder="Např. LU-KÁŠ, E-MA, A-NIČ-KA…" autocomplete="off">
+                  <button type="button" class="btn btn-sm" id="btn-auto-name-syllables"><span class="ui-icon" data-ui-icon="sparkles"></span><span class="ui-btn-lbl">Navrhnout slabiky</span></button>
+                  <button type="button" class="btn btn-sm btn-sage" id="btn-child-avatar-photo"><span class="ui-icon" data-ui-icon="camera"></span><span class="ui-btn-lbl">Fotka dítěte</span></button>
+                  <span id="child-avatar-status" style="font-size: 0.82rem; color: var(--text-muted);"></span>
+                </div>
+                <p class="parent-setting-hint" style="margin-top: 6px;">Když pole necháš prázdné, slabiky se navrhnou samy ze jména výše. Vlastní fotka se zobrazí po složení jména v Magnetu, ve Větách i na A4 listu.</p>
               </div>
             </div>
 
@@ -1038,7 +1054,7 @@
             </div>
             <p id="parent-backup-msg" style="margin: 0; font-size: 0.86rem; color: var(--text-muted);" aria-live="polite"></p>
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border);">
-              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-21</span>
+              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-22</span>
               <button type="button" class="btn btn-sm" id="btn-check-pwa-update"><span class="ui-icon" data-ui-icon="reset"></span><span class="ui-btn-lbl">Zkontrolovat aktualizaci</span></button>
             </div>
             <div style="padding-top: 10px; border-top: 1px solid var(--border);">

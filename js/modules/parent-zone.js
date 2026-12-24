@@ -295,6 +295,20 @@
     if (childSpeechInput && childSpeechInput.value !== (st.childNameSpeech || '')) {
       childSpeechInput.value = st.childNameSpeech || '';
     }
+    const childSylInput = document.getElementById('input-child-name-syllables');
+    if (childSylInput && childSylInput.value !== (st.childNameSyllables || '')) {
+      childSylInput.value = st.childNameSyllables || '';
+    }
+    const childAvatarStatus = document.getElementById('child-avatar-status');
+    if (childAvatarStatus && global.KlidnaStorage) {
+      const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
+      const hasPhoto = Boolean(global.KlidnaMedia && typeof global.KlidnaMedia.hasImage === 'function' && global.KlidnaMedia.hasImage(avKey));
+      const ln = typeof global.KlidnaStorage.getChildLearningName === 'function' ? global.KlidnaStorage.getChildLearningName() : null;
+      const parts = [];
+      if (ln) parts.push(`Aktivní: ${ln.formatted}`);
+      if (hasPhoto) parts.push('Vlastní fotka uložena');
+      childAvatarStatus.textContent = parts.join(' · ');
+    }
 
     renderLearningCard();
     renderMissionBuilder();
@@ -1157,8 +1171,19 @@
     const childInput = document.getElementById('input-child-name');
     if (childInput) {
       childInput.addEventListener('input', () => {
-        global.KlidnaStorage.getState().childName = childInput.value.trim().slice(0, 24);
+        const st = global.KlidnaStorage.getState();
+        st.childName = childInput.value.trim().slice(0, 24);
         global.KlidnaStorage.save();
+        const childAvatarStatus = document.getElementById('child-avatar-status');
+        if (childAvatarStatus && typeof global.KlidnaStorage.getChildLearningName === 'function') {
+          const ln = global.KlidnaStorage.getChildLearningName();
+          const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
+          const hasPhoto = Boolean(global.KlidnaMedia && global.KlidnaMedia.hasImage(avKey));
+          const parts = [];
+          if (ln) parts.push(`Aktivní: ${ln.formatted}`);
+          if (hasPhoto) parts.push('Vlastní fotka uložena');
+          childAvatarStatus.textContent = parts.join(' · ');
+        }
       });
     }
     const childSpeechInput = document.getElementById('input-child-name-speech');
@@ -1166,6 +1191,59 @@
       childSpeechInput.addEventListener('input', () => {
         global.KlidnaStorage.getState().childNameSpeech = childSpeechInput.value.trim().slice(0, 32);
         global.KlidnaStorage.save();
+      });
+    }
+    const childSylInput = document.getElementById('input-child-name-syllables');
+    if (childSylInput) {
+      childSylInput.addEventListener('input', () => {
+        const st = global.KlidnaStorage.getState();
+        st.childNameSyllables = global.KlidnaStorage.sanitizeNameSyllables(childSylInput.value);
+        global.KlidnaStorage.save();
+        const childAvatarStatus = document.getElementById('child-avatar-status');
+        if (childAvatarStatus) {
+          const ln = global.KlidnaStorage.getChildLearningName();
+          const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
+          const hasPhoto = Boolean(global.KlidnaMedia && global.KlidnaMedia.hasImage(avKey));
+          const parts = [];
+          if (ln) parts.push(`Aktivní: ${ln.formatted}`);
+          if (hasPhoto) parts.push('Vlastní fotka uložena');
+          childAvatarStatus.textContent = parts.join(' · ');
+        }
+      });
+    }
+    const btnAutoNameSyl = document.getElementById('btn-auto-name-syllables');
+    if (btnAutoNameSyl) {
+      btnAutoNameSyl.addEventListener('click', () => {
+        const st = global.KlidnaStorage.getState();
+        const src = String(st.childName || '').trim();
+        const suggested = global.KlidnaStorage.suggestNameSyllables(src);
+        if (suggested) {
+          st.childNameSyllables = suggested;
+          global.KlidnaStorage.save();
+          if (childSylInput) childSylInput.value = suggested;
+          syncSettingsUI();
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        }
+      });
+    }
+    const btnChildAvatar = document.getElementById('btn-child-avatar-photo');
+    if (btnChildAvatar) {
+      btnChildAvatar.addEventListener('click', () => {
+        if (!global.KlidnaCardStudio) return;
+        const st = global.KlidnaStorage.getState();
+        const ln = global.KlidnaStorage.getChildLearningName();
+        const label = (ln && ln.displayWord) || String(st.childName || '').trim() || 'Moje jméno';
+        global.KlidnaCardStudio.open({
+          key: global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar',
+          word: label,
+          fallbackSvg: global.KlidnaStorage.getChildAvatarFallbackSvg(),
+          aacRole: 'person',
+          hideVoice: false,
+          onSaved: () => {
+            syncSettingsUI();
+            renderMediaSummary();
+          }
+        });
       });
     }
     const btnTestChildName = document.getElementById('btn-test-child-name');

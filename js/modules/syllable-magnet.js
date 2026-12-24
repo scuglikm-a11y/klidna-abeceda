@@ -148,6 +148,24 @@
     };
   }
 
+  function buildChildNameCard() {
+    if (!global.KlidnaStorage || typeof global.KlidnaStorage.getChildLearningName !== 'function') return null;
+    const ln = global.KlidnaStorage.getChildLearningName();
+    if (!ln || !Array.isArray(ln.pieces) || ln.pieces.length < 2) return null;
+    const targetLevel = ln.syllables.length >= 3
+      ? 'words3'
+      : (ln.syllables.length === 2 ? 'words2' : 'phonemes');
+    return {
+      id: 'child-name',
+      pieces: ln.pieces.slice(),
+      word: ln.word,
+      isChildName: true,
+      isCustom: true,
+      targetLevel,
+      pairHint: 'Moje jméno'
+    };
+  }
+
   function getActiveDeck() {
     if (customFocusItem) return [customFocusItem];
     const s = getSentState();
@@ -165,6 +183,11 @@
         base.unshift(item);
       }
     });
+    // Personalizovaná 1. karta: vlastní jméno dítěte (Etapa 5.25)
+    const childCard = buildChildNameCard();
+    if (childCard && childCard.targetLevel === lvl && !base.some((b) => b.word === childCard.word)) {
+      base.unshift(childCard);
+    }
     return base;
   }
 
@@ -178,6 +201,16 @@
 
   function findVisualForItem(item) {
     if (!item || !item.word) return null;
+    if (item.isChildName && global.KlidnaStorage) {
+      const fallbackSvg = typeof global.KlidnaStorage.getChildAvatarFallbackSvg === 'function'
+        ? global.KlidnaStorage.getChildAvatarFallbackSvg()
+        : '';
+      const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
+      const svg = (global.KlidnaMedia && typeof global.KlidnaMedia.renderVisualHtml === 'function')
+        ? global.KlidnaMedia.renderVisualHtml(avKey, fallbackSvg)
+        : fallbackSvg;
+      return { label: item.word, svg, rawSvg: fallbackSvg, mediaKey: avKey };
+    }
     const s = getSentState();
     if (s.magnetLevel === 'phonemes' && !item.isCustom) return null;
     if (global.KlidnaSentencesModule && typeof global.KlidnaSentencesModule.findPictureForWord === 'function') {
@@ -204,6 +237,13 @@
 
   function speakMergedWord(item) {
     if (!global.KlidnaAudio || !item || !item.word) return;
+    if (item.isChildName && global.KlidnaMedia && global.KlidnaStorage) {
+      const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
+      if (typeof global.KlidnaMedia.hasAudio === 'function' && global.KlidnaMedia.hasAudio(avKey)) {
+        global.KlidnaMedia.playAudio(avKey);
+        return;
+      }
+    }
     const w = String(item.word).trim().toLowerCase();
     if (!w) return;
     global.KlidnaAudio.speak(`${w}.`, { kind: 'sentence', rate: 0.92 });
@@ -270,12 +310,16 @@
 
     const ratio = (currentPct / 100).toFixed(4);
     const showNav = deck.length > 1;
+    const childCard = buildChildNameCard();
+    const childQuickBtn = (childCard && !missionSession && !item.isChildName)
+      ? `<button type="button" class="btn btn-sm" data-magnet-action="open-child-name" title="Otevřít moje jméno">${ico('user', '')}<span class="ui-btn-lbl">Moje jméno</span></button>`
+      : '';
     const customChips = (s.magnetCustomWords || []).map((raw, i) => (
       `<span class="magnet-custom-chip">${escapeHtml(raw)} <button type="button" class="magnet-custom-del" data-magnet-del-custom="${i}" aria-label="Odebrat ${escapeHtml(raw)}">×</button></span>`
     )).join('');
 
     stage.innerHTML = `
-      <div class="panel-card magnet-card${isMerged ? ' is-merged-done' : ''}">
+      <div class="panel-card magnet-card${isMerged ? ' is-merged-done' : ''}${item.isChildName ? ' is-child-name-card' : ''}">
         <div class="magnet-top-row">
           <div class="magnet-nav-group">
             ${showNav ? `<button type="button" class="btn btn-sm" data-magnet-action="prev" aria-label="Předchozí">${ico('prev', '◀')}</button>` : ''}
@@ -283,9 +327,12 @@
             ${showNav ? `<button type="button" class="btn btn-sm" data-magnet-action="next" aria-label="Další">${ico('next', '▶')}</button>` : ''}
           </div>
           ${starHtml}
-          <button type="button" class="btn btn-sm btn-sage" data-magnet-action="speak-word">
-            ${ico('speaker', '')}<span class="ui-btn-lbl">Přečíst</span>
-          </button>
+          <div style="display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            ${childQuickBtn}
+            <button type="button" class="btn btn-sm btn-sage" data-magnet-action="speak-word">
+              ${ico('speaker', '')}<span class="ui-btn-lbl">Přečíst</span>
+            </button>
+          </div>
         </div>
 
         <div class="magnet-arena${pic ? ' has-picture' : ''}">
@@ -623,6 +670,15 @@
       } else if (act === 'split') {
         if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
         resetCurrentItem(true);
+      } else if (act === 'open-child-name') {
+        const card = buildChildNameCard();
+        if (card) {
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          setLevel(card.targetLevel);
+          if (global.KlidnaSentencesModule && typeof global.KlidnaSentencesModule.syncMagnetLevelUI === 'function') {
+            global.KlidnaSentencesModule.syncMagnetLevelUI();
+          }
+        }
       } else if (act === 'speak-word') {
         speakMergedWord(getCurrentItem());
       } else if (act === 'add-custom') {
