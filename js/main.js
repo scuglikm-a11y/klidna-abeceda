@@ -27,19 +27,52 @@
     const origIcon = cfg.defaultIcon || '';
 
     let holdTimer = null;
+    let hintTimer = null;
     let rafId = null;
     let holdStart = 0;
+    let holdActive = false;
+
+    const setGateLabel = (text, withOrigIcon) => {
+      if (customLbl) {
+        if (withOrigIcon && origIcon && global.KlidnaIcons) global.KlidnaIcons.setButton(customLbl, origIcon, text);
+        else customLbl.textContent = text;
+      } else if (lblSpan) {
+        lblSpan.textContent = text;
+      }
+    };
 
     const resetVisual = () => {
       if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      holdActive = false;
       if (fill) fill.style.width = '0%';
-      if (customLbl) {
-        if (origIcon && global.KlidnaIcons) global.KlidnaIcons.setButton(customLbl, origIcon, origText);
-        else customLbl.textContent = origText;
-      } else if (lblSpan) {
-        lblSpan.textContent = origText;
+      if (btn.classList) btn.classList.remove('is-hold-hint');
+      setGateLabel(origText, true);
+    };
+
+    const cancelHold = (ev) => {
+      if (!holdActive) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsed = now - holdStart;
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      holdActive = false;
+      if (fill) fill.style.width = '0%';
+
+      // Jemná nápověda při krátkém ťuknutí na tabletu (bez zvuku a bez popupu — dítě neláká)
+      if (ev && ev.type === 'pointerup' && elapsed < holdMs) {
+        if (btn.classList) btn.classList.add('is-hold-hint');
+        setGateLabel('Podrž 1,5 s', false);
+        if (hintTimer) clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => {
+          hintTimer = null;
+          if (btn.classList) btn.classList.remove('is-hold-hint');
+          setGateLabel(origText, true);
+        }, 1600);
+        return;
       }
+      resetVisual();
     };
 
     const startHold = (ev) => {
@@ -52,15 +85,17 @@
         return;
       }
 
+      if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
+      if (btn.classList) btn.classList.remove('is-hold-hint');
+      holdActive = true;
       holdStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      if (customLbl) customLbl.textContent = 'Drž 1,5 s…';
-      else if (lblSpan) lblSpan.textContent = 'Drž 1,5 s…';
+      setGateLabel('Drž 1,5 s…', false);
 
       const tick = (now) => {
         const curNow = typeof now === 'number' ? now : Date.now();
         const pct = Math.min(100, ((curNow - holdStart) / holdMs) * 100);
         if (fill) fill.style.width = `${pct}%`;
-        if (pct < 100 && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
+        if (pct < 100 && holdActive && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
       };
       if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
 
@@ -71,9 +106,9 @@
     };
 
     btn.addEventListener('pointerdown', startHold);
-    btn.addEventListener('pointerup', resetVisual);
-    btn.addEventListener('pointerleave', resetVisual);
-    btn.addEventListener('pointercancel', resetVisual);
+    btn.addEventListener('pointerup', cancelHold);
+    btn.addEventListener('pointerleave', cancelHold);
+    btn.addEventListener('pointercancel', cancelHold);
   }
 
   function bindParentGateButtons() {
@@ -339,7 +374,7 @@
     updatePwaInstallUI();
   }
 
-  const APP_VERSION = 'e5-22';
+  const APP_VERSION = 'e5-23';
   let swRegistration = null;
 
   function registerServiceWorker() {

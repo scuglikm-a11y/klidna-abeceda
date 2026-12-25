@@ -3228,6 +3228,9 @@
     sessionSolved = Math.min(goal, sessionSolved + 1);
     ms.totalSolved = (ms.totalSolved || 0) + 1;
     global.KlidnaStorage.save();
+    if (typeof global.KlidnaStorage.recordDailyActivity === 'function') {
+      global.KlidnaStorage.recordDailyActivity('math', 1);
+    }
 
     renderVisualArea();
     renderEquation();

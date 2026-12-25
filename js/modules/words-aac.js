@@ -30,6 +30,13 @@
     { slovo: 'Hotovo',  role: 'social', start: false }
   ];
 
+  // 3 klíčové rychlé potřeby — vždy dostupné i při skrytých složkách, bez posunu Jádra
+  const NEEDS_SPECS = [
+    { slovo: 'Záchod',  role: 'noun',   defaultSpoken: 'Chci na záchod' },
+    { slovo: 'Pauza',   role: 'social', defaultSpoken: 'Potřebuji pauzu' },
+    { slovo: 'Bolí mě', role: 'social', defaultSpoken: 'Bolí mě to' }
+  ];
+
   const FOLDERS = [
     { id: 'Moje karty',    icon: 'star',     label: 'Moje' },
     { id: 'Jídlo',         icon: 'apple',    label: 'Jídlo' },
@@ -68,12 +75,49 @@
       st.aac = {
         density: 'classic',       // 'start' (6 jádro) | 'classic' (12 jádro)
         showSentenceBar: true,    // true = proužek věty, false = 1 klik jen mluví
+        showNeedsRow: true,       // true = pruh Rychlých potřeb (Záchod, Pauza, Bolí mě)
         defaultDisplayMode: 'bridge',
         cardModes: {},
-        hiddenIds: []
+        hiddenIds: [],
+        spokenOverrides: {}
       };
     }
+    if (!Array.isArray(st.aac.hiddenIds)) st.aac.hiddenIds = [];
+    if (!st.aac.spokenOverrides || typeof st.aac.spokenOverrides !== 'object') st.aac.spokenOverrides = {};
     return st.aac;
+  }
+
+  function isCardHidden(cardKey) {
+    if (!cardKey) return false;
+    const st = getAacState();
+    return st.hiddenIds.includes(cardKey);
+  }
+
+  function toggleCardHidden(cardKey) {
+    if (!cardKey) return false;
+    const st = getAacState();
+    const idx = st.hiddenIds.indexOf(cardKey);
+    let nowHidden = false;
+    if (idx >= 0) {
+      st.hiddenIds.splice(idx, 1);
+      nowHidden = false;
+    } else {
+      st.hiddenIds.push(cardKey);
+      nowHidden = true;
+    }
+    global.KlidnaStorage.save();
+    return nowHidden;
+  }
+
+  function getSpokenTextForCard(card) {
+    if (!card) return '';
+    if (card.spokenText && String(card.spokenText).trim()) {
+      return String(card.spokenText).trim();
+    }
+    const st = getAacState();
+    const ov = st.spokenOverrides && card.key ? st.spokenOverrides[card.key] : '';
+    if (ov && String(ov).trim()) return String(ov).trim();
+    return card.slovo || '';
   }
 
   /* ---------- Sestavení sjednoceného katalogu ze všech 160+ autorských SVG ---------- */
@@ -163,6 +207,22 @@
       };
     });
 
+    // 1b. Rychlé potřeby (Záchod, Pauza, Bolí mě — stálé 3 karty mimo Jádro)
+    const needsCards = NEEDS_SPECS.map((spec) => {
+      const key = global.KlidnaMedia.makeWordKey(spec.slovo);
+      const dict = svgByKey.get(key);
+      return {
+        id: `need-${key}`,
+        key,
+        slovo: spec.slovo,
+        role: spec.role,
+        defaultSpoken: spec.defaultSpoken || '',
+        svg: (dict && dict.svg) || makeFallbackLetterSvg(spec.slovo, spec.role),
+        folder: 'Rychlé potřeby',
+        isCustom: false
+      };
+    });
+
     // 2. WORDS_DATA podle kategorií
     if (Array.isArray(global.WORDS_DATA)) {
       global.WORDS_DATA.forEach((w) => {
@@ -238,8 +298,47 @@
       });
     }
 
-    catalogCache = { coreCards, byFolder, svgByKey };
+    catalogCache = { coreCards, needsCards, byFolder, svgByKey };
     return catalogCache;
+  }
+
+  function resolveSymbolSvg(symbolKey, role) {
+    if (!symbolKey) return '';
+    const { svgByKey } = getCatalog();
+    if (svgByKey.has(symbolKey)) return svgByKey.get(symbolKey).svg || '';
+    if (symbolKey.startsWith('tpl:') && typeof global.buildAacCardSvg === 'function') {
+      const tplId = symbolKey.slice(4);
+      if (global.AAC_TEMPLATES && global.AAC_TEMPLATES[tplId]) {
+        return global.buildAacCardSvg(tplId, role || global.AAC_TEMPLATES[tplId].defaultRole);
+      }
+    }
+    return '';
+  }
+
+  function getSymbolCatalog() {
+    const { svgByKey, byFolder, coreCards, needsCards } = getCatalog();
+    const folderByKey = new Map();
+    coreCards.forEach((c) => folderByKey.set(c.key, 'Jádro'));
+    needsCards.forEach((c) => { if (!folderByKey.has(c.key)) folderByKey.set(c.key, 'Doma'); });
+    Object.keys(byFolder).forEach((fid) => {
+      (byFolder[fid] || []).forEach((c) => {
+        if (!folderByKey.has(c.key)) folderByKey.set(c.key, fid);
+      });
+    });
+
+    const items = [];
+    svgByKey.forEach((entry, key) => {
+      if (!entry || !entry.svg) return;
+      items.push({
+        key,
+        slovo: entry.slovo,
+        role: entry.role || 'noun',
+        group: folderByKey.get(key) || 'Ostatní',
+        svg: entry.svg
+      });
+    });
+    items.sort((a, b) => String(a.slovo || '').localeCompare(String(b.slovo || ''), 'cs'));
+    return items;
   }
 
   function getCustomWordCards() {
@@ -248,14 +347,20 @@
     const { svgByKey } = getCatalog();
     return list.map((w) => {
       const key = w.mediaKey || global.KlidnaMedia.makeWordKey(w.slovo);
+      const role = w.aacRole || 'noun';
+      const chosenSvg = w.symbolKey ? resolveSymbolSvg(w.symbolKey, role) : '';
       const dict = svgByKey.get(key);
+      const realSvg = chosenSvg || (dict && dict.svg) || '';
       return {
         id: w.id,
         customId: w.id,
         key,
         slovo: w.slovo,
-        role: w.aacRole || 'noun',
-        svg: (dict && dict.svg) || makeFallbackLetterSvg(w.slovo, w.aacRole || 'noun'),
+        spokenText: w.spokenText || '',
+        symbolKey: w.symbolKey || '',
+        role,
+        svg: realSvg || makeFallbackLetterSvg(w.slovo, role),
+        hasRealSvg: Boolean(realSvg),
         folder: w.kategorie || 'Moje karty',
         isCustom: true
       };
@@ -296,12 +401,14 @@
   }
 
   function findCardByKey(cardKey, folderHint) {
-    const { coreCards, byFolder } = getCatalog();
+    const { coreCards, needsCards, byFolder } = getCatalog();
     const custom = getCustomWordCards();
     const customHit = custom.find((c) => c.key === cardKey);
     if (customHit) return customHit;
     const coreHit = coreCards.find((c) => c.key === cardKey);
     if (coreHit) return coreHit;
+    const needHit = (needsCards || []).find((c) => c.key === cardKey);
+    if (needHit) return needHit;
     if (folderHint && byFolder[folderHint]) {
       const fHit = byFolder[folderHint].find((c) => c.key === cardKey);
       if (fHit) return fHit;
@@ -318,20 +425,33 @@
 
   function renderCardHtml(card, extraClass) {
     const { escapeHtml } = global.KlidnaI18n;
+    const hidden = isCardHidden(card.key);
+
+    // Maskování karet (Motor Planning): v dětském pohledu zůstane prázdný klidný slot bez posunu ostatních karet!
+    if (hidden && !editMode) {
+      return `<div class="aac-tile aac-tile-masked${extraClass ? ` ${extraClass}` : ''}" data-aac-masked="${escapeHtml(card.key)}" aria-hidden="true"></div>`;
+    }
+
     const visual = global.KlidnaMedia.renderVisualHtml(card.key, card.svg);
     const hasVoice = global.KlidnaMedia.hasAudio(card.key);
     const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
     const micIco = global.KlidnaIcons ? global.KlidnaIcons.svg('mic') : '';
+    const eyeIco = global.KlidnaIcons ? global.KlidnaIcons.svg(hidden ? 'eye' : 'eye-off') : '';
     const editBadge = editMode
       ? `<span class="aac-card-edit-badge" aria-hidden="true">${camIco}${hasVoice ? micIco : ''}</span>`
+        + `<span class="aac-card-hide-btn${hidden ? ' is-unhide' : ''}" role="button" tabindex="0" data-aac-toggle-hide="${escapeHtml(card.key)}" title="${hidden ? 'Zobrazit kartu dítěti' : 'Skrýt kartu (místo zůstane volné)'}" aria-label="${hidden ? 'Zobrazit kartu' : 'Skrýt kartu'} ${escapeHtml(card.slovo)}">${eyeIco}</span>`
+      : '';
+    const hiddenPill = (editMode && hidden)
+      ? '<span class="aac-hidden-pill">Skryto</span>'
       : '';
     return `
       <button type="button"
-        class="aac-tile${extraClass ? ` ${extraClass}` : ''}${editMode ? ' is-editing' : ''}"
+        class="aac-tile${extraClass ? ` ${extraClass}` : ''}${editMode ? ' is-editing' : ''}${hidden ? ' is-hidden-card' : ''}"
         data-aac-key="${escapeHtml(card.key)}"
         data-aac-folder="${escapeHtml(card.folder || '')}"
         data-role="${escapeHtml(card.role || 'noun')}">
         ${editBadge}
+        ${hiddenPill}
         <span class="aac-tile-visual" aria-hidden="true">${visual}</span>
         <span class="aac-tile-label">${escapeHtml(card.slovo)}</span>
       </button>
@@ -344,9 +464,9 @@
     if (editBtn) {
       editBtn.setAttribute('aria-pressed', editMode ? 'true' : 'false');
       if (global.KlidnaIcons) {
-        global.KlidnaIcons.setButton(editBtn, editMode ? 'check' : 'camera', editMode ? 'Hotovo (ukončit úpravy)' : 'Upravit / přidat karty');
+        global.KlidnaIcons.setButton(editBtn, editMode ? 'check' : 'camera', editMode ? 'Hotovo (ukončit úpravy)' : 'Upravit karty');
       } else {
-        editBtn.textContent = editMode ? 'Hotovo (ukončit úpravy)' : 'Upravit / přidat karty';
+        editBtn.textContent = editMode ? 'Hotovo (ukončit úpravy)' : 'Upravit karty';
       }
     }
     const densSeg = document.getElementById('aac-density-seg');
@@ -414,6 +534,18 @@
     grid.innerHTML = list.map((c) => renderCardHtml(c, 'is-core')).join('');
   }
 
+  function renderNeedsRow() {
+    const panel = document.getElementById('aac-needs-panel');
+    const grid = document.getElementById('aac-needs-grid');
+    if (!panel || !grid) return;
+    const st = getAacState();
+    const show = st.showNeedsRow !== false;
+    panel.classList.toggle('hidden', !show);
+    if (!show) return;
+    const { needsCards } = getCatalog();
+    grid.innerHTML = (needsCards || []).map((c) => renderCardHtml(c, 'is-need')).join('');
+  }
+
   function renderFolderTabs() {
     const bar = document.getElementById('aac-folder-tabs');
     if (!bar) return;
@@ -467,10 +599,12 @@
     if (matchStage) matchStage.classList.toggle('hidden', !isMatch);
 
     // Tlačítka specifická jen pro komunikátor schováme v režimu tréninku (čistý prostor)
+    const newCardBtn = document.getElementById('btn-aac-new-card');
     const editBtn = document.getElementById('btn-aac-edit-mode');
     const stripBtn = document.getElementById('btn-aac-toggle-strip');
     const fringeBtn = document.getElementById('btn-aac-toggle-fringe');
     const densSeg = document.getElementById('aac-density-seg');
+    if (newCardBtn) newCardBtn.classList.toggle('hidden', isMatch);
     if (editBtn) editBtn.classList.toggle('hidden', isMatch);
     if (stripBtn) stripBtn.classList.toggle('hidden', isMatch);
     if (fringeBtn) fringeBtn.classList.toggle('hidden', isMatch);
@@ -497,6 +631,7 @@
 
     renderSentenceStrip();
     renderCoreGrid();
+    renderNeedsRow();
     const st = getAacState();
     const fringePanel = document.getElementById('aac-fringe-panel');
     const hideFringe = Boolean(st.hideFringeFolders);
@@ -513,9 +648,18 @@
     if (!global.KlidnaMedia) return [];
     const cat = getCatalog();
     const out = [];
+    const seen = new Set();
     cat.svgByKey.forEach((entry, key) => {
       if (entry && entry.svg && global.KlidnaMedia.hasImage(key)) {
+        seen.add(key);
         out.push({ key, slovo: entry.slovo, svg: entry.svg, role: entry.role || 'noun' });
+      }
+    });
+    // Zahrneme i vlastní karty rodiče, pokud mají vlastní fotku + vybraný skutečný piktogram
+    getCustomWordCards().forEach((c) => {
+      if (!seen.has(c.key) && c.hasRealSvg && c.svg && global.KlidnaMedia.hasImage(c.key)) {
+        seen.add(c.key);
+        out.push({ key: c.key, slovo: c.slovo, svg: c.svg, role: c.role || 'noun' });
       }
     });
     return out;
@@ -748,7 +892,7 @@
       renderMatchStage();
       const stage = document.getElementById('aac-match-stage');
       if (stage && typeof stage.querySelector === 'function') {
-        const wrongBtn = stage.querySelector(`[data-aac-match-choice="${chosenKey}"]`);
+        const wrongBtn = stage.querySelector(`[data-match-choice="${chosenKey}"]`);
         if (wrongBtn && wrongBtn.classList) {
           wrongBtn.classList.add('is-gentle-nope');
           setTimeout(() => {
@@ -876,11 +1020,13 @@
     lastTapTime = now;
 
     // 1. Přidat do proužku věty (pokud je zapnutý)
+    const spoken = getSpokenTextForCard(card);
     const st = getAacState();
     if (st.showSentenceBar && sentenceItems.length < MAX_SENTENCE_CARDS) {
       sentenceItems.push({
         key: card.key,
         slovo: card.slovo,
+        spokenText: spoken,
         role: card.role,
         svg: card.svg
       });
@@ -891,42 +1037,75 @@
     if (global.KlidnaMedia && typeof global.KlidnaMedia.recordCardUsage === 'function') {
       global.KlidnaMedia.recordCardUsage(card.key, 1);
     }
-    global.KlidnaMedia.playCardVoice(card.key, card.slovo, { kind: 'word' });
+    global.KlidnaMedia.playCardVoice(card.key, spoken, { kind: 'word' });
+  }
+
+  function setSpeakingChipHighlight(activeIdx) {
+    const track = document.getElementById('aac-sentence-track');
+    if (!track || typeof track.querySelectorAll !== 'function') return;
+    track.querySelectorAll('.aac-strip-chip').forEach((el) => {
+      const idx = Number(el.dataset.stripIdx);
+      el.classList.toggle('is-speaking-chip', activeIdx >= 0 && idx === activeIdx);
+    });
   }
 
   async function speakWholeSentence() {
     if (sentenceItems.length === 0 || isSpeakingSentence) return;
     isSpeakingSentence = true;
+    const highlightTimers = [];
     try {
-      const anyCustomAudio = sentenceItems.some((it) => global.KlidnaMedia.hasAudio(it.key));
+      const items = sentenceItems.slice();
+      const anyCustomAudio = items.some((it) => global.KlidnaMedia.hasAudio(it.key));
       if (!anyCustomAudio) {
-        const joined = `${sentenceItems.map((it) => it.slovo).join(' ')}.`;
+        const spokenParts = items.map((it) => it.spokenText || it.slovo);
+        const joined = `${spokenParts.join(' ')}.`;
+        // Plynulý vizuální doprovod po čipech při zachování přirozené české větné intonace
+        if (items.length === 1) {
+          setSpeakingChipHighlight(0);
+        } else {
+          let accMs = 0;
+          spokenParts.forEach((part, idx) => {
+            const tId = setTimeout(() => {
+              if (isSpeakingSentence) setSpeakingChipHighlight(idx);
+            }, accMs);
+            highlightTimers.push(tId);
+            accMs += Math.max(360, Math.min(950, String(part || '').length * 85 + 180));
+          });
+        }
         if (global.KlidnaAudio) {
           await global.KlidnaAudio.speak(joined, { kind: 'sentence' });
         }
       } else {
-        for (let i = 0; i < sentenceItems.length; i++) {
+        for (let i = 0; i < items.length; i++) {
           if (!isSpeakingSentence) break;
-          const it = sentenceItems[i];
-          await global.KlidnaMedia.playCardVoice(it.key, it.slovo, { kind: 'word' });
-          if (i < sentenceItems.length - 1) {
+          const it = items[i];
+          setSpeakingChipHighlight(i);
+          await global.KlidnaMedia.playCardVoice(it.key, it.spokenText || it.slovo, { kind: 'word' });
+          if (i < items.length - 1) {
             await new Promise((r) => setTimeout(r, 90));
           }
         }
       }
     } finally {
+      highlightTimers.forEach((id) => clearTimeout(id));
+      setSpeakingChipHighlight(-1);
       isSpeakingSentence = false;
     }
   }
 
   function openEditorForCard(card) {
     if (!global.KlidnaCardStudio) return;
+    const st = getAacState();
+    const spoken = card.spokenText || (st.spokenOverrides && st.spokenOverrides[card.key]) || '';
+    const isBuiltInSpecialFolder = card.folder === 'Jádrová komunikace' || card.folder === 'Rychlé potřeby';
     global.KlidnaCardStudio.open({
       key: card.key,
       word: card.slovo,
+      spokenText: spoken,
+      symbolKey: card.symbolKey || '',
       fallbackSvg: card.svg,
       aacRole: card.role,
-      category: card.folder === 'Jádrová komunikace' ? 'Moje karty' : card.folder,
+      category: isBuiltInSpecialFolder ? 'Moje karty' : card.folder,
       isNew: false,
       isCustom: Boolean(card.isCustom),
       customId: card.customId || '',
@@ -938,11 +1117,13 @@
 
   function openNewCardCreator() {
     if (!global.KlidnaCardStudio) return;
-    const defaultCat = activeFolder === 'Kde a jaký' ? 'Moje karty' : activeFolder;
+    const defaultCat = FOLDERS.some((f) => f.id === activeFolder) ? activeFolder : 'Moje karty';
     global.KlidnaCardStudio.open({
       isNew: true,
       isCustom: true,
       word: '',
+      spokenText: '',
+      symbolKey: '',
       category: defaultCat,
       aacRole: 'noun',
       onSaved: (res) => {
@@ -974,6 +1155,14 @@
   function bindEvents() {
     const view = document.getElementById('view-wordsAac');
     if (!view) return;
+
+    const newCardBtn = document.getElementById('btn-aac-new-card');
+    if (newCardBtn) {
+      newCardBtn.addEventListener('click', () => {
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        openNewCardCreator();
+      });
+    }
 
     const editBtn = document.getElementById('btn-aac-edit-mode');
     if (editBtn) {
@@ -1134,7 +1323,7 @@
         if (chip) {
           const idx = Number(chip.dataset.stripIdx);
           const item = sentenceItems[idx];
-          if (item) global.KlidnaMedia.playCardVoice(item.key, item.slovo, { kind: 'word' });
+          if (item) global.KlidnaMedia.playCardVoice(item.key, item.spokenText || item.slovo, { kind: 'word' });
           return;
         }
         if (sentenceItems.length > 0) speakWholeSentence();
@@ -1153,9 +1342,18 @@
       });
     }
 
-    // Delegovaný klik na Jádro i Složku
+    // Delegovaný klik na Jádro, Rychlé potřeby i Složku
     const handleGridClick = (ev) => {
       if (global.KlidnaDrag && global.KlidnaDrag.wasJustDragging()) return;
+      const hideBtn = ev.target && ev.target.closest ? ev.target.closest('[data-aac-toggle-hide]') : null;
+      if (hideBtn && editMode) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        toggleCardHidden(hideBtn.dataset.aacToggleHide);
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        renderAll();
+        return;
+      }
       const addBtn = ev.target && ev.target.closest ? ev.target.closest('[data-aac-add]') : null;
       if (addBtn) {
         openNewCardCreator();
@@ -1167,8 +1365,10 @@
     };
 
     const coreGrid = document.getElementById('aac-core-grid');
+    const needsGrid = document.getElementById('aac-needs-grid');
     const fringeGrid = document.getElementById('aac-fringe-grid');
     if (coreGrid) coreGrid.addEventListener('click', handleGridClick);
+    if (needsGrid) needsGrid.addEventListener('click', handleGridClick);
     if (fringeGrid) fringeGrid.addEventListener('click', handleGridClick);
 
     // Sdílené přetahování „Suchý zip“ (přilepit do proužku + odlepit ven dolů)
@@ -1182,6 +1382,15 @@
 
       if (coreGrid) {
         global.KlidnaDrag.attach(coreGrid, {
+          selector: '.aac-tile[data-aac-key]',
+          holdMs: 0,
+          canDrag: canDragTile,
+          getDropTarget: () => sentenceBar,
+          onDrop: onDropTile
+        });
+      }
+      if (needsGrid) {
+        global.KlidnaDrag.attach(needsGrid, {
           selector: '.aac-tile[data-aac-key]',
           holdMs: 0,
           canDrag: canDragTile,
@@ -1222,7 +1431,9 @@
         const aac = getAacState();
         const curDensity = aac.density === 'start' ? 'start' : 'classic';
         const curFringeVisible = aac.hideFringeFolders !== true;
+        const curNeedsRow = aac.showNeedsRow !== false;
         const curStrip = aac.showSentenceBar !== false;
+        const hiddenCount = Array.isArray(aac.hiddenIds) ? aac.hiddenIds.length : 0;
         const curDefMode = ['photo', 'bridge', 'bridge_reverse', 'svg'].includes(aac.defaultDisplayMode)
           ? aac.defaultDisplayMode
           : 'bridge';
@@ -1264,6 +1475,42 @@
               renderAll();
             }
           },
+          {
+            id: 'aac-needs-row',
+            type: 'segmented',
+            label: 'Rychlé potřeby (Záchod, Pauza, Bolí mě)',
+            hint: 'Stálý 3kartičkový pruh dostupný i při skrytých složkách — neposouvá Jádro.',
+            getValue: () => String(curNeedsRow),
+            options: [
+              { value: 'true', label: 'Zobrazit' },
+              { value: 'false', label: 'Skrýt' }
+            ],
+            onChange: (val) => {
+              const st = getAacState();
+              st.showNeedsRow = val === 'true';
+              global.KlidnaStorage.save();
+              renderAll();
+            }
+          },
+          ...(hiddenCount > 0 ? [{
+            id: 'aac-unhide-all',
+            type: 'segmented',
+            label: `Skryté karty v mřížce (${hiddenCount})`,
+            hint: 'V režimu „Upravit karty“ můžeš skrývat jednotlivé karty; prázdné místo drží motorický plán.',
+            getValue: () => 'keep',
+            options: [
+              { value: 'keep', label: `Ponechat (${hiddenCount})` },
+              { value: 'reset', label: 'Zobrazit všechny' }
+            ],
+            onChange: (val) => {
+              if (val === 'reset') {
+                const st = getAacState();
+                st.hiddenIds = [];
+                global.KlidnaStorage.save();
+                renderAll();
+              }
+            }
+          }] : []),
           {
             id: 'aac-strip',
             type: 'segmented',
@@ -1313,7 +1560,7 @@
               const st = getAacState();
               st.matchChoiceCount = Number(val) || 3;
               global.KlidnaStorage.save();
-              if (viewMode === 'match') {
+              if (aacViewMode === 'match') {
                 generateMatchQuestion();
                 renderMatchStage();
               }
@@ -1388,7 +1635,12 @@
     handleMatchChoice,
     getMatchState: getMatchStateSnapshot,
     getCatalog,
+    getSymbolCatalog,
+    getNeedsCards: () => (getCatalog().needsCards || []).slice(),
     getCardsForFolder,
+    isCardHidden,
+    toggleCardHidden,
+    getSpokenTextForCard,
     getSentenceItems: () => sentenceItems.slice(),
     handleCardTap,
     removeSentenceItemAt,

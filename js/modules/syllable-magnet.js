@@ -421,6 +421,9 @@
     // Volitelné přesýpací hvězdičky / Denní úkolník
     if (!countedThisRound) {
       countedThisRound = true;
+      if (global.KlidnaStorage && typeof global.KlidnaStorage.recordDailyActivity === 'function') {
+        global.KlidnaStorage.recordDailyActivity('sentences', 1);
+      }
       if (missionSession) {
         missionSession.count = Math.min(missionSession.goalCount, missionSession.count + 1);
         if (global.KlidnaStarGoal) {

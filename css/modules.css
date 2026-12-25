@@ -7440,3 +7440,594 @@ body.hide-parent-tips #parent-tip-of-day {
   align-items: center;
   gap: 7px;
 }
+
+/* ==========================================================================
+   ETAPA 5.26: AAK & KARTIČKOVÉ STUDIO 2.0 (Maskování, Rychlé potřeby, Galerie)
+   ========================================================================== */
+
+/* Pruh Rychlých potřeb (Záchod, Pauza, Bolí mě — stálá kotva bez posunu Jádra) */
+.aac-needs-panel {
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.aac-needs-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex: 0 0 auto;
+}
+
+.aac-needs-grid {
+  flex: 1 1 280px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  contain: content;
+}
+
+.aac-tile.is-need {
+  min-height: 76px;
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.aac-tile.is-need .aac-tile-visual {
+  width: 46px;
+  height: 46px;
+}
+
+.aac-tile.is-need .aac-tile-visual svg,
+.aac-tile.is-need .aac-tile-visual .card-custom-photo {
+  width: 44px;
+  height: 44px;
+  max-width: 44px;
+  max-height: 44px;
+}
+
+/* Vocabulary Masking: neviditelný pevný slot v dětském pohledu (drží Motor Planning!) */
+.aac-tile-masked {
+  visibility: hidden;
+  pointer-events: none;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* V režimu úprav: tlačítko Skrýt/Zobrazit + čitelný stav skryté karty */
+.aac-card-hide-btn {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.aac-card-hide-btn:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.aac-card-hide-btn.is-unhide {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.aac-tile.is-hidden-card {
+  opacity: 0.48;
+  border-style: dotted;
+}
+
+.aac-hidden-pill {
+  position: absolute;
+  bottom: 4px;
+  right: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  padding: 1px 6px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+/* Živé zvýraznění právě vyslovovaného čipu v proužku věty */
+.aac-strip-chip.is-speaking-chip {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 3px rgba(60, 90, 110, 0.22);
+  transform: translateY(-2px);
+}
+
+/* CardStudio 2.0: pole mluveného textu, galerie 160+ SVG symbolů & 2klik pojistka mazání */
+.cs-spoken-row {
+  margin-top: 8px;
+}
+
+.cs-symbol-picker {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cs-symbol-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.cs-symbol-top input[type="search"] {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.cs-symbol-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cs-symbol-cat-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--on-surface);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cs-symbol-cat-btn.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.cs-symbol-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 2px;
+  contain: content;
+}
+
+.cs-symbol-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--on-surface);
+  cursor: pointer;
+  text-align: center;
+}
+
+.cs-symbol-item:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.cs-symbol-item.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 2px rgba(60, 90, 110, 0.25);
+}
+
+.cs-symbol-item-svg {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cs-symbol-item-svg svg {
+  width: 38px;
+  height: 38px;
+}
+
+.cs-symbol-item-lbl {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.1;
+  word-break: break-word;
+}
+
+.cs-symbol-empty {
+  grid-column: 1 / -1;
+  padding: 14px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+#cs-btn-delete-card.is-delete-armed {
+  background: #b54f44;
+  border-color: #943d34;
+  color: #ffffff;
+}
+
+/* A4 Tiskové studio: výběr konkrétních AAK kartiček */
+.print-aac-picker {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.print-aac-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.print-aac-picker-count {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.print-aac-picker-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+  contain: content;
+}
+
+.print-aac-pick-chip {
+  min-height: 36px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.print-aac-pick-chip.is-picked {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.print-aac-pick-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #e9c46a;
+  display: inline-block;
+}
+
+@media (max-width: 600px) {
+  .aac-needs-panel {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .aac-tile.is-need {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 82px;
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5.27: 30s ÚVODNÍ PRŮVODCE, NÁPOVĚDA POJISTKY & ZJEDNODUŠENÝ ÚKOLNÍK
+   ========================================================================== */
+
+.home-welcome-card {
+  margin-bottom: 14px;
+  border-color: var(--primary);
+  background: linear-gradient(180deg, #f8fbfd 0%, var(--surface) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-welcome-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-welcome-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.05rem;
+  color: var(--primary);
+}
+
+.home-welcome-sub {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.home-welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.home-welcome-step {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-welcome-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.home-welcome-name-row .input-text {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.home-welcome-syl {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.home-welcome-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.home-welcome-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+/* Klidná nápověda při krátkém ťuknutí na 1,5s rodičovskou pojistku */
+.parent-gate-btn.is-hold-hint {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+/* Rozbalovací pokročilé volby kroku Matematiky v Úkolníku */
+.mission-math-advanced {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px dashed var(--border-strong);
+}
+
+/* ==========================================================================
+   ETAPA 5.28: 7DENNÍ PŘEHLED PRO RODIČE & OBOUSMĚRNÁ KOLEJNICE TÝDNE Po–Ne
+   ========================================================================== */
+
+.cal-week-scrub-wrap {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-week-scrub-rail {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  touch-action: none;
+  user-select: none;
+  cursor: ew-resize;
+}
+
+.cal-week-scrub-track {
+  position: relative;
+  height: 16px;
+  border-radius: 999px;
+  background: #e1eaef;
+  display: flex;
+  align-items: center;
+}
+
+.cal-week-scrub-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--cal-scrub-pct, 0%);
+  border-radius: 999px;
+  background: rgba(60, 90, 110, 0.34);
+  pointer-events: none;
+}
+
+.cal-week-scrub-ticks {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.cal-week-scrub-tick.is-today-tick {
+  text-decoration: underline;
+}
+
+.cal-week-scrub-rider {
+  position: absolute;
+  top: 50%;
+  left: calc(18px + (100% - 36px) * var(--cal-scrub-t, 0));
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2.2px solid var(--primary);
+  box-shadow: 0 2px 6px rgba(34, 48, 56, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cal-week-scrub-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.cal-day-wrap.is-scrub-active {
+  box-shadow: 0 0 0 3.5px var(--primary);
+  transform: translateY(-2px);
+}
+
+/* Tichý 7denní rodičovský / logopedický přehled */
+.parent-activity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.parent-activity-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.parent-activity-day {
+  padding: 8px 4px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.parent-activity-day.is-today {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.parent-activity-day.has-act {
+  background: #f2f8f3;
+  border-color: #9ec0a4;
+}
+
+.parent-activity-dow {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.parent-activity-date {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.parent-activity-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 14px;
+}
+
+.parent-activity-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.parent-activity-dot.is-filled {
+  background: #4f8058;
+}
+
+.parent-activity-dot.is-empty {
+  background: #cfdbe2;
+}
+
+.parent-activity-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.parent-activity-totals {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+@media (max-width: 600px) {
+  .parent-activity-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

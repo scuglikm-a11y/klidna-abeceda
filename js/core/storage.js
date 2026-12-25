@@ -64,6 +64,7 @@
       childName: '',
       childNameSpeech: '',       // volitelná fonetická výslovnost jména jen pro hlas (na obrazovce zůstává childName)
       childNameSyllables: '',    // volitelné slabiky 1. pádu pro Magnet, Věty a A4 tisk (např. LU-KÁŠ)
+      onboardingDone: false,     // Etapa 5.27: tichý 30s úvodní průvodce (jen pro nové spuštění)
       visibleModules: {
         tracing: true,
         sentences: true,
@@ -163,9 +164,12 @@
         density: 'classic',          // 'start' (6 jádro) | 'classic' (12 jádro)
         showSentenceBar: true,       // true = proužek věty [JÁ][CHCI][___], false = jen okamžité čtení
         hideFringeFolders: false,    // true = maskování spodních složek („Jen jádro“) bez posunu horních karet
+        showNeedsRow: true,          // true = stálý 3kartičkový pruh Rychlých potřeb (Záchod, Pauza, Bolí mě)
         defaultDisplayMode: 'bridge',// 'photo' | 'bridge' | 'bridge_reverse' | 'svg'
         cardModes: {},               // { 'word:hrnek': 'photo' | 'bridge' | 'bridge_reverse' | 'svg' }
         cardUsage: {},               // { 'word:hrnek': počet úspěšných použití pro tiché doporučení posunu }
+        hiddenIds: [],               // maskované karty (zůstávají jako prázdný slot kvůli Motor Planningu)
+        spokenOverrides: {},         // { 'word:pauza': 'Potřebuji pauzu' } — vlastní mluvený text karty
         matchChoiceCount: 3,         // 2 | 3 | 4 (Field Size pro 🔗 Fotka → Symbol)
         matchGoalCount: 3,           // 3 | 5 (TEACCH přesýpací hvězdičky pro 🔗 Fotka → Symbol)
         matchRequireTapPhoto: true   // true = Differential Observing Response (nejdřív klepni na fotku nahoře)
@@ -191,6 +195,7 @@
         activeColors: ['red', 'blue', 'yellow', 'green', 'orange', 'purple'],
         activeShapes: ['circle', 'square', 'triangle', 'rectangle', 'diamond', 'heart', 'star']
       },
+      activityLog: {},
       customWords: []
     };
   }
@@ -327,6 +332,12 @@
     if (typeof raw.childName === 'string') next.childName = raw.childName.trim().slice(0, 24);
     if (typeof raw.childNameSpeech === 'string') next.childNameSpeech = raw.childNameSpeech.trim().slice(0, 32);
     if (typeof raw.childNameSyllables === 'string') next.childNameSyllables = sanitizeNameSyllables(raw.childNameSyllables);
+    // Stávající data/zálohy bez pole onboardingDone bereme jako již zaběhnuté (průvodce zbytečně nevyskočí)
+    if (typeof raw.onboardingDone === 'boolean') {
+      next.onboardingDone = raw.onboardingDone;
+    } else {
+      next.onboardingDone = true;
+    }
 
     if (raw.visibleModules && typeof raw.visibleModules === 'object') {
       DEFAULT_MODULE_ORDER.forEach((k) => {
@@ -517,8 +528,26 @@
       if (['start', 'classic'].includes(a.density)) next.aac.density = a.density;
       if (typeof a.showSentenceBar === 'boolean') next.aac.showSentenceBar = a.showSentenceBar;
       if (typeof a.hideFringeFolders === 'boolean') next.aac.hideFringeFolders = a.hideFringeFolders;
+      if (typeof a.showNeedsRow === 'boolean') next.aac.showNeedsRow = a.showNeedsRow;
       if (validModes.includes(a.defaultDisplayMode)) {
         next.aac.defaultDisplayMode = a.defaultDisplayMode;
+      }
+      if (Array.isArray(a.hiddenIds)) {
+        next.aac.hiddenIds = Array.from(new Set(
+          a.hiddenIds
+            .filter((k) => typeof k === 'string' && k.trim().length > 0 && k.trim().length <= 48)
+            .map((k) => k.trim())
+        )).slice(0, 300);
+      }
+      if (a.spokenOverrides && typeof a.spokenOverrides === 'object' && !Array.isArray(a.spokenOverrides)) {
+        const cleanSpoken = {};
+        Object.keys(a.spokenOverrides).slice(0, 300).forEach((k) => {
+          const v = a.spokenOverrides[k];
+          if (typeof k === 'string' && k.length <= 48 && typeof v === 'string' && v.trim()) {
+            cleanSpoken[k] = v.trim().slice(0, 80);
+          }
+        });
+        next.aac.spokenOverrides = cleanSpoken;
       }
       if (a.cardModes && typeof a.cardModes === 'object' && !Array.isArray(a.cardModes)) {
         const cleanModes = {};
@@ -578,6 +607,30 @@
       }
     }
 
+    if (raw.activityLog && typeof raw.activityLog === 'object' && !Array.isArray(raw.activityLog)) {
+      const allowedMods = ['tracing', 'sentences', 'math', 'colorsShapes', 'calendar'];
+      const validDates = Object.keys(raw.activityLog)
+        .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+        .sort()
+        .slice(-14);
+      const cleanLog = {};
+      validDates.forEach((dk) => {
+        const entry = raw.activityLog[dk];
+        if (!entry || typeof entry !== 'object') return;
+        const cleanEntry = {};
+        let hasAny = false;
+        allowedMods.forEach((mKey) => {
+          const val = Math.floor(Number(entry[mKey]) || 0);
+          if (val > 0) {
+            cleanEntry[mKey] = Math.min(999, val);
+            hasAny = true;
+          }
+        });
+        if (hasAny) cleanLog[dk] = cleanEntry;
+      });
+      next.activityLog = cleanLog;
+    }
+
     if (Array.isArray(raw.customWords)) {
       next.customWords = raw.customWords
         .filter((w) => w && typeof w.id === 'string' && typeof w.slovo === 'string' && w.slovo.trim())
@@ -587,6 +640,8 @@
           kategorie: typeof w.kategorie === 'string' ? w.kategorie.trim() : 'Moje karty',
           aacRole: typeof w.aacRole === 'string' ? w.aacRole : 'noun',
           mediaKey: typeof w.mediaKey === 'string' ? w.mediaKey.trim().slice(0, 48) : '',
+          spokenText: typeof w.spokenText === 'string' ? w.spokenText.trim().slice(0, 80) : '',
+          symbolKey: typeof w.symbolKey === 'string' ? w.symbolKey.trim().slice(0, 48) : '',
           customImageData: sanitizeImageDataUrl(w.customImageData)
         }));
     }
@@ -634,12 +689,25 @@
     document.documentElement.dataset.theme = state.theme === 'warm-paper' ? 'warm-paper' : 'haven-pas';
   }
 
-  function exportBackupJson() {
-    return JSON.stringify({
+  function exportBackupJson(extraMedia) {
+    const payload = {
       app: 'KlidnaAbecedaV2',
+      format: extraMedia ? 'full' : 'settings',
       exportedAt: new Date().toISOString(),
       data: state
-    }, null, 2);
+    };
+    if (extraMedia && typeof extraMedia === 'object') {
+      payload.media = extraMedia;
+    }
+    return JSON.stringify(payload, null, 2);
+  }
+
+  async function exportFullBackupJson() {
+    let media = null;
+    if (global.KlidnaMedia && typeof global.KlidnaMedia.exportAllMedia === 'function') {
+      media = await global.KlidnaMedia.exportAllMedia();
+    }
+    return exportBackupJson(media);
   }
 
   function importBackupJson(jsonText) {
@@ -649,6 +717,25 @@
     applyTheme();
     save();
     return state;
+  }
+
+  async function importFullBackupJson(jsonText) {
+    const parsed = JSON.parse(String(jsonText || ''));
+    const payload = (parsed && parsed.data && typeof parsed.data === 'object') ? parsed.data : parsed;
+    state = mergeLoadedState(payload);
+    applyTheme();
+    save();
+    let mediaRes = { imagesImported: 0, audioImported: 0 };
+    const hasMedia = Boolean(parsed && parsed.media && typeof parsed.media === 'object');
+    if (hasMedia && global.KlidnaMedia && typeof global.KlidnaMedia.importAllMedia === 'function') {
+      mediaRes = await global.KlidnaMedia.importAllMedia(parsed.media);
+    }
+    return {
+      state,
+      hasMedia,
+      imagesImported: mediaRes.imagesImported || 0,
+      audioImported: mediaRes.audioImported || 0
+    };
   }
 
   async function factoryResetAll() {
@@ -792,6 +879,109 @@
     return String((state && state.childName) || '').trim();
   }
 
+  /* ---------- Tichý 7denní rodičovský / logopedický přehled (Etapa 5.28) ---------- */
+
+  const ACTIVITY_MODS = [
+    { key: 'tracing',      label: 'Opisování' },
+    { key: 'sentences',    label: 'Skládání / Magnet' },
+    { key: 'math',         label: 'Matematika' },
+    { key: 'colorsShapes', label: 'Barvy a tvary' },
+    { key: 'calendar',     label: 'Čas a dny' }
+  ];
+  const ACTIVITY_MOD_KEYS = ACTIVITY_MODS.map((m) => m.key);
+  const CZ_SHORT_DAYS = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So'];
+
+  function getLocalDateKey(dateObj) {
+    const d = dateObj instanceof Date ? dateObj : new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function recordDailyActivity(moduleKey, delta, dateOverride) {
+    if (!ACTIVITY_MOD_KEYS.includes(moduleKey)) return false;
+    if (!state || typeof state !== 'object') return false;
+    if (!state.activityLog || typeof state.activityLog !== 'object') state.activityLog = {};
+
+    const dk = (typeof dateOverride === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateOverride))
+      ? dateOverride
+      : getLocalDateKey(dateOverride);
+    const step = Number.isFinite(Number(delta)) ? Math.max(1, Math.floor(Number(delta))) : 1;
+    if (!state.activityLog[dk] || typeof state.activityLog[dk] !== 'object') {
+      state.activityLog[dk] = {};
+    }
+    const prev = Math.floor(Number(state.activityLog[dk][moduleKey]) || 0);
+    state.activityLog[dk][moduleKey] = Math.min(999, prev + step);
+
+    const keys = Object.keys(state.activityLog).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
+    while (keys.length > 14) {
+      const oldest = keys.shift();
+      delete state.activityLog[oldest];
+    }
+    save();
+    return true;
+  }
+
+  function getRecentActivitySummary(daysCount, nowOverride) {
+    const count = Math.max(1, Math.min(14, Number(daysCount) || 7));
+    const base = nowOverride instanceof Date ? new Date(nowOverride.getTime()) : new Date();
+    const log = (state && state.activityLog && typeof state.activityLog === 'object') ? state.activityLog : {};
+    const totals = { tracing: 0, sentences: 0, math: 0, colorsShapes: 0, calendar: 0 };
+    const days = [];
+    let grandTotal = 0;
+    let activeDays = 0;
+
+    for (let i = count - 1; i >= 0; i--) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+      const dk = getLocalDateKey(d);
+      const raw = (log[dk] && typeof log[dk] === 'object') ? log[dk] : {};
+      const byModule = {};
+      let dayTotal = 0;
+      ACTIVITY_MOD_KEYS.forEach((mk) => {
+        const v = Math.max(0, Math.floor(Number(raw[mk]) || 0));
+        byModule[mk] = v;
+        totals[mk] += v;
+        dayTotal += v;
+      });
+      if (dayTotal > 0) activeDays += 1;
+      grandTotal += dayTotal;
+      days.push({
+        dateKey: dk,
+        shortDay: CZ_SHORT_DAYS[d.getDay()],
+        dayMonth: `${d.getDate()}.${d.getMonth() + 1}.`,
+        isToday: i === 0,
+        total: dayTotal,
+        byModule
+      });
+    }
+
+    const childName = String((state && state.childName) || '').trim();
+    const parts = ACTIVITY_MODS
+      .filter((m) => totals[m.key] > 0)
+      .map((m) => `${m.label}: ${totals[m.key]}x`);
+    const header = childName
+      ? `Klidná slova — přehled za posledních ${count} dnů (${childName}):`
+      : `Klidná slova — přehled za posledních ${count} dnů:`;
+    const body = grandTotal > 0
+      ? `Aktivní dny: ${activeDays}/${count} · Dokončeno kroků: ${grandTotal} (${parts.join(', ')}).`
+      : 'Za posledních 7 dnů zatím nejsou zaznamenaná dokončená cvičení.';
+
+    return {
+      days,
+      totals,
+      grandTotal,
+      activeDays,
+      textSummary: `${header}\n${body}`
+    };
+  }
+
+  function clearActivityLog() {
+    if (!state || typeof state !== 'object') return;
+    state.activityLog = {};
+    save();
+  }
+
   function isReverseScrubEnabled() {
     return !(state && state.reverseScrubEnabled === false);
   }
@@ -809,12 +999,18 @@
     save,
     getState,
     getSpokenChildName,
+    getLocalDateKey,
+    recordDailyActivity,
+    getRecentActivitySummary,
+    clearActivityLog,
     isReverseScrubEnabled,
     subscribe,
     applyTheme,
     sanitizeImageDataUrl,
     exportBackupJson,
+    exportFullBackupJson,
     importBackupJson,
+    importFullBackupJson,
     factoryResetAll
   };
 })(window);

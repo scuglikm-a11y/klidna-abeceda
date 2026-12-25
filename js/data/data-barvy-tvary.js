@@ -390,6 +390,7 @@
     TRACEABLE_SHAPES,
     renderShapeSvg,
     getColorExampleVisualHtml,
+    getShapeNormalizedStrokes,
     getShapeStrokes,
     formatColorShapeNom,
     formatColorShapeAcc,

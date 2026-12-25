@@ -514,6 +514,60 @@
     return Boolean(key && audioCache.has(key));
   }
 
+  /**
+   * Přesune uloženou fotku, hlas i metadata ze starého klíče na nový
+   * (např. při přejmenování vlastní karty v CardStudiu — nenechává sirotky v IDB).
+   */
+  async function migrateKey(oldRawKey, newRawKey) {
+    const oldKey = normalizeKey(oldRawKey);
+    const newKey = normalizeKey(newRawKey);
+    if (!oldKey || !newKey || oldKey === newKey) return false;
+
+    const oldImg = imageCache.get(oldKey);
+    if (oldImg && oldImg.dataUrl) {
+      if (!imageCache.has(newKey)) {
+        await saveImage(newKey, oldImg.dataUrl);
+      }
+      await deleteImage(oldKey);
+    }
+
+    const oldAud = audioCache.get(oldKey);
+    if (oldAud && oldAud.blob) {
+      if (!audioCache.has(newKey)) {
+        await saveAudio(newKey, oldAud.blob, oldAud.durationMs || 0);
+      }
+      await deleteAudio(oldKey);
+    }
+
+    if (global.KlidnaStorage) {
+      const st = global.KlidnaStorage.getState();
+      if (st && st.aac && typeof st.aac === 'object') {
+        let touched = false;
+        if (st.aac.cardModes && oldKey in st.aac.cardModes) {
+          if (!(newKey in st.aac.cardModes)) st.aac.cardModes[newKey] = st.aac.cardModes[oldKey];
+          delete st.aac.cardModes[oldKey];
+          touched = true;
+        }
+        if (st.aac.cardUsage && oldKey in st.aac.cardUsage) {
+          if (!(newKey in st.aac.cardUsage)) st.aac.cardUsage[newKey] = st.aac.cardUsage[oldKey];
+          delete st.aac.cardUsage[oldKey];
+          touched = true;
+        }
+        if (st.aac.spokenOverrides && oldKey in st.aac.spokenOverrides) {
+          if (!(newKey in st.aac.spokenOverrides)) st.aac.spokenOverrides[newKey] = st.aac.spokenOverrides[oldKey];
+          delete st.aac.spokenOverrides[oldKey];
+          touched = true;
+        }
+        if (Array.isArray(st.aac.hiddenIds) && st.aac.hiddenIds.includes(oldKey)) {
+          st.aac.hiddenIds = Array.from(new Set(st.aac.hiddenIds.map((k) => (k === oldKey ? newKey : k))));
+          touched = true;
+        }
+        if (touched) global.KlidnaStorage.save();
+      }
+    }
+    return true;
+  }
+
   function stopVoicePlayback() {
     if (activeVoiceAudio) {
       try {
@@ -568,6 +622,124 @@
       return global.KlidnaAudio.speak(fallbackText, speakOpts || { kind: 'word' });
     }
     return false;
+  }
+
+  /* ---------- Export & Import kompletních médií do přenosné zálohy (Etapa 5.27) ---------- */
+
+  function uint8ToBase64(bytes) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    if (typeof btoa === 'function') return btoa(bin);
+    if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('base64');
+    return '';
+  }
+
+  function base64ToUint8(b64) {
+    if (typeof atob === 'function') {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    if (typeof Buffer !== 'undefined') {
+      return new Uint8Array(Buffer.from(b64, 'base64'));
+    }
+    return null;
+  }
+
+  async function blobToDataUrl(blob) {
+    if (!blob) return '';
+    if (typeof blob.arrayBuffer === 'function') {
+      try {
+        const buf = await blob.arrayBuffer();
+        const b64 = uint8ToBase64(new Uint8Array(buf));
+        if (!b64) return '';
+        const mime = /^audio\/(wav|x-wav|webm|ogg|mp4|mpeg)$/i.test(blob.type || '')
+          ? blob.type.toLowerCase()
+          : 'audio/wav';
+        return `data:${mime};base64,${b64}`;
+      } catch (_e) { /* fallback na FileReader */ }
+    }
+    if (typeof FileReader !== 'undefined') {
+      return new Promise((resolve) => {
+        try {
+          const r = new FileReader();
+          r.onload = () => resolve(typeof r.result === 'string' ? r.result : '');
+          r.onerror = () => resolve('');
+          r.readAsDataURL(blob);
+        } catch (_e) {
+          resolve('');
+        }
+      });
+    }
+    return '';
+  }
+
+  function dataUrlToAudioBlob(dataUrl) {
+    if (typeof dataUrl !== 'string') return null;
+    const m = dataUrl.trim().match(/^data:(audio\/(?:wav|x-wav|webm|ogg|mp4|mpeg));base64,([A-Za-z0-9+/=]+)$/i);
+    if (!m) return null;
+    try {
+      const bytes = base64ToUint8(m[2]);
+      if (!bytes || bytes.length === 0) return null;
+      return new Blob([bytes], { type: m[1].toLowerCase() });
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  async function exportAllMedia() {
+    const images = [];
+    imageCache.forEach((entry, key) => {
+      if (entry && typeof entry.dataUrl === 'string' && sanitizeDataUrl(entry.dataUrl)) {
+        images.push({ key, dataUrl: entry.dataUrl });
+      }
+    });
+
+    const audio = [];
+    const audKeys = Array.from(audioCache.keys());
+    for (let i = 0; i < audKeys.length; i++) {
+      const key = audKeys[i];
+      const entry = audioCache.get(key);
+      if (entry && entry.blob) {
+        const dataUrl = await blobToDataUrl(entry.blob);
+        if (dataUrl) {
+          audio.push({ key, dataUrl, durationMs: Number(entry.durationMs) || 0 });
+        }
+      }
+    }
+    return { version: 1, images, audio };
+  }
+
+  async function importAllMedia(bundle) {
+    const res = { imagesImported: 0, audioImported: 0 };
+    if (!bundle || typeof bundle !== 'object') return res;
+
+    if (Array.isArray(bundle.images)) {
+      const list = bundle.images.slice(0, 300);
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item || typeof item.key !== 'string' || typeof item.dataUrl !== 'string') continue;
+        const ok = await saveImage(item.key, item.dataUrl);
+        if (ok) res.imagesImported += 1;
+      }
+    }
+
+    if (Array.isArray(bundle.audio)) {
+      const list = bundle.audio.slice(0, 300);
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item || typeof item.key !== 'string' || typeof item.dataUrl !== 'string') continue;
+        const blob = dataUrlToAudioBlob(item.dataUrl);
+        if (!blob) continue;
+        const ok = await saveAudio(item.key, blob, Number(item.durationMs) || 0);
+        if (ok) res.audioImported += 1;
+      }
+    }
+    return res;
   }
 
   /* ---------- Statistiky a čistý reset ---------- */
@@ -640,9 +812,12 @@
     saveAudio,
     deleteAudio,
     hasAudio,
+    migrateKey,
     playCustomAudioOnly,
     playCardVoice,
     stopVoicePlayback,
+    exportAllMedia,
+    importAllMedia,
     getStats,
     deleteAllMedia,
     onChange

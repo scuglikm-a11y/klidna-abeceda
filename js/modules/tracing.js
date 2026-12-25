@@ -1075,6 +1075,9 @@
       ts.completedCounts[item.id] = lifetimeNext;
       ts.completedIds = Object.keys(ts.completedCounts).filter((id) => ts.completedCounts[id] >= lifetimeTarget);
       global.KlidnaStorage.save();
+      if (typeof global.KlidnaStorage.recordDailyActivity === 'function') {
+        global.KlidnaStorage.recordDailyActivity('tracing', 1);
+      }
 
       if (inRowMode) {
         const doneInRow = rowSlots.filter((s) => s.done).length;

@@ -96,23 +96,27 @@
   }
 
   function updateNudgeContext() {
-    if (!global.KlidnaNudge || typeof global.KlidnaNudge.setContext !== 'function') return;
+    if (!global.KlidnaNudge) return;
     if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() !== 'colorsShapes') return;
     const cs = getCsState();
     if (cs.mode === 'find') {
-      global.KlidnaNudge.setContext({
-        eligible: true,
-        targetSelector: '#cs-find-choices',
-        taskLabel: 'hledání barev a tvarů'
-      });
+      if (typeof global.KlidnaNudge.arm === 'function') {
+        global.KlidnaNudge.arm({
+          module: 'colorsShapes',
+          highlightSelector: '#cs-find-choices',
+          getPrompt: () => 'najdeme správnou barvu nebo tvar?'
+        });
+      }
     } else if (cs.mode === 'trace') {
-      global.KlidnaNudge.setContext({
-        eligible: true,
-        targetSelector: '#cs-trace-canvas',
-        taskLabel: 'obtahování tvaru'
-      });
-    } else {
-      global.KlidnaNudge.setContext({ eligible: false });
+      if (typeof global.KlidnaNudge.arm === 'function') {
+        global.KlidnaNudge.arm({
+          module: 'colorsShapes',
+          highlightSelector: '#cs-trace-canvas',
+          getPrompt: () => 'obtáhneme společně tvar?'
+        });
+      }
+    } else if (typeof global.KlidnaNudge.disarm === 'function') {
+      global.KlidnaNudge.disarm();
     }
   }
 
@@ -410,6 +414,9 @@
     findState.wrongStreak = 0;
     btn.classList.add('is-correct');
     findState.doneCount += 1;
+    if (global.KlidnaStorage && typeof global.KlidnaStorage.recordDailyActivity === 'function') {
+      global.KlidnaStorage.recordDailyActivity('colorsShapes', 1);
+    }
     renderFindStars();
     setFindStatus(`⭐ ${task.praiseText}`, true);
 
@@ -557,6 +564,9 @@
       || ([1, 2, 3, 5].includes(Number(cs.traceTargetStars)) ? Number(cs.traceTargetStars) : 3);
 
     traceGoalDone += 1;
+    if (global.KlidnaStorage && typeof global.KlidnaStorage.recordDailyActivity === 'function') {
+      global.KlidnaStorage.recordDailyActivity('colorsShapes', 1);
+    }
     renderTraceStars();
 
     const statusEl = document.getElementById('cs-trace-status');
@@ -1056,8 +1066,11 @@
         onLeave: () => {
           viewEpoch += 1;
           clearPendingTimer();
+          activeSession = null;
           if (railInstance) railInstance.stopDemo();
-          if (global.KlidnaNudge) global.KlidnaNudge.setContext({ eligible: false });
+          if (global.KlidnaNudge && typeof global.KlidnaNudge.disarm === 'function') {
+            global.KlidnaNudge.disarm();
+          }
         }
       });
     }

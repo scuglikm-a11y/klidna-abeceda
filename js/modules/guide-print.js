@@ -18,10 +18,12 @@
 
   const printOpts = {
     template: 'aac',      // 'aac' | 'letter' | 'schedule' | 'grandma'
-    aacSource: 'start6',  // 'start6' | 'core12' | 'Moje karty' | název složky
+    aacSource: 'start6',  // 'start6' | 'core12' | 'needs' | 'pairs' | 'Moje karty' | název složky
     aacSize: 'lg',        // 'lg' (6×6 cm) | 'md' (4,5×4,5 cm)
     aacRoleColors: true,
     aacCutMarks: true,
+    aacPickerOpen: false,
+    aacSelectedKeys: null,// null = tiskne vše v sadě | Set<string> = jen ručně vybrané karty
     letterId: 'a',
     letterCase: 'both',   // 'both' | 'upper' | 'lower'
     scheduleMode: 'week'  // 'week' | 'mission'
@@ -192,6 +194,9 @@
     if (source === 'core12') {
       return (cat.coreCards || []).slice(0, 12);
     }
+    if (source === 'needs') {
+      return typeof mod.getNeedsCards === 'function' ? mod.getNeedsCards() : (cat.needsCards || []).slice();
+    }
     if (source === 'pairs') {
       const matchable = typeof mod.getMatchableCards === 'function' ? mod.getMatchableCards() : [];
       const out = [];
@@ -217,10 +222,15 @@
 
   function buildAacCardsSheetHtml(opts) {
     const o = Object.assign({}, printOpts, opts || {});
-    const cards = getAacCardsForSource(o.aacSource);
+    const allCards = getAacCardsForSource(o.aacSource);
+    const hasFilter = o.aacSelectedKeys instanceof Set;
+    const cards = hasFilter
+      ? allCards.filter((c) => o.aacSelectedKeys.has(c.key))
+      : allCards;
     const sourceLabels = {
       start6: 'Start balíček (prvních 6 jádrových slov)',
       core12: 'Jádrová komunikace (12 pevných slov)',
+      needs: 'Rychlé potřeby (Záchod, Pauza, Bolí mě)',
       pairs: 'Párovací dvojice (Fotka + Symbol vedle sebe)',
       'Moje karty': 'Moje vlastní karty'
     };
@@ -230,9 +240,11 @@
     const cutCls = o.aacCutMarks ? ' has-cut-marks' : '';
 
     if (cards.length === 0) {
-      const emptyMsg = o.aacSource === 'pairs'
-        ? 'Zatím nemáš vyfocené vlastní věci se symbolem. Vyfoť v CardStudiu aspoň 1 věc (např. hrnek nebo auto) a hned se tu vytvoří dvojice fotka + piktogram.'
-        : 'V této složce zatím nejsou žádné karty. Přidejte vlastní fotku v modulu Slova & AAK nebo zvolte jinou složku.';
+      const emptyMsg = hasFilter && allCards.length > 0
+        ? 'Není vybraná žádná kartička k tisku — zaškrtni aspoň jednu ve výběru karet nahoře.'
+        : (o.aacSource === 'pairs'
+          ? 'Zatím nemáš vyfocené vlastní věci se symbolem. Vyfoť v CardStudiu aspoň 1 věc (např. hrnek nebo auto) a hned se tu vytvoří dvojice fotka + piktogram.'
+          : 'V této složce zatím nejsou žádné karty. Přidejte vlastní fotku v modulu Slova & AAK nebo zvolte jinou složku.');
       return `
         <div class="ps-sheet">
           <div class="ps-sheet-header">
@@ -283,25 +295,23 @@
     `;
   }
 
-  /* Převod přesných normalizovaných tahů (0..100) z data-tahy.js na ostré SVG k obtahování pastelkou */
-  function buildLetterSvgFromStrokes(charStr, opts) {
+  /* Převod přesných normalizovaných tahů (0..100) na ostré SVG k obtahování pastelkou (písmena, číslice 0–9 i tvary) */
+  function buildStrokesSvg(strokes, opts) {
     const o = opts || {};
-    const api = global.LETTER_STROKES_API;
-    const strokes = (api && typeof api.getNormalizedStrokes === 'function')
-      ? api.getNormalizedStrokes(charStr)
-      : [];
-
+    const list = Array.isArray(strokes) ? strokes : [];
     const strokeW = o.isHero ? 7.5 : 6.2;
     const dashAttr = o.dashed ? ' stroke-dasharray="4.5 4"' : '';
     const strokeCol = o.isHero ? '#aebec7' : '#c6d3da';
 
-    const guidesHtml = `
+    const guidesHtml = o.showGuides === false
+      ? ''
+      : `
       <line x1="6" y1="20" x2="94" y2="20" stroke="#dce5ea" stroke-width="0.9" stroke-dasharray="2.5 2.5"/>
       <line x1="6" y1="48" x2="94" y2="48" stroke="#dce5ea" stroke-width="0.9" stroke-dasharray="2.5 2.5"/>
       <line x1="6" y1="82" x2="94" y2="82" stroke="#b5c6cf" stroke-width="1.2"/>
     `;
 
-    const pathsHtml = strokes.map((pts, idx) => {
+    const pathsHtml = list.map((pts, idx) => {
       if (!Array.isArray(pts) || pts.length === 0) return '';
       if (pts.isDot || pts.length === 1) {
         const [cx, cy] = pts[0];
@@ -309,7 +319,6 @@
       }
       const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
       let out = `<path d="${d}" fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" stroke-linecap="round" stroke-linejoin="round"${dashAttr}/>`;
-      // Pro hlavní vzor přidáme jemný tenký středový vodič a zelený bod startu tahu
       if (o.showStartDots) {
         const [sx, sy] = pts[0];
         out += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${o.isHero ? '4.2' : '3.2'}" fill="#4f8058"/>`;
@@ -321,6 +330,149 @@
     }).join('');
 
     return `<svg viewBox="0 0 100 100" aria-hidden="true">${guidesHtml}${pathsHtml}</svg>`;
+  }
+
+  function buildLetterSvgFromStrokes(charStr, opts) {
+    const api = global.LETTER_STROKES_API;
+    const strokes = (api && typeof api.getNormalizedStrokes === 'function')
+      ? api.getNormalizedStrokes(charStr)
+      : [];
+    return buildStrokesSvg(strokes, opts);
+  }
+
+  function buildDigitDotsSvg(num) {
+    const n = Math.max(0, Math.min(9, Number(num) || 0));
+    if (n === 0) {
+      return '<svg viewBox="0 0 80 80" width="68" height="68" aria-hidden="true">'
+        + '<rect x="10" y="16" width="60" height="48" rx="12" fill="#f5f8fa" stroke="#b9c8d1" stroke-width="2.2" stroke-dasharray="4 3"/>'
+        + '<text x="40" y="45" text-anchor="middle" font-size="14" font-weight="700" fill="#6f8592">nic</text></svg>';
+    }
+    const cols = n <= 5 ? n : 5;
+    const rows = n <= 5 ? 1 : 2;
+    const dots = [];
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / 5);
+      const c = i % 5;
+      const inThisRow = r === 0 ? Math.min(5, n) : (n - 5);
+      const stepX = 14;
+      const startX = 40 - ((inThisRow - 1) * stepX) / 2;
+      const cy = rows === 1 ? 40 : (r === 0 ? 30 : 50);
+      const cx = startX + c * stepX;
+      const fill = i < 5 ? '#5a8ea8' : '#c9884c';
+      dots.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.2" fill="${fill}" stroke="#2c3e44" stroke-width="1.6"/>`);
+    }
+    return `<svg viewBox="0 0 80 80" width="68" height="68" aria-hidden="true"><rect x="4" y="10" width="72" height="60" rx="12" fill="#f7fafc" stroke="#c5d4dc" stroke-width="1.8"/>${dots.join('')}</svg>`;
+  }
+
+  function buildDigitWorksheetHtml(digitItem) {
+    const numVal = Number(digitItem.upper);
+    const heroPicHtml = buildDigitDotsSvg(numVal);
+    const rowsHtml = [0, 1, 2].map((rIdx) => {
+      const cells = [];
+      for (let i = 0; i < 5; i++) {
+        const svg = buildLetterSvgFromStrokes(digitItem.upper, {
+          isHero: false,
+          dashed: i >= 1,
+          showStartDots: i <= 1
+        });
+        cells.push(`<div class="ps-letter-cell">${svg}</div>`);
+      }
+      return `<div class="ps-letter-practice-row" data-row="${rIdx}">${cells.join('')}</div>`;
+    }).join('');
+
+    return `
+      <div class="ps-sheet">
+        <div class="ps-sheet-header">
+          <div>
+            <h3 class="ps-sheet-title">Pracovní list: číslice ${esc(digitItem.upper)} (${esc(digitItem.word)})</h3>
+            <p class="ps-sheet-sub">Stejný školní tvar jako v aplikaci — spočítej tečky, začni u zelené tečky a obtáhni</p>
+          </div>
+          <span class="ps-sheet-badge">A4 · Číslice 0–9</span>
+        </div>
+
+        <div class="ps-letter-hero">
+          <div class="ps-letter-hero-pic">${heroPicHtml}</div>
+          <div>
+            <div class="ps-letter-hero-big">${esc(digitItem.upper)}</div>
+            <div class="ps-letter-hero-word"><strong>${esc(digitItem.word)}</strong></div>
+          </div>
+        </div>
+
+        <div class="ps-letter-big-row">
+          <div class="ps-letter-big-box">
+            <div class="ps-letter-big-caption">Velký vzor „${esc(digitItem.upper)}“ — obtáhni podle čísel</div>
+            ${buildLetterSvgFromStrokes(digitItem.upper, { isHero: true, dashed: false, showStartDots: true })}
+          </div>
+          <div class="ps-letter-big-box">
+            <div class="ps-letter-big-caption">Zkus znovu pastelkou</div>
+            ${buildLetterSvgFromStrokes(digitItem.upper, { isHero: true, dashed: true, showStartDots: true })}
+          </div>
+        </div>
+
+        <div class="ps-letter-rows">${rowsHtml}</div>
+
+        <div class="ps-sheet-footer">Klidná slova a abeceda v2 · Bez stresu a bez červených škrtů — každý pokus se počítá.</div>
+      </div>
+    `;
+  }
+
+  function buildShapeWorksheetHtml(shapeItem) {
+    const csData = global.COLORS_SHAPES_DATA;
+    const strokes = (csData && typeof csData.getShapeNormalizedStrokes === 'function')
+      ? csData.getShapeNormalizedStrokes(shapeItem.id)
+      : [];
+    const heroPicHtml = (csData && typeof csData.renderShapeSvg === 'function')
+      ? csData.renderShapeSvg(shapeItem.id, '#6d98b5', '#2c3e44')
+      : '';
+
+    const rowsHtml = [0, 1, 2].map((rIdx) => {
+      const cells = [];
+      for (let i = 0; i < 4; i++) {
+        const svg = buildStrokesSvg(strokes, {
+          isHero: false,
+          dashed: i >= 1,
+          showStartDots: i <= 1,
+          showGuides: false
+        });
+        cells.push(`<div class="ps-letter-cell">${svg}</div>`);
+      }
+      return `<div class="ps-letter-practice-row" data-row="${rIdx}" style="grid-template-columns: repeat(4, minmax(0, 1fr));">${cells.join('')}</div>`;
+    }).join('');
+
+    return `
+      <div class="ps-sheet">
+        <div class="ps-sheet-header">
+          <div>
+            <h3 class="ps-sheet-title">Pracovní list: tvar ${esc(shapeItem.name)}</h3>
+            <p class="ps-sheet-sub">Stejná dráha jako na tabletu — začni u zelené tečky a klidně obtahuj pastelkou</p>
+          </div>
+          <span class="ps-sheet-badge">A4 · Tvary</span>
+        </div>
+
+        <div class="ps-letter-hero">
+          <div class="ps-letter-hero-pic">${heroPicHtml}</div>
+          <div>
+            <div class="ps-letter-hero-big">${esc(shapeItem.name)}</div>
+            <div class="ps-letter-hero-word">Zkus tvar po obtáhnutí i vybarvit oblíbenou barvou</div>
+          </div>
+        </div>
+
+        <div class="ps-letter-big-row">
+          <div class="ps-letter-big-box">
+            <div class="ps-letter-big-caption">Velký ${esc(shapeItem.name.toLowerCase())} — obtáhni podle startu</div>
+            ${buildStrokesSvg(strokes, { isHero: true, dashed: false, showStartDots: true, showGuides: false })}
+          </div>
+          <div class="ps-letter-big-box">
+            <div class="ps-letter-big-caption">Zkus ještě jednou přerušovaně</div>
+            ${buildStrokesSvg(strokes, { isHero: true, dashed: true, showStartDots: true, showGuides: false })}
+          </div>
+        </div>
+
+        <div class="ps-letter-rows">${rowsHtml}</div>
+
+        <div class="ps-sheet-footer">Klidná slova a abeceda v2 · Grafomotorika v klidu a bez spěchu.</div>
+      </div>
+    `;
   }
 
   function highlightLetterInWord(word, letterChar) {
@@ -452,6 +604,19 @@
     const o = Object.assign({}, printOpts, opts || {});
     if (o.letterId === '__child_name__') {
       return buildChildNameWorksheetHtml(o);
+    }
+    if (String(o.letterId || '').startsWith('num-')) {
+      const digits = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
+      const dItem = digits.find((d) => d.id === o.letterId);
+      if (dItem) return buildDigitWorksheetHtml(dItem);
+    }
+    if (String(o.letterId || '').startsWith('shape:')) {
+      const sId = String(o.letterId).slice(6);
+      const shapes = (global.COLORS_SHAPES_DATA && Array.isArray(global.COLORS_SHAPES_DATA.TRACEABLE_SHAPES))
+        ? global.COLORS_SHAPES_DATA.TRACEABLE_SHAPES
+        : [];
+      const sItem = shapes.find((s) => s.id === sId);
+      if (sItem) return buildShapeWorksheetHtml(sItem);
     }
     const alpha = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
     const item = alpha.find((x) => x.id === o.letterId) || alpha[0];
@@ -666,19 +831,83 @@
     const sel = document.getElementById('print-letter-select');
     if (!sel) return;
     const alpha = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
+    const digits = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
+    const shapes = (global.COLORS_SHAPES_DATA && Array.isArray(global.COLORS_SHAPES_DATA.TRACEABLE_SHAPES))
+      ? global.COLORS_SHAPES_DATA.TRACEABLE_SHAPES
+      : [];
     const ln = (global.KlidnaStorage && typeof global.KlidnaStorage.getChildLearningName === 'function')
       ? global.KlidnaStorage.getChildLearningName()
       : null;
     const childOpt = ln
-      ? `<option value="__child_name__">Moje jméno — ${esc(ln.formatted)}</option>`
+      ? `<optgroup label="Osobní"><option value="__child_name__">Moje jméno — ${esc(ln.formatted)}</option></optgroup>`
       : '';
     if (!ln && printOpts.letterId === '__child_name__') {
       printOpts.letterId = (alpha[0] && alpha[0].id) || 'a';
     }
-    sel.innerHTML = childOpt + alpha.map((it) => (
+    const alphaOpts = `<optgroup label="Abeceda (A–Ž)">${alpha.map((it) => (
       `<option value="${esc(it.id)}">${esc(it.upper)} ${esc(it.lower)} — ${esc(it.word)}</option>`
-    )).join('');
+    )).join('')}</optgroup>`;
+    const digitOpts = digits.length > 0
+      ? `<optgroup label="Číslice (0–9)">${digits.map((d) => (
+          `<option value="${esc(d.id)}">Číslice ${esc(d.upper)} — ${esc(d.word)}</option>`
+        )).join('')}</optgroup>`
+      : '';
+    const shapeOpts = shapes.length > 0
+      ? `<optgroup label="Tvary k obtahování">${shapes.map((s) => (
+          `<option value="shape:${esc(s.id)}">Tvar: ${esc(s.name)}</option>`
+        )).join('')}</optgroup>`
+      : '';
+    sel.innerHTML = childOpt + alphaOpts + digitOpts + shapeOpts;
     sel.value = printOpts.letterId;
+  }
+
+  function getUniqueCardsForPicker() {
+    const raw = getAacCardsForSource(printOpts.aacSource);
+    const seen = new Set();
+    const out = [];
+    raw.forEach((c) => {
+      if (!c || !c.key || seen.has(c.key)) return;
+      seen.add(c.key);
+      out.push(c);
+    });
+    return out;
+  }
+
+  function renderAacPickerUi() {
+    const wrap = document.getElementById('print-aac-picker-wrap');
+    const toggleBtn = document.getElementById('btn-print-aac-pick-toggle');
+    const countEl = document.getElementById('print-aac-picker-count');
+    const listEl = document.getElementById('print-aac-picker-list');
+    if (!wrap || !listEl) return;
+
+    const showWrap = printOpts.template === 'aac' && printOpts.aacPickerOpen;
+    wrap.classList.toggle('hidden', !showWrap);
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', showWrap ? 'true' : 'false');
+    if (!showWrap) return;
+
+    const unique = getUniqueCardsForPicker();
+    const selectedSet = printOpts.aacSelectedKeys instanceof Set
+      ? printOpts.aacSelectedKeys
+      : new Set(unique.map((c) => c.key));
+
+    const selectedCount = unique.filter((c) => selectedSet.has(c.key)).length;
+    if (countEl) {
+      countEl.textContent = `Vybráno ${selectedCount} z ${unique.length} karet`;
+    }
+    if (unique.length === 0) {
+      listEl.innerHTML = '<span style="font-size:0.85rem;color:var(--text-muted);">V této sadě zatím nejsou žádné karty.</span>';
+      return;
+    }
+
+    listEl.innerHTML = unique.map((c) => {
+      const checked = selectedSet.has(c.key);
+      const hasPhoto = Boolean(global.KlidnaMedia && global.KlidnaMedia.hasImage(c.key));
+      return `
+        <button type="button" class="print-aac-pick-chip${checked ? ' is-picked' : ''}" data-print-pick-key="${esc(c.key)}" aria-pressed="${checked ? 'true' : 'false'}">
+          <span>${esc(c.slovo)}</span>${hasPhoto ? '<span class="print-aac-pick-dot" title="Má vlastní fotku" aria-hidden="true"></span>' : ''}
+        </button>
+      `;
+    }).join('');
   }
 
   function renderPrintStudio() {
@@ -705,8 +934,13 @@
     const chkCuts = document.getElementById('chk-print-cut-marks');
     if (chkCuts) chkCuts.checked = Boolean(printOpts.aacCutMarks);
 
+    renderAacPickerUi();
+
     const letSel = document.getElementById('print-letter-select');
     if (letSel) letSel.value = printOpts.letterId;
+    const caseSeg = document.getElementById('seg-print-letter-case');
+    const isDigitOrShape = String(printOpts.letterId || '').startsWith('num-') || String(printOpts.letterId || '').startsWith('shape:');
+    if (caseSeg) caseSeg.classList.toggle('hidden', isDigitOrShape);
     document.querySelectorAll('#seg-print-letter-case [data-letter-case]').forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.letterCase === printOpts.letterCase ? 'true' : 'false');
     });
@@ -844,6 +1078,59 @@
     if (aacSrcSel) {
       aacSrcSel.addEventListener('change', () => {
         printOpts.aacSource = aacSrcSel.value;
+        printOpts.aacSelectedKeys = null;
+        renderPrintStudio();
+      });
+    }
+
+    const pickToggle = document.getElementById('btn-print-aac-pick-toggle');
+    if (pickToggle) {
+      pickToggle.addEventListener('click', () => {
+        printOpts.aacPickerOpen = !printOpts.aacPickerOpen;
+        renderPrintStudio();
+      });
+    }
+
+    const pickAll = document.getElementById('btn-print-aac-pick-all');
+    if (pickAll) {
+      pickAll.addEventListener('click', () => {
+        printOpts.aacSelectedKeys = null;
+        renderPrintStudio();
+      });
+    }
+
+    const pickNone = document.getElementById('btn-print-aac-pick-none');
+    if (pickNone) {
+      pickNone.addEventListener('click', () => {
+        printOpts.aacSelectedKeys = new Set();
+        renderPrintStudio();
+      });
+    }
+
+    const pickPhotos = document.getElementById('btn-print-aac-pick-photos');
+    if (pickPhotos) {
+      pickPhotos.addEventListener('click', () => {
+        const unique = getUniqueCardsForPicker();
+        const photoKeys = unique
+          .filter((c) => global.KlidnaMedia && global.KlidnaMedia.hasImage(c.key))
+          .map((c) => c.key);
+        printOpts.aacSelectedKeys = new Set(photoKeys);
+        renderPrintStudio();
+      });
+    }
+
+    const pickList = document.getElementById('print-aac-picker-list');
+    if (pickList) {
+      pickList.addEventListener('click', (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-print-pick-key]') : null;
+        if (!btn) return;
+        const key = btn.dataset.printPickKey;
+        const unique = getUniqueCardsForPicker();
+        if (!(printOpts.aacSelectedKeys instanceof Set)) {
+          printOpts.aacSelectedKeys = new Set(unique.map((c) => c.key));
+        }
+        if (printOpts.aacSelectedKeys.has(key)) printOpts.aacSelectedKeys.delete(key);
+        else printOpts.aacSelectedKeys.add(key);
         renderPrintStudio();
       });
     }

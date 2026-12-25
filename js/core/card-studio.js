@@ -30,11 +30,22 @@
     'Hračky',
     'Doma',
     'Zvířata',
-    'Lidé a pocity'
+    'Lidé a pocity',
+    'Kde a jaký',
+    'Čas'
   ];
+
+  const SYMBOL_GROUPS = ['Vše', 'Jádro', 'Jídlo', 'Hračky', 'Doma', 'Lidé a pocity', 'Zvířata', 'Kde a jaký', 'Čas'];
 
   let modalEl = null;
   let session = null;
+  let selectedSymbolKey = '';
+  let symbolPickerOpen = false;
+  let symbolPickerGroup = 'Vše';
+  let symbolPickerQuery = '';
+  let symbolSearchTimer = null;
+  let deleteArmed = false;
+  let deleteArmTimer = null;
 
   // Stav rozpracované fotky v ořezovém plátně
   let cropImg = null;
@@ -95,6 +106,14 @@
             </label>
           </div>
 
+          <!-- Volitelný odlišný mluvený text karty (např. karta „Pauza“ → řekne „Potřebuji pauzu“) -->
+          <div class="cs-spoken-row" id="cs-spoken-row">
+            <label class="cs-field">
+              <span class="cs-label">Co má karta říct nahlas (nepovinné — když necháš prázdné, čte se slovo na kartě)</span>
+              <input type="text" id="cs-input-spoken" class="input-text" maxlength="80" placeholder="Např. Potřebuji pauzu, Chci pít vodu…" autocomplete="off">
+            </label>
+          </div>
+
           <!-- Hlavní dvousloupcový blok: Náhled ořezu vlevo + Ovládání vpravo -->
           <div class="cs-editor-grid">
             <div class="cs-preview-col">
@@ -112,11 +131,22 @@
                 <div class="cs-btn-row">
                   <button type="button" class="btn btn-sm btn-primary" id="cs-btn-camera">${ico('camera')}<span class="ui-btn-lbl">Vyfotit</span></button>
                   <button type="button" class="btn btn-sm" id="cs-btn-gallery">${ico('folder')}<span class="ui-btn-lbl">Z galerie</span></button>
+                  <button type="button" class="btn btn-sm btn-sage hidden" id="cs-btn-pick-symbol" aria-expanded="false">${ico('palette')}<span class="ui-btn-lbl">Vybrat symbol</span></button>
                   <button type="button" class="btn btn-sm" id="cs-btn-brighten" aria-pressed="false">${ico('sun')}<span class="ui-btn-lbl">Zesvětlit</span></button>
                   <button type="button" class="btn btn-sm" id="cs-btn-reset-img">${ico('reset')}<span class="ui-btn-lbl">Původní</span></button>
                 </div>
                 <input type="file" id="cs-file-camera" accept="image/*" capture="environment" class="hidden">
                 <input type="file" id="cs-file-gallery" accept="image/*" class="hidden">
+
+                <!-- Galerie 160+ autorských SVG piktogramů pro vlastní karty -->
+                <div class="cs-symbol-picker hidden" id="cs-symbol-picker">
+                  <div class="cs-symbol-top">
+                    <input type="search" id="cs-symbol-search" class="input-text input-compact" placeholder="Hledat piktogram (např. auto, jablko, pauza)…" autocomplete="off" aria-label="Hledat piktogram">
+                    <button type="button" class="btn btn-sm" id="cs-symbol-clear" title="Zrušit vybraný piktogram">Bez symbolu</button>
+                  </div>
+                  <div class="cs-symbol-cats" id="cs-symbol-cats" role="tablist" aria-label="Kategorie symbolů"></div>
+                  <div class="cs-symbol-grid" id="cs-symbol-grid" aria-label="Výběr piktogramu"></div>
+                </div>
 
                 <div class="cs-zoom-row hidden" id="cs-zoom-row">
                   <span class="cs-label" style="margin:0;">Přiblížení:</span>
@@ -167,11 +197,101 @@
   function populateSelects() {
     const catSel = document.getElementById('cs-select-cat');
     const roleSel = document.getElementById('cs-select-role');
-    if (catSel && catSel.options.length === 0) {
+    if (catSel && catSel.options.length !== CATEGORY_OPTIONS.length) {
       catSel.innerHTML = CATEGORY_OPTIONS.map((c) => `<option value="${c}">${c}</option>`).join('');
     }
     if (roleSel && roleSel.options.length === 0) {
       roleSel.innerHTML = ROLE_OPTIONS.map((r) => `<option value="${r.key}">${r.label}</option>`).join('');
+    }
+  }
+
+  /* ---------- Galerie 160+ autorských SVG piktogramů ---------- */
+
+  function getAvailableSymbols() {
+    if (global.KlidnaWordsAacModule && typeof global.KlidnaWordsAacModule.getSymbolCatalog === 'function') {
+      return global.KlidnaWordsAacModule.getSymbolCatalog();
+    }
+    return [];
+  }
+
+  function normSearchText(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function renderSymbolPicker() {
+    const wrap = document.getElementById('cs-symbol-picker');
+    const catsEl = document.getElementById('cs-symbol-cats');
+    const gridEl = document.getElementById('cs-symbol-grid');
+    const toggleBtn = document.getElementById('cs-btn-pick-symbol');
+    if (!wrap || !catsEl || !gridEl) return;
+
+    wrap.classList.toggle('hidden', !symbolPickerOpen);
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', symbolPickerOpen ? 'true' : 'false');
+    if (!symbolPickerOpen) return;
+
+    const esc = (v) => (global.KlidnaI18n ? global.KlidnaI18n.escapeHtml(v) : String(v || ''));
+    catsEl.innerHTML = SYMBOL_GROUPS.map((g) => (
+      `<button type="button" class="cs-symbol-cat-btn${g === symbolPickerGroup ? ' is-active' : ''}" data-cs-sym-cat="${esc(g)}">${esc(g)}</button>`
+    )).join('');
+
+    const all = getAvailableSymbols();
+    const q = normSearchText(symbolPickerQuery);
+    const filtered = all.filter((item) => {
+      if (symbolPickerGroup !== 'Vše' && item.group !== symbolPickerGroup) return false;
+      if (q && !normSearchText(item.slovo).includes(q)) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      gridEl.innerHTML = '<div class="cs-symbol-empty">Žádný piktogram neodpovídá hledání.</div>';
+      return;
+    }
+
+    gridEl.innerHTML = filtered.map((item) => (
+      `<button type="button" class="cs-symbol-item${item.key === selectedSymbolKey ? ' is-selected' : ''}" data-cs-sym-key="${esc(item.key)}" title="${esc(item.slovo)}">`
+      + `<span class="cs-symbol-item-svg" aria-hidden="true">${item.svg}</span>`
+      + `<span class="cs-symbol-item-lbl">${esc(item.slovo)}</span>`
+      + `</button>`
+    )).join('');
+  }
+
+  function applyChosenSymbol(symKey) {
+    const all = getAvailableSymbols();
+    const hit = symKey ? all.find((x) => x.key === symKey) : null;
+    selectedSymbolKey = hit ? hit.key : '';
+    if (session) {
+      session.fallbackSvg = hit ? hit.svg : '';
+    }
+    const fallbackEl = document.getElementById('cs-svg-fallback');
+    if (fallbackEl) {
+      const camIco = global.KlidnaIcons ? global.KlidnaIcons.svg('camera') : '';
+      fallbackEl.innerHTML = (session && session.fallbackSvg) || `<span class="cs-empty-pic">${camIco}</span>`;
+    }
+    syncModeButtons();
+    drawCropCanvas();
+    renderSymbolPicker();
+    if (hit) {
+      setStatusMsg(`Vybrán piktogram „${hit.slovo}“ — funguje samostatně i v Můstku s fotkou.`);
+    } else {
+      setStatusMsg('Piktogram zrušen (použije se jen fotka nebo počáteční písmeno).');
+    }
+  }
+
+  function resetDeleteArm() {
+    deleteArmed = false;
+    if (deleteArmTimer) {
+      clearTimeout(deleteArmTimer);
+      deleteArmTimer = null;
+    }
+    const btnDel = document.getElementById('cs-btn-delete-card');
+    if (btnDel) {
+      btnDel.classList.remove('is-delete-armed');
+      if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnDel, 'trash', 'Smazat kartu');
+      else btnDel.textContent = 'Smazat kartu';
     }
   }
 
@@ -484,12 +604,15 @@
       global.KlidnaMedia.playCustomAudioOnly(session.key);
       return;
     }
+    const spokenInp = document.getElementById('cs-input-spoken');
     const wordInp = document.getElementById('cs-input-word');
-    const txt = (session && (session.isNew || session.isCustom) && wordInp && wordInp.value.trim())
-      ? wordInp.value.trim()
-      : (session ? session.word : '');
+    const customSpoken = spokenInp ? spokenInp.value.trim() : '';
+    const txt = customSpoken
+      || ((session && (session.isNew || session.isCustom) && wordInp && wordInp.value.trim())
+        ? wordInp.value.trim()
+        : (session ? session.word : ''));
     if (txt && global.KlidnaAudio) {
-      global.KlidnaAudio.speak(txt, { kind: 'word' });
+      global.KlidnaAudio.speak(txt, { kind: customSpoken ? 'phrase' : 'word' });
     }
   }
 
@@ -563,6 +686,49 @@
       });
     }
 
+    const btnPickSym = document.getElementById('cs-btn-pick-symbol');
+    if (btnPickSym) {
+      btnPickSym.addEventListener('click', () => {
+        symbolPickerOpen = !symbolPickerOpen;
+        renderSymbolPicker();
+      });
+    }
+
+    const symSearch = document.getElementById('cs-symbol-search');
+    if (symSearch) {
+      symSearch.addEventListener('input', () => {
+        if (symbolSearchTimer) clearTimeout(symbolSearchTimer);
+        symbolSearchTimer = setTimeout(() => {
+          symbolPickerQuery = symSearch.value || '';
+          renderSymbolPicker();
+        }, 100);
+      });
+    }
+
+    const symClear = document.getElementById('cs-symbol-clear');
+    if (symClear) {
+      symClear.addEventListener('click', () => applyChosenSymbol(''));
+    }
+
+    const symCats = document.getElementById('cs-symbol-cats');
+    if (symCats) {
+      symCats.addEventListener('click', (ev) => {
+        const b = ev.target && ev.target.closest ? ev.target.closest('[data-cs-sym-cat]') : null;
+        if (!b) return;
+        symbolPickerGroup = b.dataset.csSymCat || 'Vše';
+        renderSymbolPicker();
+      });
+    }
+
+    const symGrid = document.getElementById('cs-symbol-grid');
+    if (symGrid) {
+      symGrid.addEventListener('click', (ev) => {
+        const b = ev.target && ev.target.closest ? ev.target.closest('[data-cs-sym-key]') : null;
+        if (!b) return;
+        applyChosenSymbol(b.dataset.csSymKey || '');
+      });
+    }
+
     const btnBrighten = document.getElementById('cs-btn-brighten');
     if (btnBrighten) {
       btnBrighten.addEventListener('click', () => {
@@ -622,8 +788,28 @@
     if (btnDel) {
       btnDel.addEventListener('click', async () => {
         if (!session || !session.isCustom || !session.customId) return;
+        // 2klik pojistka proti nechtěnému smazání vlastní karty i s fotkou a hlasem
+        if (!deleteArmed) {
+          deleteArmed = true;
+          btnDel.classList.add('is-delete-armed');
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnDel, 'warn', 'Opravdu smazat?');
+          else btnDel.textContent = 'Opravdu smazat?';
+          setStatusMsg('Klikni ještě jednou pro trvalé smazání karty.');
+          if (deleteArmTimer) clearTimeout(deleteArmTimer);
+          deleteArmTimer = setTimeout(() => resetDeleteArm(), 3500);
+          return;
+        }
+        resetDeleteArm();
         const st = global.KlidnaStorage.getState();
         st.customWords = (st.customWords || []).filter((w) => w.id !== session.customId);
+        if (session.key && st.aac) {
+          if (st.aac.spokenOverrides && session.key in st.aac.spokenOverrides) {
+            delete st.aac.spokenOverrides[session.key];
+          }
+          if (Array.isArray(st.aac.hiddenIds)) {
+            st.aac.hiddenIds = st.aac.hiddenIds.filter((k) => k !== session.key);
+          }
+        }
         global.KlidnaStorage.save();
         if (session.key) {
           await global.KlidnaMedia.deleteImage(session.key);
@@ -650,6 +836,8 @@
     session = {
       key,
       word: wordText,
+      spokenText: String(o.spokenText || '').trim(),
+      symbolKey: String(o.symbolKey || '').trim(),
       fallbackSvg: o.fallbackSvg || '',
       aacRole: o.aacRole || 'noun',
       category: o.category || 'Moje karty',
@@ -661,6 +849,13 @@
     };
 
     // Reset dočasného stavu
+    resetDeleteArm();
+    selectedSymbolKey = session.symbolKey;
+    symbolPickerOpen = false;
+    symbolPickerGroup = 'Vše';
+    symbolPickerQuery = '';
+    const symSearchEl = document.getElementById('cs-symbol-search');
+    if (symSearchEl) symSearchEl.value = '';
     cropImg = null;
     cropZoom = 1;
     cropOffX = 0;
@@ -690,11 +885,19 @@
     if (metaRow) metaRow.classList.toggle('hidden', !showMeta);
 
     const wordInp = document.getElementById('cs-input-word');
+    const spokenInp = document.getElementById('cs-input-spoken');
+    const spokenRow = document.getElementById('cs-spoken-row');
     const catSel = document.getElementById('cs-select-cat');
     const roleSel = document.getElementById('cs-select-role');
     if (wordInp) wordInp.value = session.word;
+    if (spokenRow) spokenRow.classList.toggle('hidden', session.hideVoice);
+    if (spokenInp) spokenInp.value = session.spokenText || '';
     if (catSel) catSel.value = CATEGORY_OPTIONS.includes(session.category) ? session.category : 'Moje karty';
     if (roleSel) roleSel.value = ROLE_OPTIONS.some((r) => r.key === session.aacRole) ? session.aacRole : 'noun';
+
+    const btnPickSym = document.getElementById('cs-btn-pick-symbol');
+    if (btnPickSym) btnPickSym.classList.toggle('hidden', !showMeta);
+    renderSymbolPicker();
 
     const voiceSec = document.getElementById('cs-voice-section');
     if (voiceSec) voiceSec.classList.toggle('hidden', session.hideVoice);
@@ -743,10 +946,13 @@
     if (!session) return;
     stopRecordingPipeline();
 
+    const oldKey = session.key;
     let finalWord = session.word;
     let finalKey = session.key;
     let finalCategory = session.category;
     let finalRole = session.aacRole;
+    const spokenInp = document.getElementById('cs-input-spoken');
+    const finalSpoken = (!session.hideVoice && spokenInp) ? spokenInp.value.trim().slice(0, 80) : '';
 
     if (session.isNew || session.isCustom) {
       const wordInp = document.getElementById('cs-input-word');
@@ -762,6 +968,11 @@
       finalRole = roleSel ? roleSel.value : 'noun';
       finalKey = global.KlidnaMedia.makeWordKey(finalWord);
 
+      // Při přejmenování vlastní karty čistě přemigrujeme fotku, hlas i metadata na nový klíč (0 sirotků v IDB)
+      if (!session.isNew && oldKey && finalKey && oldKey !== finalKey && typeof global.KlidnaMedia.migrateKey === 'function') {
+        await global.KlidnaMedia.migrateKey(oldKey, finalKey);
+      }
+
       const st = global.KlidnaStorage.getState();
       if (!Array.isArray(st.customWords)) st.customWords = [];
       if (session.isNew) {
@@ -771,7 +982,9 @@
           slovo: finalWord,
           kategorie: finalCategory,
           aacRole: finalRole,
-          mediaKey: finalKey
+          mediaKey: finalKey,
+          spokenText: finalSpoken,
+          symbolKey: selectedSymbolKey
         });
       } else {
         const existing = st.customWords.find((w) => w.id === session.customId);
@@ -780,6 +993,8 @@
           existing.kategorie = finalCategory;
           existing.aacRole = finalRole;
           existing.mediaKey = finalKey;
+          existing.spokenText = finalSpoken;
+          existing.symbolKey = selectedSymbolKey;
         }
       }
       global.KlidnaStorage.save();
@@ -788,6 +1003,19 @@
     if (!finalKey) {
       close();
       return;
+    }
+
+    // 0. Uložení volitelného mluveného textu (funguje pro vlastní i vestavěné karty!)
+    if (!session.hideVoice && global.KlidnaStorage) {
+      const st = global.KlidnaStorage.getState();
+      if (!st.aac || typeof st.aac !== 'object') st.aac = {};
+      if (!st.aac.spokenOverrides || typeof st.aac.spokenOverrides !== 'object') st.aac.spokenOverrides = {};
+      if (finalSpoken) {
+        st.aac.spokenOverrides[finalKey] = finalSpoken;
+      } else if (finalKey in st.aac.spokenOverrides) {
+        delete st.aac.spokenOverrides[finalKey];
+      }
+      global.KlidnaStorage.save();
     }
 
     // 1. Uložení nebo smazání fotky
@@ -817,6 +1045,8 @@
       saved: true,
       key: finalKey,
       word: finalWord,
+      spokenText: finalSpoken,
+      symbolKey: selectedSymbolKey,
       category: finalCategory,
       aacRole: finalRole
     };
@@ -826,6 +1056,12 @@
 
   function close() {
     stopRecordingPipeline();
+    resetDeleteArm();
+    if (symbolSearchTimer) {
+      clearTimeout(symbolSearchTimer);
+      symbolSearchTimer = null;
+    }
+    symbolPickerOpen = false;
     if (pendingAudioUrl) {
       try { URL.revokeObjectURL(pendingAudioUrl); } catch (err) { /* ignore */ }
       pendingAudioUrl = '';

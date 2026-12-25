@@ -53,12 +53,108 @@
   const CARDS_BY_ID = Object.create(null);
   CARDS.forEach((c) => { CARDS_BY_ID[c.id] = c; });
 
+  let welcomeProfile = 'beginner'; // 'beginner' | 'classic'
+
   function getOrderedCards(st) {
     const rawOrder = st && Array.isArray(st.moduleOrder) ? st.moduleOrder : null;
     const order = (global.KlidnaStorage && typeof global.KlidnaStorage.sanitizeModuleOrder === 'function')
       ? global.KlidnaStorage.sanitizeModuleOrder(rawOrder)
       : CARDS.map((c) => c.id);
     return order.map((id) => CARDS_BY_ID[id]).filter(Boolean);
+  }
+
+  function renderWelcomeCard() {
+    const cardEl = document.getElementById('home-welcome-card');
+    if (!cardEl) return;
+    const st = global.KlidnaStorage.getState();
+    const show = st.onboardingDone !== true;
+    cardEl.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    const { escapeHtml } = global.KlidnaI18n;
+    const ic = global.KlidnaIcons;
+    const ico = (n) => (ic && typeof ic.svg === 'function' ? ic.svg(n) : '');
+    const curName = String(st.childName || '').trim();
+    const suggested = (global.KlidnaStorage && typeof global.KlidnaStorage.suggestNameSyllables === 'function')
+      ? global.KlidnaStorage.suggestNameSyllables(curName)
+      : '';
+
+    cardEl.innerHTML = `
+      <div class="home-welcome-head">
+        <div>
+          <strong class="home-welcome-title">${ico('sparkles')}<span>Vítej — rychlé nastavení (30 s)</span></strong>
+          <p class="home-welcome-sub">Volitelné: nastav jméno dítěte a startovní úroveň. Kdykoli to můžeš změnit v Pro rodiče.</p>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-welcome-skip" data-welcome-skip="1">Přeskočit</button>
+      </div>
+
+      <div class="home-welcome-grid">
+        <div class="home-welcome-step">
+          <label class="section-label" for="welcome-child-name">1. Jméno dítěte (nepovinné)</label>
+          <div class="home-welcome-name-row">
+            <input type="text" id="welcome-child-name" class="input-text" maxlength="24" value="${escapeHtml(curName)}" placeholder="Např. Lukáš, Ema…" autocomplete="off">
+            <button type="button" class="btn btn-sm btn-sage" id="btn-welcome-test-voice" data-welcome-test="1">${ico('play')}<span class="ui-btn-lbl">Zkusit hlas</span></button>
+          </div>
+          <span class="home-welcome-syl" id="welcome-syl-preview">${suggested ? `Slabiky pro učení: ${escapeHtml(suggested)}` : 'Aplikace jménem dítě klidně pochválí a připraví mu kartu ve Slabičném magnetu.'}</span>
+        </div>
+
+        <div class="home-welcome-step">
+          <span class="section-label">2. Jak začneme?</span>
+          <div class="segmented" id="seg-welcome-profile">
+            <button type="button" class="seg-btn" data-welcome-profile="beginner" aria-pressed="${welcomeProfile === 'beginner' ? 'true' : 'false'}">Začátečník (klidný start)</button>
+            <button type="button" class="seg-btn" data-welcome-profile="classic" aria-pressed="${welcomeProfile === 'classic' ? 'true' : 'false'}">Klasika (vše zapnuto)</button>
+          </div>
+          <span class="home-welcome-syl">${welcomeProfile === 'beginner' ? 'Komunikátor Start (6 jader) + 2 volby odpovědí v Matematice a Času.' : 'Plných 12 jádrových karet v Komunikátoru + 4 volby odpovědí.'}</span>
+        </div>
+      </div>
+
+      <div class="home-welcome-foot">
+        <span class="home-welcome-tip">${ico('shield')}<span>Tip: Rodičovská tlačítka se otevírají <strong>podržením 1,5 s</strong>, aby si dítě nic nepřekliklo.</span></span>
+        <button type="button" class="btn btn-primary" id="btn-welcome-finish" data-welcome-finish="1">${ico('check')}<span class="ui-btn-lbl">Hotovo — jdeme na to</span></button>
+      </div>
+    `;
+  }
+
+  function applyWelcomeSetup(skip) {
+    const st = global.KlidnaStorage.getState();
+    if (!skip) {
+      const inp = document.getElementById('welcome-child-name');
+      if (inp) {
+        const cleanName = inp.value.trim().slice(0, 24);
+        st.childName = cleanName;
+        if (cleanName && !st.childNameSyllables && typeof global.KlidnaStorage.suggestNameSyllables === 'function') {
+          st.childNameSyllables = global.KlidnaStorage.suggestNameSyllables(cleanName);
+        }
+      }
+      if (welcomeProfile === 'beginner') {
+        if (!st.aac) st.aac = {};
+        st.aac.density = 'start';
+        if (!st.math) st.math = {};
+        st.math.choiceCount = 2;
+        if (!st.calendar) st.calendar = {};
+        st.calendar.choiceCount = 2;
+        if (!st.colorsShapes) st.colorsShapes = {};
+        st.colorsShapes.choiceCount = 2;
+      } else {
+        if (!st.aac) st.aac = {};
+        st.aac.density = 'classic';
+        if (!st.math) st.math = {};
+        st.math.choiceCount = 4;
+        if (!st.calendar) st.calendar = {};
+        st.calendar.choiceCount = 4;
+      }
+    }
+    st.onboardingDone = true;
+    global.KlidnaStorage.save();
+    render();
+  }
+
+  function reopenWelcome() {
+    const st = global.KlidnaStorage.getState();
+    st.onboardingDone = false;
+    global.KlidnaStorage.save();
+    if (global.KlidnaRouter) global.KlidnaRouter.navigate('home');
+    else render();
   }
 
   function render() {
@@ -72,6 +168,8 @@
         ? `Ahoj, ${st.childName}! Co budeme dnes dělat?`
         : 'Co budeme dnes dělat?';
     }
+
+    renderWelcomeCard();
 
     const bannerEl = document.getElementById('home-morning-banner');
     if (bannerEl) {
@@ -188,6 +286,55 @@
       });
     }
 
+    const welcomeEl = document.getElementById('home-welcome-card');
+    if (welcomeEl) {
+      welcomeEl.addEventListener('input', (ev) => {
+        const inp = ev.target && ev.target.id === 'welcome-child-name' ? ev.target : null;
+        if (!inp) return;
+        const preview = document.getElementById('welcome-syl-preview');
+        const sug = (global.KlidnaStorage && typeof global.KlidnaStorage.suggestNameSyllables === 'function')
+          ? global.KlidnaStorage.suggestNameSyllables(inp.value.trim())
+          : '';
+        if (preview) {
+          preview.textContent = sug
+            ? `Slabiky pro učení: ${sug}`
+            : 'Aplikace jménem dítě klidně pochválí a připraví mu kartu ve Slabičném magnetu.';
+        }
+      });
+
+      welcomeEl.addEventListener('click', (ev) => {
+        const profBtn = ev.target && ev.target.closest ? ev.target.closest('[data-welcome-profile]') : null;
+        if (profBtn) {
+          welcomeProfile = profBtn.dataset.welcomeProfile === 'classic' ? 'classic' : 'beginner';
+          const inp = document.getElementById('welcome-child-name');
+          const draftName = inp ? inp.value : '';
+          if (draftName) global.KlidnaStorage.getState().childName = draftName.trim().slice(0, 24);
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          renderWelcomeCard();
+          return;
+        }
+        const testBtn = ev.target && ev.target.closest ? ev.target.closest('[data-welcome-test]') : null;
+        if (testBtn) {
+          const inp = document.getElementById('welcome-child-name');
+          const name = inp ? inp.value.trim() : '';
+          const phrase = name ? `Ahoj, ${name}! Dnes nám to půjde skvěle.` : 'Ahoj! Dnes nám to půjde skvěle.';
+          if (global.KlidnaAudio) global.KlidnaAudio.speak(phrase, { kind: 'sentence', rate: 0.94 });
+          return;
+        }
+        const skipBtn = ev.target && ev.target.closest ? ev.target.closest('[data-welcome-skip]') : null;
+        if (skipBtn) {
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          applyWelcomeSetup(true);
+          return;
+        }
+        const finishBtn = ev.target && ev.target.closest ? ev.target.closest('[data-welcome-finish]') : null;
+        if (finishBtn) {
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          applyWelcomeSetup(false);
+        }
+      });
+    }
+
     global.KlidnaRouter.register('home', {
       onEnter: () => {
         const homeBtn = document.getElementById('btn-nav-home');
@@ -202,5 +349,5 @@
     });
   }
 
-  global.KlidnaHomeModule = { init, render };
+  global.KlidnaHomeModule = { init, render, reopenWelcome, applyWelcomeSetup };
 })(window);

@@ -313,6 +313,19 @@
         + '<circle cx="40" cy="44" r="10" fill="#8fb8d4" stroke="' + BOX_STROKE + '" stroke-width="2"/>'
         + '<circle cx="40" cy="44" r="4.5" fill="' + BOX_STROKE + '"/>'
         + '<circle cx="43" cy="41" r="2" fill="#fbfaf8"/>'
+    },
+    boli: {
+      label: 'BOLÍ MĚ (náplast)',
+      defaultRole: 'social',
+      inner: '<g transform="rotate(-32 40 44)">'
+        + '<rect x="17" y="34" width="46" height="20" rx="10" fill="#f3d6c4" stroke="' + BOX_STROKE + '" stroke-width="2.2"/>'
+        + '<rect x="31" y="35" width="18" height="18" rx="3" fill="#fbfaf8" stroke="' + BOX_STROKE + '" stroke-width="1.6"/>'
+        + '<path d="M40 39 L40 49 M35 44 L45 44" stroke="#c9795b" stroke-width="2.8" stroke-linecap="round"/>'
+        + '<circle cx="24" cy="41" r="1.3" fill="' + BOX_STROKE + '" opacity="0.45"/>'
+        + '<circle cx="24" cy="47" r="1.3" fill="' + BOX_STROKE + '" opacity="0.45"/>'
+        + '<circle cx="56" cy="41" r="1.3" fill="' + BOX_STROKE + '" opacity="0.45"/>'
+        + '<circle cx="56" cy="47" r="1.3" fill="' + BOX_STROKE + '" opacity="0.45"/>'
+        + '</g>'
     }
   };
 
@@ -392,6 +405,7 @@
         { id: 'aac-cm-hotovo', slovo: 'Konec', aacRole: 'social', aacTemplate: 'hotovo', klicova_slova: ['hotovo', 'konec', 'dost'] },
         { id: 'aac-cm-pauza', slovo: 'Pauza', aacRole: 'social', aacTemplate: 'pauza', klicova_slova: ['odpočinek', 'klid', 'přestávka'] },
         { id: 'aac-cm-zachod', slovo: 'Záchod', aacRole: 'noun', aacTemplate: 'zachod', klicova_slova: ['wc', 'toaleta', 'čůrat'] },
+        { id: 'aac-cm-boli', slovo: 'Bolí mě', aacRole: 'social', aacTemplate: 'boli', klicova_slova: ['bolest', 'au', 'náplast', 'hlava', 'bříško'] },
         { id: 'aac-cm-umyt', slovo: 'Umýt ruce', aacRole: 'action', aacTemplate: 'umyt', klicova_slova: ['voda', 'mýdlo', 'koupelna', 'hygiena'] },
         { id: 'aac-cm-ticho', slovo: 'Ticho', aacRole: 'social', aacTemplate: 'ticho', klicova_slova: ['tiše', 'hluk', 'klid', 'pšt'] },
         { id: 'aac-cm-poslouchej', slovo: 'Poslouchej', aacRole: 'action', aacTemplate: 'poslouchej', klicova_slova: ['ucho', 'slyšet', 'zvuk'] },

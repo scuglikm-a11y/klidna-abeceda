@@ -20,6 +20,7 @@
   let sessionSolved = 0;
   let sessionCallback = null;
   let lastQuestionKey = '';
+  let weekScrubState = { active: false, pct: 0, maxPct: 0, lastDayIdx: -1, pointerId: null };
 
   function getCalState() {
     const st = global.KlidnaStorage.getState();
@@ -266,7 +267,7 @@
           ? `<button type="button" class="cal-cam-btn parent-only-ui" data-cal-edit-word="${escapeHtml(d.name)}" data-cal-edit-kind="day" title="Přidat rodinnou fotku ke dni ${escapeHtml(d.name)} (např. bazén, babička)">${camIco}</button>`
           : '';
         return `
-          <div class="cal-day-wrap${isToday ? ' is-today' : ''}${d.isWeekend ? ' is-weekend' : ''}" style="background:${d.color};border-color:${d.border};">
+          <div class="cal-day-wrap${isToday ? ' is-today' : ''}${d.isWeekend ? ' is-weekend' : ''}" data-cal-day-idx="${d.idx}" style="background:${d.color};border-color:${d.border};">
             ${camBtn}
             <button type="button" class="cal-day-btn" data-cal-speak="${escapeHtml(d.spokenHint)}" data-cal-word="${escapeHtml(d.name)}">
               <span class="cal-day-pic" aria-hidden="true">${vis}</span>
@@ -276,6 +277,31 @@
           </div>
         `;
       }).join('');
+    }
+
+    // 2b. Obousměrná vodicí kolejnice týdne Po–Ne (přejetím prstem čte dny v pořadí i pozpátku)
+    const scrubWrap = document.getElementById('cal-week-scrub-wrap');
+    if (scrubWrap) {
+      const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
+      const riderId = ['dot', 'car', 'train', 'ladybug'].includes(st.riderIcon) ? st.riderIcon : 'dot';
+      const riderHtml = (global.KlidnaIcons && typeof global.KlidnaIcons.riderSvg === 'function')
+        ? global.KlidnaIcons.riderSvg(riderId)
+        : '';
+      const shortLabels = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
+      const pctInit = Math.round(((today.dayIdx + 0.5) / 7) * 100);
+      weekScrubState.pct = pctInit;
+      weekScrubState.maxPct = 0;
+      weekScrubState.lastDayIdx = -1;
+      scrubWrap.innerHTML = `
+        <div class="cal-week-scrub-rail" id="cal-week-scrub-rail" role="slider" aria-label="Přejetí prstem přes dny v týdnu Pondělí až Neděle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pctInit}" style="--cal-scrub-pct:${pctInit}%;--cal-scrub-t:${(pctInit / 100).toFixed(4)};">
+          <div class="cal-week-scrub-track">
+            <div class="cal-week-scrub-fill"></div>
+            <div class="cal-week-scrub-ticks" aria-hidden="true">${shortLabels.map((l, idx) => `<span class="cal-week-scrub-tick${idx === today.dayIdx ? ' is-today-tick' : ''}">${l}</span>`).join('')}</div>
+            <div class="cal-week-scrub-rider" aria-hidden="true">${riderHtml}</div>
+          </div>
+        </div>
+        <span class="cal-week-scrub-hint">Přejeď prstem po kolejnici od Pondělí k Neděli (i zpět)</span>
+      `;
     }
 
     // 3. 4 roční období
@@ -454,6 +480,9 @@
 
     currentQuestion.solved = true;
     sessionSolved += 1;
+    if (global.KlidnaStorage && typeof global.KlidnaStorage.recordDailyActivity === 'function') {
+      global.KlidnaStorage.recordDailyActivity('calendar', 1);
+    }
     const cs = getCalState();
     const goal = cs.goalCount || 5;
 
@@ -512,6 +541,54 @@
   }
 
   /* ---------- Eventy ---------- */
+
+  function highlightScrubDay(dayIdx) {
+    const weekEl = document.getElementById('cal-week-grid');
+    if (!weekEl || typeof weekEl.querySelectorAll !== 'function') return;
+    weekEl.querySelectorAll('.cal-day-wrap[data-cal-day-idx]').forEach((el) => {
+      el.classList.toggle('is-scrub-active', Number(el.dataset.calDayIdx) === dayIdx);
+    });
+  }
+
+  function scrubWeekToPct(rawPct) {
+    const data = global.CALENDAR_DATA;
+    if (!data || !Array.isArray(data.DAYS_OF_WEEK) || data.DAYS_OF_WEEK.length !== 7) return -1;
+    const allowReverse = !(global.KlidnaStorage && typeof global.KlidnaStorage.isReverseScrubEnabled === 'function' && !global.KlidnaStorage.isReverseScrubEnabled());
+    const clamped = Math.max(0, Math.min(100, Number(rawPct) || 0));
+    const effective = allowReverse ? clamped : Math.max(weekScrubState.maxPct, clamped);
+    if (effective > weekScrubState.maxPct) weekScrubState.maxPct = effective;
+
+    const prevPct = weekScrubState.pct;
+    const hyst = 3.0; // 3 % mrtvá zóna proti chvění ruky
+    if (weekScrubState.lastDayIdx >= 0 && Math.abs(effective - prevPct) < hyst) {
+      return weekScrubState.lastDayIdx;
+    }
+
+    weekScrubState.pct = effective;
+    const rail = document.getElementById('cal-week-scrub-rail');
+    if (rail && rail.style) {
+      rail.style.setProperty('--cal-scrub-pct', `${effective.toFixed(1)}%`);
+      rail.style.setProperty('--cal-scrub-t', (effective / 100).toFixed(4));
+      rail.setAttribute('aria-valuenow', String(Math.round(effective)));
+    }
+
+    const dayIdx = Math.max(0, Math.min(6, Math.floor((effective / 100) * 7)));
+    if (dayIdx !== weekScrubState.lastDayIdx) {
+      weekScrubState.lastDayIdx = dayIdx;
+      highlightScrubDay(dayIdx);
+      const dayObj = data.DAYS_OF_WEEK[dayIdx];
+      if (dayObj) {
+        const key = global.KlidnaMedia ? global.KlidnaMedia.makeWordKey(dayObj.name) : '';
+        if (key && global.KlidnaMedia && global.KlidnaMedia.hasAudio(key)) {
+          global.KlidnaMedia.playCardVoice(key, dayObj.name, { kind: 'word' });
+        } else if (global.KlidnaAudio) {
+          if (typeof global.KlidnaAudio.stopAll === 'function') global.KlidnaAudio.stopAll();
+          global.KlidnaAudio.speak(dayObj.name, { kind: 'word' });
+        }
+      }
+    }
+    return dayIdx;
+  }
 
   function bindEvents() {
     const modeSeg = document.getElementById('cal-mode-seg');
@@ -647,6 +724,47 @@
         if (global.KlidnaAudio) global.KlidnaAudio.speak(today.morningSentence, { kind: 'sentence' });
       });
     }
+
+    // Delegovaný pointer drag nad vodicí kolejnicí týdne Po–Ne
+    const scrubWrap = document.getElementById('cal-week-scrub-wrap');
+    if (scrubWrap) {
+      const pctFromPointer = (ev, rail) => {
+        const rect = rail.getBoundingClientRect();
+        if (!rect || !rect.width) return 0;
+        return Math.max(0, Math.min(100, ((ev.clientX - rect.left) / rect.width) * 100));
+      };
+      scrubWrap.addEventListener('pointerdown', (ev) => {
+        const rail = ev.target && ev.target.closest ? ev.target.closest('#cal-week-scrub-rail') : null;
+        if (!rail) return;
+        ev.preventDefault();
+        weekScrubState.active = true;
+        weekScrubState.pointerId = ev.pointerId;
+        weekScrubState.maxPct = 0;
+        weekScrubState.lastDayIdx = -1;
+        if (typeof rail.setPointerCapture === 'function' && ev.pointerId !== undefined) {
+          try { rail.setPointerCapture(ev.pointerId); } catch (_e) { /* ignore */ }
+        }
+        scrubWeekToPct(pctFromPointer(ev, rail));
+      });
+      scrubWrap.addEventListener('pointermove', (ev) => {
+        if (!weekScrubState.active) return;
+        if (weekScrubState.pointerId !== null && ev.pointerId !== weekScrubState.pointerId) return;
+        const rail = document.getElementById('cal-week-scrub-rail');
+        if (!rail) return;
+        ev.preventDefault();
+        scrubWeekToPct(pctFromPointer(ev, rail));
+      });
+      const finishScrub = () => {
+        if (!weekScrubState.active) return;
+        weekScrubState.active = false;
+        weekScrubState.pointerId = null;
+        setTimeout(() => {
+          if (!weekScrubState.active) highlightScrubDay(-1);
+        }, 650);
+      };
+      scrubWrap.addEventListener('pointerup', finishScrub);
+      scrubWrap.addEventListener('pointercancel', finishScrub);
+    }
   }
 
   function registerModuleDrawer() {
@@ -761,6 +879,7 @@
     handleChoiceTap,
     startSession,
     endSession,
+    scrubWeekToPct,
     getCurrentQuestion: () => currentQuestion,
     setMode: (m) => { mode = m === 'practice' ? 'practice' : 'overview'; renderAll(); }
   };
