@@ -424,12 +424,6 @@
   }
 
   function renderMediaSummary() {
-    const st = global.KlidnaStorage.getState();
-    const defMode = (st.aac && st.aac.defaultDisplayMode) ? st.aac.defaultDisplayMode : 'bridge';
-    document.querySelectorAll('#seg-aac-default-mode [data-aac-mode]').forEach((b) => {
-      b.setAttribute('aria-pressed', b.dataset.aacMode === defMode ? 'true' : 'false');
-    });
-
     const statsEl = document.getElementById('parent-media-stats');
     if (statsEl && global.KlidnaMedia) {
       const stats = global.KlidnaMedia.getStats();
@@ -1623,13 +1617,6 @@
         });
       });
     }
-
-    bindSeg('seg-aac-default-mode', 'aac-mode', (val) => {
-      const st = global.KlidnaStorage.getState();
-      if (!st.aac) st.aac = { density: 'classic', showSentenceBar: true, defaultDisplayMode: 'bridge', cardModes: {}, cardUsage: {} };
-      st.aac.defaultDisplayMode = val;
-      renderPhotoLadder();
-    });
 
     const ladderListEl = document.getElementById('parent-photo-ladder-list');
     if (ladderListEl) {

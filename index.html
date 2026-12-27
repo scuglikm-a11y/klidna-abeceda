@@ -910,53 +910,58 @@
               <div class="parent-modules-list" id="parent-modules-list" aria-label="Seznam modulů na hlavní obrazovce"></div>
             </div>
 
-            <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">Jezdec pro plynulé čtení (Sfumato) &amp; obtahování</span>
-              <div class="segmented" id="seg-rider-icon" aria-label="Styl jezdce pro čtení a obtahování">
-                <button type="button" class="seg-btn" data-rider-icon="dot">Tečka (klidná PAS)</button>
-                <button type="button" class="seg-btn" data-rider-icon="car">Autíčko</button>
-                <button type="button" class="seg-btn" data-rider-icon="train">Vláček</button>
-                <button type="button" class="seg-btn" data-rider-icon="ladybug">Beruška</button>
-              </div>
-              <p class="parent-setting-hint">Proč: Ve Skládání slov vede prst dítěte po lince pod slovem i celou větou. V Obtahování zůstává čára čistá a motiv je jen malá silueta uvnitř tečky.</p>
-            </div>
+            <details class="parent-adv-details" id="parent-advanced-app-details">
+              <summary class="parent-adv-summary">Pokročilé volby aplikace (jezdec, couvání prstem, pojistka, vzhled, instalace)</summary>
+              <div class="parent-adv-body">
+                <div>
+                  <span class="section-label">Jezdec pro plynulé čtení (Sfumato) &amp; obtahování</span>
+                  <div class="segmented" id="seg-rider-icon" aria-label="Styl jezdce pro čtení a obtahování">
+                    <button type="button" class="seg-btn" data-rider-icon="dot">Tečka (klidná PAS)</button>
+                    <button type="button" class="seg-btn" data-rider-icon="car">Autíčko</button>
+                    <button type="button" class="seg-btn" data-rider-icon="train">Vláček</button>
+                    <button type="button" class="seg-btn" data-rider-icon="ladybug">Beruška</button>
+                  </div>
+                  <p class="parent-setting-hint">Proč: Ve Skládání slov a Dnech vede prst dítěte po kolejnici. V Obtahování zůstává čára čistá a motiv je jen malá silueta uvnitř tečky.</p>
+                </div>
 
-            <div style="padding-top: 12px; border-top: 1px solid var(--border);">
-              <span class="section-label">Opakování přejetím zpět (věty, slabiky &amp; počítání obrázků)</span>
-              <div class="segmented" id="seg-reverse-scrub" aria-label="Zpětné přehrávání při couvnutí prstem">
-                <button type="button" class="seg-btn" data-reverse-scrub="true">Zapnuto (doporučeno)</button>
-                <button type="button" class="seg-btn" data-reverse-scrub="false">Vypnuto (jen dopředu)</button>
-              </div>
-              <p class="parent-setting-hint">Proč: Dětem, které rády opakují slabiky, slova nebo počítání obrázků dokola, umožňuje couvnout prstem zpět. Pokud dítě couvání spíš ruší, jedním klikem ho vypnete.</p>
-            </div>
+                <div style="padding-top: 10px; border-top: 1px solid var(--border);">
+                  <span class="section-label">Opakování přejetím zpět (věty, slabiky, počítání &amp; dny)</span>
+                  <div class="segmented" id="seg-reverse-scrub" aria-label="Zpětné přehrávání při couvnutí prstem">
+                    <button type="button" class="seg-btn" data-reverse-scrub="true">Zapnuto (doporučeno)</button>
+                    <button type="button" class="seg-btn" data-reverse-scrub="false">Vypnuto (jen dopředu)</button>
+                  </div>
+                  <p class="parent-setting-hint">Proč: Dětem, které rády opakují slabiky, slova nebo dny dokola, umožňuje couvnout prstem zpět.</p>
+                </div>
 
-            <div style="padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 18px;">
-              <div>
-                <span class="section-label">Dětská pojistka nastavení a Úkolníku</span>
-                <div class="segmented" id="seg-parent-gate">
-                  <button type="button" class="seg-btn" data-gate="true">Podržení 1,5 s (doporučeno)</button>
-                  <button type="button" class="seg-btn" data-gate="false">Vypnuto</button>
+                <div style="padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 18px;">
+                  <div>
+                    <span class="section-label">Dětská pojistka nastavení a Úkolníku</span>
+                    <div class="segmented" id="seg-parent-gate">
+                      <button type="button" class="seg-btn" data-gate="true">Podržení 1,5 s (doporučeno)</button>
+                      <button type="button" class="seg-btn" data-gate="false">Vypnuto</button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span class="section-label">Barevný kabát pro oči</span>
+                    <div class="segmented" id="seg-theme">
+                      <button type="button" class="seg-btn" data-theme="haven-pas">Haven PAS (světlý)</button>
+                      <button type="button" class="seg-btn" data-theme="warm-paper">Teplý papír</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+                  <div>
+                    <span class="section-label" style="margin: 0;">Instalace na plochu tabletu (bez prohlížeče a adresy)</span>
+                    <p id="parent-pwa-status" style="margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted);">
+                      V Google Chrome klepni na tlačítko vpravo nebo v menu ⋮ → „Nainstalovat aplikaci“.
+                    </p>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-primary hidden" id="btn-install-pwa"><span class="ui-icon" data-ui-icon="smartphone"></span><span class="ui-btn-lbl">Nainstalovat jako aplikaci</span></button>
                 </div>
               </div>
-
-              <div>
-                <span class="section-label">Barevný kabát pro oči</span>
-                <div class="segmented" id="seg-theme">
-                  <button type="button" class="seg-btn" data-theme="haven-pas">Haven PAS (světlý)</button>
-                  <button type="button" class="seg-btn" data-theme="warm-paper">Teplý papír</button>
-                </div>
-              </div>
-            </div>
-
-            <div style="padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
-              <div>
-                <span class="section-label" style="margin: 0;">Instalace na plochu tabletu (bez prohlížeče a adresy)</span>
-                <p id="parent-pwa-status" style="margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted);">
-                  V Google Chrome klepni na tlačítko vpravo nebo v menu ⋮ → „Nainstalovat aplikaci“.
-                </p>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary hidden" id="btn-install-pwa"><span class="ui-icon" data-ui-icon="smartphone"></span><span class="ui-btn-lbl">Nainstalovat jako aplikaci</span></button>
-            </div>
+            </details>
           </div>
 
           <!-- Tichý 7denní rodičovský / logopedický přehled (Etapa 5.28 — dítě ho nikdy nevidí) -->
@@ -1042,15 +1047,12 @@
                 </div>
               </div>
 
-              <div style="padding-top: 10px; border-top: 1px solid var(--border);">
-                <span class="section-label" style="margin-bottom: 6px;">Výchozí stupeň karet s vlastní fotkou (4stupňový žebřík)</span>
-                <div class="segmented" id="seg-aac-default-mode">
-                  <button type="button" class="seg-btn" data-aac-mode="photo"><span class="ui-icon" data-ui-icon="camera"></span><span class="ui-btn-lbl">Fotka</span></button>
-                  <button type="button" class="seg-btn" data-aac-mode="bridge"><span class="ui-icon" data-ui-icon="layers"></span><span class="ui-btn-lbl">Můstek</span></button>
-                  <button type="button" class="seg-btn" data-aac-mode="bridge_reverse">Obrácený</button>
-                  <button type="button" class="seg-btn" data-aac-mode="svg"><span class="ui-icon" data-ui-icon="palette"></span><span class="ui-btn-lbl">Symbol</span></button>
+              <div style="padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+                <div>
+                  <span class="section-label" style="margin-bottom: 2px;">Výchozí stupeň karet s vlastní fotkou (Fotka → Můstek → Symbol)</span>
+                  <p class="parent-setting-hint" style="margin: 0;">Nastavuje se přímo na kartě Komunikátor (AAK) v jejím vyskakovacím modalu.</p>
                 </div>
-                <p class="parent-setting-hint">Proč: 4 klidné schůdky od skutečné fotky přes Můstek a Obrácený můstek až k obecnému symbolu.</p>
+                <button type="button" class="btn btn-sm btn-sage" data-goto-drawer="wordsAac"><span class="ui-icon" data-ui-icon="settings"></span><span class="ui-btn-lbl">Otevřít v Komunikátoru</span></button>
               </div>
             </div>
           </div>
@@ -1087,7 +1089,7 @@
             </div>
             <p id="parent-backup-msg" style="margin: 0; font-size: 0.86rem; color: var(--text-muted);" aria-live="polite"></p>
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border);">
-              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-23</span>
+              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-24</span>
               <button type="button" class="btn btn-sm" id="btn-check-pwa-update"><span class="ui-icon" data-ui-icon="reset"></span><span class="ui-btn-lbl">Zkontrolovat aktualizaci</span></button>
             </div>
             <div style="padding-top: 10px; border-top: 1px solid var(--border);">
@@ -1232,8 +1234,8 @@
     </section>
   </div>
 
-  <!-- Sdílený živý nemodální inspektor nastavení karty (Etapa 5.8 + 5.12, 0 backdrop-filter) -->
-  <div id="module-drawer-backdrop" class="module-drawer-backdrop hidden" role="region" aria-hidden="true" aria-labelledby="module-drawer-title">
+  <!-- Sdílený kontextový vyskakovací modal nastavení karty (Etapa 5.29 — centrovaný modal bez backdrop-filter) -->
+  <div id="module-drawer-backdrop" class="module-drawer-backdrop hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="module-drawer-title">
     <aside class="module-drawer-panel">
       <div class="module-drawer-handle" aria-hidden="true"></div>
       <div class="module-drawer-header">
@@ -1247,6 +1249,7 @@
       </div>
       <div class="module-drawer-body" id="module-drawer-body"></div>
       <div class="module-drawer-footer">
+        <span class="module-drawer-saved-msg" id="module-drawer-saved-msg" aria-live="polite">Ukládá se automaticky</span>
         <button type="button" class="btn btn-primary" id="btn-module-drawer-done">
           <span class="ui-icon" data-ui-icon="check"></span><span class="ui-btn-lbl">Hotovo</span>
         </button>

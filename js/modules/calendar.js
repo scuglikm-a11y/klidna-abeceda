@@ -522,22 +522,43 @@
     }
   }
 
-  /* Architektonický háček pro 🧭 Denní plán úkolů */
+  let sessionSavedSettings = null;
+
+  function restoreSessionSettings() {
+    if (!sessionSavedSettings) return;
+    const cs = getCalState();
+    const snap = sessionSavedSettings;
+    sessionSavedSettings = null;
+    cs.level = snap.level;
+    cs.goalCount = snap.goalCount;
+    cs.choiceCount = snap.choiceCount;
+    mode = snap.mode;
+  }
+
+  /* Architektonický háček pro 🧭 Denní plán úkolů (dočasně bez přepsání uživatelova nastavení) */
   function startSession(opts) {
     const cfg = opts || {};
     const cs = getCalState();
+    if (!sessionSavedSettings) {
+      sessionSavedSettings = {
+        level: cs.level,
+        goalCount: cs.goalCount,
+        choiceCount: cs.choiceCount,
+        mode
+      };
+    }
     if (['days', 'seasons', 'months'].includes(cfg.level)) cs.level = cfg.level;
     if ([3, 5].includes(Number(cfg.goalCount))) cs.goalCount = Number(cfg.goalCount);
     if ([2, 3, 4].includes(Number(cfg.choiceCount))) cs.choiceCount = Number(cfg.choiceCount);
     mode = 'practice';
     sessionSolved = 0;
     sessionCallback = typeof cfg.onComplete === 'function' ? cfg.onComplete : null;
-    global.KlidnaStorage.save();
     startNewQuestion(cfg.speak !== false);
   }
 
   function endSession() {
     sessionCallback = null;
+    restoreSessionSettings();
   }
 
   /* ---------- Eventy ---------- */
@@ -771,7 +792,8 @@
     if (!global.KlidnaModuleDrawer) return;
     global.KlidnaModuleDrawer.register('calendar', {
       title: 'Nastavení: Čas, dny a rok',
-      subtitle: 'Ranní orientace dává dítěti předvídatelnost.',
+      getTitle: () => (mode === 'practice' ? 'Nastavení: Čas · Procvičování' : 'Nastavení: Čas · Ranní přehled'),
+      subtitle: 'Zobrazeny jsou jen volby pro aktuální režim.',
       getItems: () => {
         const cs = getCalState();
         const curBanner = cs.showHomeBanner !== false;
@@ -783,7 +805,8 @@
             id: 'cal-home-banner',
             type: 'segmented',
             label: 'Ranní pruh „Dnes je…“ na úvodní obrazovce',
-            hint: 'Zobrazí dnešní den nad 4 kartami bez přidání páté rušivé karty.',
+            hint: 'Zobrazí dnešní den nad kartami rozcestníku.',
+            visible: () => mode === 'overview',
             getValue: () => String(curBanner),
             options: [
               { value: 'true', label: 'Zobrazit' },
@@ -803,6 +826,7 @@
             type: 'segmented',
             label: 'Zobrazit 12 měsíců v Ranním přehledu',
             hint: 'Pro mladší děti doporučujeme začít jen dny v týdnu a ročními obdobími.',
+            visible: () => mode === 'overview',
             getValue: () => String(curMonths),
             options: [
               { value: 'false', label: 'Skrýt (doporučeno)' },
@@ -820,6 +844,7 @@
             type: 'segmented',
             label: 'Počet možností v Procvičování',
             hint: 'Méně karet znamená snazší a klidnější výběr.',
+            visible: () => mode === 'practice',
             getValue: () => String(curCh),
             options: [
               { value: '2', label: '2 možnosti' },
@@ -868,6 +893,7 @@
       },
       onLeave: () => {
         sessionCallback = null;
+        restoreSessionSettings();
       }
     });
   }

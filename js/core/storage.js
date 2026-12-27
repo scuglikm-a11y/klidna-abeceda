@@ -482,12 +482,17 @@
       }
       if (typeof m.mathHints === 'boolean') next.math.mathHints = m.mathHints;
       if (typeof m.lineTwoStep === 'boolean') next.math.lineTwoStep = m.lineTwoStep;
-      if (['after', 'always', 'off'].includes(m.cardLockMode)) next.math.cardLockMode = m.cardLockMode;
+      if (['after', 'always', 'off'].includes(m.cardLockMode)) {
+        next.math.cardLockMode = m.cardLockMode;
+        next.math.lineAutoCheck = (m.cardLockMode === 'off');
+        next.math.beadsAutoCheck = (m.cardLockMode === 'off');
+      } else {
+        if (typeof m.lineAutoCheck === 'boolean') next.math.lineAutoCheck = m.lineAutoCheck;
+        if (typeof m.beadsAutoCheck === 'boolean') next.math.beadsAutoCheck = m.beadsAutoCheck;
+      }
       if (typeof m.lineShowArcs === 'boolean') next.math.lineShowArcs = m.lineShowArcs;
       if (typeof m.lineShowDots === 'boolean') next.math.lineShowDots = m.lineShowDots;
-      if (typeof m.lineAutoCheck === 'boolean') next.math.lineAutoCheck = m.lineAutoCheck;
       if (['problem', 'explore'].includes(m.beadsMode)) next.math.beadsMode = m.beadsMode;
-      if (typeof m.beadsAutoCheck === 'boolean') next.math.beadsAutoCheck = m.beadsAutoCheck;
       if (Number.isFinite(Number(m.totalSolved)) && Number(m.totalSolved) >= 0) {
         next.math.totalSolved = Math.min(99999, Math.floor(Number(m.totalSolved)));
       }

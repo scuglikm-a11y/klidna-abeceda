@@ -1957,7 +1957,8 @@
     if (!global.KlidnaModuleDrawer) return;
     global.KlidnaModuleDrawer.register('sentences', {
       title: 'Nastavení: Skládání slov',
-      subtitle: 'Změny se hned projeví na pracovní ploše vedle.',
+      getTitle: () => (getSentState().viewMode === 'magnet' ? 'Nastavení: Slabičný magnet' : 'Nastavení: Skládání slov a vět'),
+      subtitle: 'Zobrazeny jsou jen volby pro právě otevřený režim.',
       getItems: () => {
         const s = getSentState();
         const curPic = ['always', 'peek', 'off'].includes(s.pictureMode)
@@ -2030,6 +2031,7 @@
             type: 'segmented',
             label: 'Přesýpací hvězdičky (dril slabik a slov)',
             hint: 'Jasný začátek a konec cvičení (TEACCH) s klidnou pochvalou po dosypání.',
+            visible: () => getSentState().viewMode !== 'magnet',
             getValue: () => String(curStars),
             options: [
               { value: '0', label: 'Vypnuto' },
@@ -2049,6 +2051,7 @@
             id: 'sent-case',
             type: 'segmented',
             label: 'Velikost písmen',
+            visible: () => getSentState().viewMode !== 'magnet',
             getValue: () => curCase,
             options: [
               { value: 'upper', label: 'VELKÁ (A)' },
@@ -2065,6 +2068,7 @@
             id: 'sent-quick-syl',
             type: 'segmented',
             label: 'Rychlé slabiky nad klávesnicí',
+            visible: () => getSentState().viewMode !== 'magnet',
             getValue: () => String(curQuick),
             options: [
               { value: 'true', label: 'Zobrazit' },
@@ -2080,7 +2084,7 @@
           {
             id: 'sent-custom-syls',
             type: 'custom',
-            visible: () => getSentState().showQuickSyllables !== false,
+            visible: () => getSentState().viewMode !== 'magnet' && getSentState().showQuickSyllables !== false,
             render: (sec, api) => {
               const pack = global.KlidnaI18n.getPack();
               const st = getSentState();
@@ -2165,6 +2169,7 @@
             id: 'sent-kbd-layout',
             type: 'segmented',
             label: 'Rozložení klávesnice',
+            visible: () => getSentState().viewMode !== 'magnet',
             getValue: () => curKbd,
             options: [
               { value: 'az', label: 'Abeceda A–Ž' },
@@ -2181,6 +2186,7 @@
             id: 'sent-color-vowels',
             type: 'segmented',
             label: 'Barevné samohlásky na klávesnici',
+            visible: () => getSentState().viewMode !== 'magnet',
             getValue: () => String(curVowels),
             options: [
               { value: 'true', label: 'Zapnuto' },
@@ -2198,6 +2204,7 @@
             type: 'segmented',
             label: 'Guma a odlepení písmen pro dítě',
             hint: 'Vypnutá guma brání bezcílnému mazání složeného slova (Zero Temptation).',
+            visible: () => getSentState().viewMode !== 'magnet',
             getValue: () => String(curEraser),
             options: [
               { value: 'false', label: 'Vypnuto (doporučeno)' },
@@ -2241,6 +2248,7 @@
           {
             id: 'sent-active-letters',
             type: 'custom',
+            visible: () => getSentState().viewMode !== 'magnet',
             render: (sec) => {
               global.KlidnaModuleDrawer.renderActiveLettersWidget(sec, () => renderAll(), false);
             }
@@ -2344,8 +2352,22 @@
       },
       onLeave: () => {
         stopReading();
+        endSession();
       }
     });
+  }
+
+  let sessionSavedSettings = null;
+
+  function restoreSessionSettings() {
+    if (!sessionSavedSettings) return;
+    const s = getSentState();
+    const snap = sessionSavedSettings;
+    sessionSavedSettings = null;
+    s.viewMode = snap.viewMode;
+    s.blocks = snap.blocks;
+    s.activeBlockIndex = snap.activeBlockIndex;
+    s.editSyllablesMode = snap.editSyllablesMode;
   }
 
   function exitEditMode() {
@@ -2360,11 +2382,18 @@
     const cfg = opts || {};
     const goal = [3, 5].includes(Number(cfg.goalCount)) ? Number(cfg.goalCount) : 3;
     const s = getSentState();
+    if (!sessionSavedSettings) {
+      sessionSavedSettings = {
+        viewMode: s.viewMode,
+        blocks: JSON.parse(JSON.stringify(s.blocks || [])),
+        activeBlockIndex: s.activeBlockIndex || 0,
+        editSyllablesMode: Boolean(s.editSyllablesMode)
+      };
+    }
     if (cfg.sentMode === 'magnet' && global.KlidnaSyllableMagnet) {
       missionSession = null;
       s.viewMode = 'magnet';
       s.editSyllablesMode = false;
-      global.KlidnaStorage.save();
       global.KlidnaSyllableMagnet.startSession({
         magnetLevel: cfg.magnetLevel,
         prompt: cfg.prompt,
@@ -2397,6 +2426,7 @@
     if (global.KlidnaSyllableMagnet && typeof global.KlidnaSyllableMagnet.endSession === 'function') {
       global.KlidnaSyllableMagnet.endSession();
     }
+    restoreSessionSettings();
     renderStarGoalBar();
   }
 

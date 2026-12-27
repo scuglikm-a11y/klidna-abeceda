@@ -641,9 +641,30 @@
     else if (nextMode === 'trace') loadCurrentTraceShape(true, Boolean(speakNow));
   }
 
+  let sessionSavedSettings = null;
+
+  function restoreSessionSettings() {
+    if (!sessionSavedSettings) return;
+    const cs = getCsState();
+    const snap = sessionSavedSettings;
+    sessionSavedSettings = null;
+    cs.mode = snap.mode;
+    cs.findFocus = snap.findFocus;
+    cs.choiceCount = snap.choiceCount;
+    cs.currentShapeId = snap.currentShapeId;
+  }
+
   function startSession(opts) {
     const cfg = opts || {};
     const cs = getCsState();
+    if (!sessionSavedSettings) {
+      sessionSavedSettings = {
+        mode: cs.mode,
+        findFocus: cs.findFocus,
+        choiceCount: cs.choiceCount,
+        currentShapeId: cs.currentShapeId
+      };
+    }
     const targetMode = cfg.mode === 'trace' ? 'trace' : 'find';
     activeSession = {
       mode: targetMode,
@@ -668,6 +689,7 @@
   function endSession() {
     clearPendingTimer();
     activeSession = null;
+    restoreSessionSettings();
     if (railInstance) railInstance.stopDemo();
   }
 
@@ -684,42 +706,31 @@
   function registerDrawer() {
     if (!global.KlidnaModuleDrawer) return;
     global.KlidnaModuleDrawer.register('colorsShapes', {
-      title: 'Nastavení — Barvy a tvary',
-      subtitle: 'Počet možností, aktivní barvy i tvary se mění hned živě',
+      title: 'Nastavení: Barvy a tvary',
+      getTitle: () => {
+        const cs = getCsState();
+        if (cs.mode === 'find') return 'Nastavení: Barvy a tvary · Najdi';
+        if (cs.mode === 'trace') return 'Nastavení: Obtahování tvarů';
+        return cs.exploreTab === 'shapes' ? 'Nastavení: Objevuj tvary' : 'Nastavení: Objevuj barvy';
+      },
+      subtitle: 'Zobrazeny jsou jen volby pro aktuální režim.',
       getItems: () => {
         const cs = getCsState();
         const data = global.COLORS_SHAPES_DATA;
+        const usesColors = () => {
+          const cur = getCsState();
+          if (cur.mode === 'explore') return cur.exploreTab !== 'shapes';
+          if (cur.mode === 'find') return cur.findFocus !== 'shapes';
+          return false;
+        };
+        const usesShapes = () => {
+          const cur = getCsState();
+          if (cur.mode === 'trace') return true;
+          if (cur.mode === 'explore') return cur.exploreTab === 'shapes';
+          if (cur.mode === 'find') return cur.findFocus !== 'colors';
+          return false;
+        };
         return [
-          {
-            id: 'cs-mode',
-            type: 'segmented',
-            label: 'Režim karty',
-            getValue: () => cs.mode || 'explore',
-            options: [
-              { value: 'explore', label: 'Objevuj' },
-              { value: 'find', label: 'Najdi' },
-              { value: 'trace', label: 'Obtáhni tvar' }
-            ],
-            onChange: (val) => setMode(val, false)
-          },
-          {
-            id: 'cs-find-focus',
-            type: 'segmented',
-            label: 'Co dítě hledá (režim Najdi)',
-            visible: () => cs.mode === 'find',
-            getValue: () => cs.findFocus || 'colors',
-            options: [
-              { value: 'colors', label: 'Barvy' },
-              { value: 'shapes', label: 'Tvary' },
-              { value: 'both', label: 'Barva + tvar' }
-            ],
-            hint: 'Pro začátečníky nech zvlášť jen barvy nebo jen tvary — kombinaci přidej až později.',
-            onChange: (val) => {
-              cs.findFocus = val;
-              global.KlidnaStorage.save();
-              startFindRound(false);
-            }
-          },
           {
             id: 'cs-choice-count',
             type: 'segmented',
@@ -776,7 +787,7 @@
             id: 'cs-custom-photos',
             type: 'segmented',
             label: 'Vlastní fotky z CardStudia u příkladů barev',
-            visible: () => cs.mode !== 'trace',
+            visible: usesColors,
             getValue: () => (cs.useCustomPhotos !== false ? 'true' : 'false'),
             options: [
               { value: 'true', label: 'Zapnuto' },
@@ -792,6 +803,7 @@
           {
             id: 'cs-active-colors',
             type: 'custom',
+            visible: usesColors,
             render: (sec, ctx) => {
               if (!data) return;
               const activeSet = new Set(getActiveColors().map((c) => c.id));
@@ -854,6 +866,7 @@
           {
             id: 'cs-active-shapes',
             type: 'custom',
+            visible: usesShapes,
             render: (sec, ctx) => {
               if (!data) return;
               const activeSet = new Set(getActiveShapes(false).map((s) => s.id));
@@ -1067,6 +1080,7 @@
           viewEpoch += 1;
           clearPendingTimer();
           activeSession = null;
+          restoreSessionSettings();
           if (railInstance) railInstance.stopDemo();
           if (global.KlidnaNudge && typeof global.KlidnaNudge.disarm === 'function') {
             global.KlidnaNudge.disarm();

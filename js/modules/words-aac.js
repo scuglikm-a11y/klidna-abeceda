@@ -961,12 +961,15 @@
     renderAll();
   }
 
+  let sessionPrevViewMode = null;
+
   function startMatchingSession(opts) {
     const o = opts || {};
     if (matchState.advanceTimer) {
       clearTimeout(matchState.advanceTimer);
       matchState.advanceTimer = null;
     }
+    if (sessionPrevViewMode === null) sessionPrevViewMode = aacViewMode;
     aacViewMode = 'match';
     editMode = false;
     matchState.goalCount = [3, 5].includes(Number(o.goalCount)) ? Number(o.goalCount) : 3;
@@ -987,6 +990,10 @@
       matchState.advanceTimer = null;
     }
     matchState.onComplete = null;
+    if (sessionPrevViewMode !== null) {
+      aacViewMode = sessionPrevViewMode;
+      sessionPrevViewMode = null;
+    }
   }
 
   function getMatchStateSnapshot() {
@@ -1426,7 +1433,8 @@
     if (!global.KlidnaModuleDrawer) return;
     global.KlidnaModuleDrawer.register('wordsAac', {
       title: 'Nastavení: Slova & AAK',
-      subtitle: 'Pevné pozice karet zůstávají neměnné (Motor Planning).',
+      getTitle: () => (aacViewMode === 'match' ? 'Nastavení: Fotka → Symbol' : 'Nastavení: Komunikátor (AAK)'),
+      subtitle: 'Zobrazeny jsou jen volby pro aktuální režim. Pozice karet zůstávají pevné.',
       getItems: () => {
         const aac = getAacState();
         const curDensity = aac.density === 'start' ? 'start' : 'classic';
@@ -1446,6 +1454,7 @@
             type: 'segmented',
             label: 'Pevné jádro komunikátoru',
             hint: 'Pro začátečníka stačí 6 klíčových slov na stálých pozicích.',
+            visible: () => aacViewMode !== 'match',
             getValue: () => curDensity,
             options: [
               { value: 'start', label: 'Start (6 karet)' },
@@ -1463,6 +1472,7 @@
             type: 'segmented',
             label: 'Spodní složky slov (maskování)',
             hint: 'Dočasné skrytí spodních složek nezamíchá horní jádro — dítě si udrží motorický plán.',
+            visible: () => aacViewMode !== 'match',
             getValue: () => String(curFringeVisible),
             options: [
               { value: 'true', label: 'Zobrazit složky' },
@@ -1480,6 +1490,7 @@
             type: 'segmented',
             label: 'Rychlé potřeby (Záchod, Pauza, Bolí mě)',
             hint: 'Stálý 3kartičkový pruh dostupný i při skrytých složkách — neposouvá Jádro.',
+            visible: () => aacViewMode !== 'match',
             getValue: () => String(curNeedsRow),
             options: [
               { value: 'true', label: 'Zobrazit' },
@@ -1497,6 +1508,7 @@
             type: 'segmented',
             label: `Skryté karty v mřížce (${hiddenCount})`,
             hint: 'V režimu „Upravit karty“ můžeš skrývat jednotlivé karty; prázdné místo drží motorický plán.',
+            visible: () => aacViewMode !== 'match',
             getValue: () => 'keep',
             options: [
               { value: 'keep', label: `Ponechat (${hiddenCount})` },
@@ -1515,6 +1527,7 @@
             id: 'aac-strip',
             type: 'segmented',
             label: 'Proužek věty nahoře',
+            visible: () => aacViewMode !== 'match',
             getValue: () => String(curStrip),
             options: [
               { value: 'true', label: 'Zapnuto' },
@@ -1532,6 +1545,7 @@
             type: 'segmented',
             label: 'Výchozí zobrazení fotek na kartách',
             hint: 'Osa abstrakce od skutečné fotky přes Můstek až k obecnému symbolu.',
+            visible: () => aacViewMode !== 'match',
             getValue: () => curDefMode,
             options: [
               { value: 'photo', label: 'Fotka' },
@@ -1549,7 +1563,8 @@
           {
             id: 'aac-match-choices',
             type: 'segmented',
-            label: 'Fotka → Symbol: počet karet na výběr',
+            label: 'Počet karet na výběr',
+            visible: () => aacViewMode === 'match',
             getValue: () => String(curMatchCh),
             options: [
               { value: '2', label: '2 karty' },
@@ -1570,8 +1585,9 @@
           {
             id: 'aac-match-observe',
             type: 'segmented',
-            label: 'Fotka → Symbol: nejdřív ťuknout na fotku',
+            label: 'Nejdřív ťuknout na fotku nahoře',
             hint: 'Pozorovací reakce (Observing Response) učí dítě nejprve se podívat na vzor nahoře.',
+            visible: () => aacViewMode === 'match',
             getValue: () => String(curObserve),
             options: [
               { value: 'true', label: 'Zapnuto (doporučeno)' },

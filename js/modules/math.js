@@ -51,6 +51,8 @@
   let resultRailInstance = null;
   let guideHighlightTimer = null;
   let lineMilestoneTimer = null;
+  let resultPulseTimer = null;
+  let lastHoverPulseAt = 0;
   let resetActiveDrags = null;
   let customBarOpen = false;
   let customDraft = { a: 4, op: 'add', b: 2 };
@@ -59,6 +61,13 @@
     if (lineMilestoneTimer) {
       clearTimeout(lineMilestoneTimer);
       lineMilestoneTimer = null;
+    }
+  }
+
+  function clearResultPulseTimer() {
+    if (resultPulseTimer) {
+      clearTimeout(resultPulseTimer);
+      resultPulseTimer = null;
     }
   }
 
@@ -129,7 +138,6 @@
 
   function getTraceDepth(ms) {
     const st = ms || getMathState();
-    if (st.traceResult === false && st.traceDepth !== 'result') return 'off';
     if (['full', 'result', 'off'].includes(st.traceDepth)) return st.traceDepth;
     return st.traceResult === false ? 'off' : 'full';
   }
@@ -799,6 +807,7 @@
     global.KlidnaStorage.save();
 
     clearLineMilestoneTimer();
+    clearResultPulseTimer();
     destroyResultRail();
     const maxR = getEffectiveRange(ms);
     const obj = nextObject();
@@ -1020,9 +1029,64 @@
     return getObjectSvg(obj && obj.id);
   }
 
+  function isPictureResultReady(prob, ms) {
+    const st = ms || getMathState();
+    if (!prob || !isHintsEnabled(st)) return false;
+    if (prob.level === 'count') {
+      return prob.countStage !== 'trace' && prob.countedOrder.size >= prob.a && prob.a > 0;
+    }
+    if (isPictureOpMode(st, prob)) {
+      if (prob.op === 'add') {
+        return (prob.picStage === 'op' || prob.solved) && prob.countedOrder.size >= prob.answer && prob.answer > 0;
+      }
+      if (prob.op === 'sub') {
+        const remCnt = prob.picRemoved instanceof Set ? prob.picRemoved.size : 0;
+        return (prob.picStage === 'op' || prob.solved) && remCnt >= prob.b && prob.answer > 0;
+      }
+    }
+    return false;
+  }
+
+  function isResultAnchorSlot(prob, ms, slotKey) {
+    if (!isPictureResultReady(prob, ms) || !slotKey) return false;
+    if (prob.op === 'sub' && prob.picRemoved instanceof Set) {
+      const idx = Number(String(slotKey).split('-')[1]);
+      if (prob.picRemoved.has(idx)) return false;
+    }
+    const num = prob.countedOrder.get(slotKey);
+    const target = prob.level === 'count' ? prob.a : prob.answer;
+    return num === target;
+  }
+
+  function pulseResultAnchor(opts) {
+    const o = opts || {};
+    if (!currentProblem) return false;
+    const ms = getMathState();
+    if (!isHintsEnabled(ms)) return false;
+    const area = document.getElementById('math-visual-area');
+    if (!area || typeof area.querySelector !== 'function') return false;
+    const anchor = area.querySelector('.math-item-btn.is-result-anchor, .math-tray-cell.is-result-anchor');
+    if (!anchor || !anchor.classList) return false;
+    if (o.fromHover) {
+      const now = Date.now();
+      if (now - lastHoverPulseAt < 320) return false;
+      lastHoverPulseAt = now;
+    }
+    clearResultPulseTimer();
+    anchor.classList.remove('is-result-pulse');
+    try { void anchor.offsetWidth; } catch (_e) { /* Node VM */ }
+    anchor.classList.add('is-result-pulse');
+    resultPulseTimer = setTimeout(() => {
+      resultPulseTimer = null;
+      try { anchor.classList.remove('is-result-pulse'); } catch (_e) { /* ignore */ }
+    }, 720);
+    return true;
+  }
+
   function renderCountableItems(count, groupPrefix, removedFromIdx, svgHtml, isFirstGroup, roleClass, opts) {
     const items = [];
     const o = opts || {};
+    const ms = getMathState();
     const useSmallLayout = count <= 4;
     const isWaiting = Boolean(o.waiting);
     const removedSet = o.removedSet instanceof Set ? o.removedSet : null;
@@ -1034,9 +1098,10 @@
       const isRemoved = removedSet ? removedSet.has(i) : (typeof removedFromIdx === 'number' && i >= removedFromIdx);
       const num = currentProblem.countedOrder.get(slotKey);
       const isCue = showTapCue && i === 0 && !isRemoved;
+      const isResultAnchor = !isRemoved && isResultAnchorSlot(currentProblem, ms, slotKey);
       const remRoleCls = (isRemoved && roleClass) ? ' is-role-b-removed' : '';
       const subReadyCls = (subRemovePhase && !isRemoved) ? ' is-sub-removable' : '';
-      const cls = `math-item-btn${roleSuffix}${remRoleCls}${subReadyCls}${isWaiting ? ' is-waiting' : ''}${isRemoved ? ' is-removed' : ''}${num && !isRemoved ? ' is-counted' : ''}${isCue ? ' is-tap-cue' : ''}`;
+      const cls = `math-item-btn${roleSuffix}${remRoleCls}${subReadyCls}${isWaiting ? ' is-waiting' : ''}${isRemoved ? ' is-removed' : ''}${num && !isRemoved ? ' is-counted' : ''}${isCue ? ' is-tap-cue' : ''}${isResultAnchor ? ' is-result-anchor' : ''}`;
       let badge = '';
       if (isRemoved) {
         badge = '<span class="math-item-badge is-removed-badge" aria-hidden="true">−</span>';
@@ -1635,8 +1700,18 @@
               : (slotIdx < prob.answer ? ' is-role-a' : (slotIdx < prob.a ? ' is-role-b' : ''))))
           : '';
 
+        const isBeadResultAnchor = Boolean(
+          hintsOn
+          && !inBuild
+          && !inGate
+          && filled
+          && leftTotal === prob.answer
+          && prob.answer > 0
+          && slotIdx === leftTotal - 1
+        );
+
         slotsHtml.push(`
-          <div class="math-tray-cell${isFiveBreak ? ' is-five-break' : ''}">
+          <div class="math-tray-cell${isFiveBreak ? ' is-five-break' : ''}${isBeadResultAnchor ? ' is-result-anchor' : ''}">
             ${hintsOn ? `<span class="math-tray-num${numRoleCls}" aria-hidden="true">${slotIdx + 1}</span>` : ''}
             <button type="button"
               class="math-tray-slot${filled ? ' is-filled' : ' is-empty'}${slotExtraCls}"
@@ -2523,6 +2598,7 @@
     renderEquation();
     renderChoices();
     renderStarBarAndStatus();
+    pulseResultAnchor();
 
     if (o.speak !== false && global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
@@ -2550,6 +2626,7 @@
     renderEquation();
     renderChoices();
     renderStarBarAndStatus();
+    pulseResultAnchor();
 
     if (o.speak !== false && global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
@@ -3064,6 +3141,11 @@
     const p = currentProblem;
 
     if (!p.solved && p.awaitingEquals) {
+      if (isResultAnchorSlot(p, ms, slotKey)) {
+        pulseResultAnchor();
+        speakNumber(p.level === 'count' ? p.a : p.answer);
+        return;
+      }
       nudgeEqualsGate();
       return;
     }
@@ -3085,6 +3167,7 @@
         }
         const existing = p.countedOrder.get(slotKey);
         if (existing) {
+          if (isResultAnchorSlot(p, ms, slotKey)) pulseResultAnchor();
           speakNumber(existing);
           return;
         }
@@ -3182,6 +3265,7 @@
         // Po odebrání všech „b“ si dítě může kdykoli kliknout na zbývající obrázky a spočítat si je
         if (!p.picRemoved.has(idx)) {
           const val = p.countedOrder.get(slotKey);
+          if (isResultAnchorSlot(p, ms, slotKey)) pulseResultAnchor();
           if (val) speakNumber(val);
         }
         return;
@@ -3193,6 +3277,7 @@
       if (p.countStage === 'trace') return;
       const existing = p.countedOrder.get(slotKey);
       if (existing) {
+        if (isResultAnchorSlot(p, ms, slotKey)) pulseResultAnchor();
         speakNumber(existing);
         return;
       }
@@ -3210,6 +3295,7 @@
     // Replay
     const existing = p.countedOrder.get(slotKey);
     if (existing) {
+      if (isResultAnchorSlot(p, ms, slotKey)) pulseResultAnchor();
       speakNumber(existing);
       return;
     }
@@ -3236,6 +3322,7 @@
     renderEquation();
     renderChoices();
     renderStarBarAndStatus();
+    pulseResultAnchor();
 
     const solvedProb = currentProblem;
     const isSeriesDone = sessionSolved >= goal;
@@ -3576,6 +3663,7 @@
 
   function startNewProblem(shouldSpeak) {
     clearLineMilestoneTimer();
+    clearResultPulseTimer();
     destroyResultRail();
     generateProblem();
     renderAll();
@@ -3583,10 +3671,45 @@
     if (shouldSpeak) speakProblemPrompt(currentProblem);
   }
 
-  /* Architektonický háček pro Etapu 3.5 (Denní plán úkolů / TEACCH Mise) */
+  let sessionSavedSettings = null;
+
+  function restoreSessionSettings() {
+    if (!sessionSavedSettings) return;
+    const ms = getMathState();
+    const snap = sessionSavedSettings;
+    sessionSavedSettings = null;
+    ms.level = snap.level;
+    ms.handsOp = snap.handsOp;
+    ms.range = snap.range;
+    ms.op = snap.op;
+    ms.goalCount = snap.goalCount;
+    ms.choiceCount = snap.choiceCount;
+    ms.choiceVisual = snap.choiceVisual;
+    ms.traceDepth = snap.traceDepth;
+    ms.traceResult = snap.traceResult;
+    ms.visualMode = snap.visualMode;
+    ms.beadsMode = snap.beadsMode;
+  }
+
+  /* Architektonický háček pro Etapu 3.5 (Denní plán úkolů / TEACCH Mise) — dočasně přepíná bez přepsání trvalého nastavení uživatele! */
   function startSession(opts) {
     const cfg = opts || {};
     const ms = getMathState();
+    if (!sessionSavedSettings) {
+      sessionSavedSettings = {
+        level: ms.level,
+        handsOp: ms.handsOp,
+        range: ms.range,
+        op: ms.op,
+        goalCount: ms.goalCount,
+        choiceCount: ms.choiceCount,
+        choiceVisual: ms.choiceVisual,
+        traceDepth: getTraceDepth(ms),
+        traceResult: getTraceDepth(ms) !== 'off',
+        visualMode: ms.visualMode,
+        beadsMode: ms.beadsMode
+      };
+    }
     if (['hands', 'count', 'visual', 'numbers'].includes(cfg.level)) ms.level = cfg.level;
     if (['fill', 'add', 'sub'].includes(cfg.handsOp)) ms.handsOp = cfg.handsOp;
     if ([5, 10, 20].includes(Number(cfg.range))) ms.range = Number(cfg.range);
@@ -3609,7 +3732,6 @@
     if (ms.visualMode === 'beads') ms.beadsMode = 'problem';
     sessionSolved = 0;
     sessionCallback = typeof cfg.onComplete === 'function' ? cfg.onComplete : null;
-    global.KlidnaStorage.save();
     startNewProblem(Boolean(cfg.speak));
   }
 
@@ -3883,6 +4005,19 @@
         speakNumber(nextNum);
       };
 
+      // 1 delegovaný listener pro tiché znovuzvýraznění výsledkového obrázku/korálku při najetí myší na PC
+      visualArea.addEventListener('pointerover', (ev) => {
+        if (!currentProblem || currentProblem.tracingActive) return;
+        if (ev.pointerType && ev.pointerType !== 'mouse') return;
+        const anchor = ev.target && ev.target.closest
+          ? ev.target.closest('.math-item-btn.is-result-anchor, .math-tray-cell.is-result-anchor')
+          : null;
+        if (!anchor) return;
+        const fromEl = ev.relatedTarget;
+        if (fromEl && typeof anchor.contains === 'function' && anchor.contains(fromEl)) return;
+        pulseResultAnchor({ fromHover: true });
+      });
+
       visualArea.addEventListener('pointerdown', (ev) => {
         if (!currentProblem || currentProblem.tracingActive) return;
         if (ev.button !== undefined && ev.button !== 0 && ev.pointerType === 'mouse') return;
@@ -4044,7 +4179,7 @@
             const leftTotal = getBeadsLeftTotal(currentProblem);
             currentProblem.beadsLastPrevTotal = snap.startTotal;
             const willSolveNow = ms.beadsMode !== 'explore'
-              && ms.beadsAutoCheck !== false
+              && getCardLockMode(ms) === 'off'
               && !currentProblem.solved
               && leftTotal === currentProblem.answer;
             if (ms.beadsMode === 'explore') {
@@ -4262,7 +4397,10 @@
     if (dotsBtn) {
       dotsBtn.addEventListener('click', () => {
         const ms = getMathState();
-        ms.showDotsHint = !ms.showDotsHint;
+        const nextOn = getMentalFallback(ms) === 'off';
+        ms.showDotsHint = nextOn;
+        ms.numbersHintMode = nextOn ? 'peek' : 'off';
+        ms.mentalFallback = nextOn ? 'beads' : 'off';
         global.KlidnaStorage.save();
         renderAll();
       });
@@ -4319,7 +4457,19 @@
     if (!global.KlidnaModuleDrawer) return;
     global.KlidnaModuleDrawer.register('math', {
       title: 'Nastavení: Matematika',
-      subtitle: 'Změny se hned projeví v příkladu vedle šuplíku.',
+      getTitle: () => {
+        const ms = getMathState();
+        const tier = getActiveTier(ms);
+        const names = {
+          1: ms.level === 'hands' ? '1 · Čísla (Na místa)' : '1 · Čísla (Poznej)',
+          2: '2 · Obrázky',
+          3: ms.beadsMode === 'explore' ? '3 · Korálky (Rozklad)' : '3 · Korálky',
+          4: '4 · Dráha',
+          5: '5 · Z hlavy'
+        };
+        return `Nastavení: Matematika · ${names[tier] || 'Počítání'}`;
+      },
+      subtitle: 'Zobrazeny jsou jen volby pro aktuální úroveň. Vše se ukládá ihned.',
       getItems: () => {
         const ms = getMathState();
         const effRange = getEffectiveRange(ms);
@@ -4413,7 +4563,7 @@
             options: [
               { value: 'after', label: 'Po poskládání' },
               { value: 'always', label: 'Hned aktivní' },
-              { value: 'off', label: 'Bez karet (jen pomůcka)' }
+              { value: 'off', label: 'Bez karet (jen pomůcka)', hidden: getMathState().level === 'count' }
             ],
             onChange: (val) => {
               const st = getMathState();
@@ -4432,7 +4582,7 @@
             visible: () => {
               const st = getMathState();
               if (st.level === 'hands' && st.handsOp !== 'fill') return true;
-              return (st.level === 'count' || st.level === 'visual' || st.level === 'numbers') && !isBeadsExplore(st);
+              return (st.level === 'visual' || st.level === 'numbers') && !isBeadsExplore(st);
             },
             getValue: () => String(curHints),
             options: [
@@ -4704,8 +4854,14 @@
       },
       onLeave: () => {
         clearLineMilestoneTimer();
+        clearResultPulseTimer();
         destroyResultRail();
+        const hadSession = Boolean(sessionSavedSettings);
         sessionCallback = null;
+        restoreSessionSettings();
+        if (hadSession || (currentProblem && currentProblem.tracingActive)) {
+          currentProblem = null;
+        }
         if (typeof resetActiveDrags === 'function') resetActiveDrags();
         if (guideHighlightTimer) {
           clearTimeout(guideHighlightTimer);
@@ -4718,6 +4874,9 @@
 
   function endSession() {
     sessionCallback = null;
+    const hadSession = Boolean(sessionSavedSettings);
+    restoreSessionSettings();
+    if (hadSession) currentProblem = null;
   }
 
   global.KlidnaMathModule = {
@@ -4754,6 +4913,8 @@
     handleTraySlotTap,
     handleBeadsGateClick,
     commitBeadsPosition,
+    isResultAnchorSlot,
+    pulseResultAnchor,
     getResultRail: () => resultRailInstance,
     getCurrentProblem: () => currentProblem
   };

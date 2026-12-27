@@ -1891,7 +1891,15 @@
 
     on('btn-tracing-case', () => {
       const ts = getTracingState();
-      ts.letterCase = ts.letterCase === 'upper' ? 'lower' : (ts.letterCase === 'lower' ? 'digits' : 'upper');
+      const nextCase = ts.letterCase === 'upper' ? 'lower' : (ts.letterCase === 'lower' ? 'digits' : 'upper');
+      if (ts.letterCase === 'digits' && nextCase !== 'digits') {
+        if (String(ts.currentId || '').startsWith('num-')) lastDigitId = ts.currentId;
+        ts.currentId = lastAlphaId || 'a';
+      } else if (ts.letterCase !== 'digits' && nextCase === 'digits') {
+        if (ts.currentId && !String(ts.currentId).startsWith('num-')) lastAlphaId = ts.currentId;
+        ts.currentId = lastDigitId || 'num-1';
+      }
+      ts.letterCase = nextCase;
       global.KlidnaStorage.save();
       loadActiveLetter(false);
     });
@@ -1922,7 +1930,8 @@
     if (!global.KlidnaModuleDrawer) return;
     global.KlidnaModuleDrawer.register('tracing', {
       title: 'Nastavení: Opisování písmenek',
-      subtitle: 'Úpravy platí hned pro aktuální písmenko na plátně.',
+      getTitle: () => (getTracingState().letterCase === 'digits' ? 'Nastavení: Opisování číslic (0–9)' : 'Nastavení: Opisování písmenek'),
+      subtitle: 'Zobrazeny jsou jen volby pro aktuální režim.',
       getItems: () => {
         const ts = getTracingState();
         const curLayout = ts.layoutMode === 'row' ? 'row' : 'single';
@@ -1934,12 +1943,13 @@
           {
             id: 'tracing-layout',
             type: 'segmented',
-            label: '▤ Zobrazení písmenek na ploše',
+            label: 'Zobrazení na ploše',
             hint: 'V režimu „Vedle sebe“ vidí dítě všechna opakování najednou jako na pracovním listu.',
+            visible: () => Number(getTracingState().targetStars) > 1,
             getValue: () => curLayout,
             options: [
               { value: 'single', label: '1 velké (hvězdičky)' },
-              { value: 'row', label: '▤ 2–3 vedle sebe' }
+              { value: 'row', label: '2–3 vedle sebe' }
             ],
             onChange: (val) => {
               const t = getTracingState();
@@ -1951,8 +1961,8 @@
           {
             id: 'tracing-target-stars',
             type: 'segmented',
-            label: '⭐ Počet opakování do splnění',
-            hint: 'Kolikrát má dítě písmenko obtáhnout, než se dosypou hvězdičky.',
+            label: 'Počet opakování do splnění',
+            hint: 'Kolikrát má dítě znak obtáhnout, než se dosypou hvězdičky.',
             getValue: () => String(curStars),
             options: [
               { value: '1', label: '1×' },
@@ -1988,6 +1998,7 @@
             id: 'tracing-filter',
             type: 'segmented',
             label: 'Rozsah abecedy',
+            visible: () => getTracingState().letterCase !== 'digits',
             getValue: () => curFilter,
             options: [
               { value: 'all', label: 'Všechna (42)' },
@@ -2003,6 +2014,7 @@
           {
             id: 'tracing-active-letters',
             type: 'custom',
+            visible: () => getTracingState().letterCase !== 'digits',
             render: (sec) => {
               global.KlidnaModuleDrawer.renderActiveLettersWidget(sec, () => loadActiveLetter(false), false);
             }
@@ -2014,9 +2026,10 @@
               const t = getTracingState();
               const item = getCurrentLetterItem();
               const curCount = item && t.completedCounts ? (t.completedCounts[item.id] || 0) : 0;
+              const dispChar = item ? (t.letterCase === 'lower' ? item.lower : item.upper) : '';
               const lbl = document.createElement('div');
               lbl.className = 'drawer-setting-label';
-              lbl.textContent = '↺ Reset hvězdiček (opáčko)';
+              lbl.textContent = 'Reset hvězdiček (opáčko)';
               sec.appendChild(lbl);
 
               const row = document.createElement('div');
@@ -2026,7 +2039,7 @@
               oneBtn.type = 'button';
               oneBtn.className = 'btn btn-sm';
               oneBtn.disabled = !item || curCount === 0;
-              oneBtn.textContent = item ? `Vynulovat „${item.upper}“ (${curCount}×)` : 'Vynulovat aktuální';
+              oneBtn.textContent = item ? `Vynulovat „${dispChar}“ (${curCount}×)` : 'Vynulovat aktuální';
               oneBtn.addEventListener('click', () => {
                 if (!item || !t.completedCounts) return;
                 delete t.completedCounts[item.id];

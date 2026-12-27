@@ -3972,16 +3972,16 @@ body.hide-parent-tips #parent-tip-of-day {
   color: var(--text-main);
 }
 
-/* Sdílený živý nemodální inspektor nastavení karty (Etapa 5.8 + 5.12: 0 tmavého závoje, 0 backdrop-filter) */
+/* Sdílený kontextový vyskakovací modal nastavení karty (Etapa 5.29 — centrovaný, 2sloupcový, 0 backdrop-filter) */
 .module-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 920;
-  background: transparent;
-  pointer-events: none;
+  z-index: 950;
+  background: rgba(28, 42, 52, 0.44);
   display: flex;
-  justify-content: flex-end;
-  align-items: stretch;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
 }
 
 .module-drawer-backdrop.hidden {
@@ -3990,14 +3990,15 @@ body.hide-parent-tips #parent-tip-of-day {
 
 .module-drawer-panel {
   pointer-events: auto;
-  width: 332px;
-  max-width: 92vw;
-  height: 100%;
+  width: min(740px, 94vw);
+  max-height: 86vh;
   background: var(--bg-app, var(--bg));
-  border-left: 2px solid var(--border-strong);
-  box-shadow: -6px 0 22px rgba(24, 38, 48, 0.14);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 42px rgba(20, 34, 44, 0.24);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   contain: content;
 }
 
@@ -4005,55 +4006,29 @@ body.hide-parent-tips #parent-tip-of-day {
   display: none;
 }
 
-/* Na šířku (>= 900 px): push layout — pracovní plocha vlevo zůstane plně viditelná a klikatelná! */
-@media (min-width: 900px) {
-  body.is-drawer-open .app-shell {
-    padding-right: 348px;
-  }
-}
-
-/* Na výšku (< 900 px — tablet na výšku): kompaktní spodní pruh (~42 %), horní polovina se cvičením 100 % volná */
-@media (max-width: 899px) {
+@media (max-width: 639px) {
   .module-drawer-backdrop {
-    justify-content: center;
-    align-items: flex-end;
+    padding: 8px;
   }
 
   .module-drawer-panel {
     width: 100%;
-    max-width: 100%;
-    height: min(44vh, 360px);
-    border-left: none;
-    border-top: 2px solid var(--border-strong);
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -8px 26px rgba(24, 38, 48, 0.16);
-  }
-
-  .module-drawer-handle {
-    display: block;
-    width: 46px;
-    height: 5px;
-    border-radius: 999px;
-    background: var(--border-strong);
-    margin: 8px auto 0;
-    flex-shrink: 0;
+    max-height: 90vh;
+    border-radius: 16px;
   }
 
   .module-drawer-header {
-    padding: 8px 14px 8px;
+    padding: 12px 14px 10px;
   }
 
   .module-drawer-body {
-    padding: 10px 14px 14px;
+    padding: 12px 14px 16px;
+    grid-template-columns: 1fr;
     gap: 10px;
   }
 
   .module-drawer-footer {
-    padding: 8px 14px;
-  }
-
-  body.is-drawer-open .app-shell {
-    padding-bottom: min(46vh, 380px);
+    padding: 10px 14px;
   }
 }
 
@@ -8029,5 +8004,169 @@ body.hide-parent-tips #parent-tip-of-day {
 @media (max-width: 600px) {
   .parent-activity-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ==========================================================================
+   ETAPA 5.29: 2SLOUPCOVÝ MODAL NASTAVENÍ KARTY & KOMPAKTNÍ POKROČILÉ VOLBY
+   ========================================================================== */
+
+.module-drawer-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+
+.drawer-setting-block.is-full-span {
+  grid-column: 1 / -1;
+}
+
+.module-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.module-drawer-saved-msg {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.module-drawer-saved-msg.is-saved-flash {
+  color: #3f754a;
+}
+
+.parent-adv-details {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.parent-adv-summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--primary);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.parent-adv-summary::-webkit-details-marker {
+  display: none;
+}
+
+.parent-adv-summary::after {
+  content: '▾';
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.parent-adv-details[open] .parent-adv-summary::after {
+  content: '▴';
+}
+
+.parent-adv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 4px 4px;
+}
+
+/* ---------- ETAPA 5.29b: Vizuální podpora výsledkového obrázku a korálku (princip kardinality) ---------- */
+.math-item-btn.is-counted.is-result-anchor,
+.math-item-btn.is-role-a.is-counted.is-result-anchor,
+.math-item-btn.is-role-b.is-counted.is-result-anchor {
+  border-color: #4e7a5d;
+  background: #e8f4ec;
+  box-shadow: 0 0 0 3px rgba(78, 122, 93, 0.22);
+}
+
+.math-item-btn.is-counted.is-result-anchor .math-item-badge,
+.math-item-btn.is-role-a.is-counted.is-result-anchor .math-item-badge,
+.math-item-btn.is-role-b.is-counted.is-result-anchor .math-item-badge {
+  background: #4e7a5d;
+  color: #ffffff;
+  min-width: 28px;
+  height: 28px;
+  top: -9px;
+  right: -9px;
+  font-size: 0.94rem;
+  box-shadow: 0 0 0 2.5px #ffffff, 0 2px 6px rgba(45, 86, 59, 0.28);
+}
+
+.math-item-btn.is-result-anchor.is-result-pulse {
+  animation: mathResultGlow 680ms ease-out 1;
+}
+
+.math-item-btn.is-result-anchor.is-result-pulse .math-item-badge {
+  animation: mathResultBadgePop 680ms ease-out 1;
+}
+
+.math-tray-cell.is-result-anchor .math-tray-num {
+  color: #ffffff;
+  background: #4e7a5d;
+  border-radius: 999px;
+  min-width: 24px;
+  padding: 1px 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px rgba(78, 122, 93, 0.22);
+}
+
+.math-tray-cell.is-result-anchor .math-tray-slot.is-filled {
+  border-color: #4e7a5d;
+  box-shadow: 0 0 0 3px rgba(78, 122, 93, 0.22);
+}
+
+.math-tray-cell.is-result-anchor.is-result-pulse .math-tray-num {
+  animation: mathResultBadgePop 680ms ease-out 1;
+}
+
+.math-tray-cell.is-result-anchor.is-result-pulse .math-tray-slot.is-filled {
+  animation: mathResultGlow 680ms ease-out 1;
+}
+
+@keyframes mathResultGlow {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 2px rgba(78, 122, 93, 0.22);
+  }
+  42% {
+    transform: scale(1.07);
+    box-shadow: 0 0 0 10px rgba(78, 122, 93, 0.24);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 3px rgba(78, 122, 93, 0.22);
+  }
+}
+
+@keyframes mathResultBadgePop {
+  0% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .math-item-btn.is-result-anchor.is-result-pulse,
+  .math-item-btn.is-result-anchor.is-result-pulse .math-item-badge,
+  .math-tray-cell.is-result-anchor.is-result-pulse .math-tray-num,
+  .math-tray-cell.is-result-anchor.is-result-pulse .math-tray-slot.is-filled {
+    animation: none;
   }
 }

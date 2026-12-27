@@ -13,6 +13,8 @@
   const registry = new Map();
   let activeModuleId = null;
   let initialized = false;
+  let savedFlashTimer = null;
+  let backdropPointerDownTarget = null;
 
   function esc(str) {
     if (global.KlidnaI18n && typeof global.KlidnaI18n.escapeHtml === 'function') {
@@ -31,9 +33,33 @@
       title: document.getElementById('module-drawer-title'),
       subtitle: document.getElementById('module-drawer-subtitle'),
       body: document.getElementById('module-drawer-body'),
+      savedMsg: document.getElementById('module-drawer-saved-msg'),
       closeBtn: document.getElementById('btn-module-drawer-close'),
       doneBtn: document.getElementById('btn-module-drawer-done')
     };
+  }
+
+  function flashSavedBadge() {
+    const { savedMsg } = getEls();
+    if (!savedMsg) return;
+    if (savedFlashTimer) clearTimeout(savedFlashTimer);
+    savedMsg.textContent = '✓ Uloženo natrvalo';
+    if (savedMsg.classList) savedMsg.classList.add('is-saved-flash');
+    savedFlashTimer = setTimeout(() => {
+      savedFlashTimer = null;
+      if (savedMsg.classList) savedMsg.classList.remove('is-saved-flash');
+      savedMsg.textContent = 'Ukládá se automaticky';
+    }, 1800);
+  }
+
+  function getVisibleItemIds(moduleId) {
+    const cfg = registry.get(moduleId);
+    if (!cfg) return [];
+    const items = typeof cfg.getItems === 'function' ? cfg.getItems() : (cfg.items || []);
+    return items
+      .filter((item) => item && (typeof item.visible !== 'function' || item.visible()))
+      .map((item) => item.id)
+      .filter(Boolean);
   }
 
   function register(moduleId, config) {
@@ -64,6 +90,10 @@
   function close() {
     const { backdrop } = getEls();
     activeModuleId = null;
+    if (savedFlashTimer) {
+      clearTimeout(savedFlashTimer);
+      savedFlashTimer = null;
+    }
     if (backdrop) {
       backdrop.classList.add('hidden');
       backdrop.setAttribute('aria-hidden', 'true');
@@ -80,10 +110,12 @@
     const cfg = registry.get(activeModuleId);
     if (!cfg) return;
 
-    if (title) title.textContent = cfg.title || 'Nastavení karty';
+    const resolvedTitle = typeof cfg.getTitle === 'function' ? cfg.getTitle() : (cfg.title || 'Nastavení karty');
+    const resolvedSubtitle = typeof cfg.getSubtitle === 'function' ? cfg.getSubtitle() : (cfg.subtitle || '');
+    if (title) title.textContent = resolvedTitle;
     if (subtitle) {
-      subtitle.textContent = cfg.subtitle || '';
-      subtitle.classList.toggle('hidden', !cfg.subtitle);
+      subtitle.textContent = resolvedSubtitle;
+      subtitle.classList.toggle('hidden', !resolvedSubtitle);
     }
 
     const items = typeof cfg.getItems === 'function' ? cfg.getItems() : (cfg.items || []);
@@ -94,7 +126,7 @@
       if (typeof item.visible === 'function' && !item.visible()) return;
 
       const sec = document.createElement('div');
-      sec.className = 'drawer-setting-block';
+      sec.className = item.type === 'custom' ? 'drawer-setting-block is-full-span' : 'drawer-setting-block';
       if (item.id) sec.dataset.drawerItem = item.id;
 
       if (item.type === 'segmented') {
@@ -121,6 +153,7 @@
           btn.addEventListener('click', () => {
             if (typeof item.onChange === 'function') item.onChange(opt.value);
             if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+            flashSavedBadge();
             renderBody();
           });
           seg.appendChild(btn);
@@ -166,7 +199,11 @@
   function open(moduleId) {
     if (!registry.has(moduleId)) return false;
     activeModuleId = moduleId;
-    const { backdrop } = getEls();
+    const { backdrop, savedMsg } = getEls();
+    if (savedMsg) {
+      savedMsg.textContent = 'Ukládá se automaticky';
+      if (savedMsg.classList) savedMsg.classList.remove('is-saved-flash');
+    }
     renderBody();
     if (backdrop) {
       backdrop.classList.remove('hidden');
@@ -304,10 +341,21 @@
   function init() {
     if (initialized) return;
     initialized = true;
-    const { closeBtn, doneBtn } = getEls();
+    const { backdrop, closeBtn, doneBtn } = getEls();
 
     if (closeBtn) closeBtn.addEventListener('click', close);
     if (doneBtn) doneBtn.addEventListener('click', close);
+    if (backdrop) {
+      backdrop.addEventListener('mousedown', (ev) => {
+        backdropPointerDownTarget = ev.target;
+      });
+      backdrop.addEventListener('click', (ev) => {
+        if (ev.target === backdrop && backdropPointerDownTarget === backdrop) {
+          close();
+        }
+        backdropPointerDownTarget = null;
+      });
+    }
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape' && activeModuleId) close();
     });
@@ -341,6 +389,7 @@
     init,
     register,
     getRegisteredIds,
+    getVisibleItemIds,
     open,
     openForRoute,
     close,

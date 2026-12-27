@@ -560,10 +560,15 @@
     return parsed;
   }
 
+  let sessionSavedLevel = null;
+
   function startSession(opts) {
     const cfg = opts || {};
     const goal = [3, 5].includes(Number(cfg.goalCount)) ? Number(cfg.goalCount) : 3;
     const s = getSentState();
+    if (sessionSavedLevel === null) {
+      sessionSavedLevel = s.magnetLevel || 'words2';
+    }
     if (['phonemes', 'words2', 'words3'].includes(cfg.magnetLevel)) {
       s.magnetLevel = cfg.magnetLevel;
     }
@@ -577,13 +582,17 @@
       count: 0,
       onComplete: typeof cfg.onComplete === 'function' ? cfg.onComplete : null
     };
-    global.KlidnaStorage.save();
     resetCurrentItem(false);
   }
 
   function endSession() {
     missionSession = null;
     customFocusItem = null;
+    if (sessionSavedLevel !== null) {
+      const s = getSentState();
+      s.magnetLevel = sessionSavedLevel;
+      sessionSavedLevel = null;
+    }
     render();
   }
 

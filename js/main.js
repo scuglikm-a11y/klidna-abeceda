@@ -374,7 +374,7 @@
     updatePwaInstallUI();
   }
 
-  const APP_VERSION = 'e5-23';
+  const APP_VERSION = 'e5-24';
   let swRegistration = null;
 
   function registerServiceWorker() {
