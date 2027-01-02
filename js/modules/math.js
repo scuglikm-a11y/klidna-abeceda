@@ -1978,8 +1978,9 @@
     } else if (p.op === 'add') {
       ensureProblemPictureState(p, false);
       const rightWaiting = !p.solved && (p.picStage === 'build' || p.picStage === 'gate');
+      const opWaiting = !p.solved && !p.tracingActive && p.picStage === 'build';
       const gateActive = !p.solved && !p.tracingActive && p.picStage === 'gate';
-      const picPlusCls = `math-pic-op-btn is-op-add${gateActive ? ' is-gate-active' : ''}${p.picGateNudge ? ' is-gate-nudge' : ''}`;
+      const picPlusCls = `math-pic-op-btn is-op-add${opWaiting ? ' is-waiting' : ''}${gateActive ? ' is-gate-active' : ''}${p.picGateNudge ? ' is-gate-nudge' : ''}`;
       area.innerHTML = `
         <div class="math-group-box${hintsOn ? ' is-role-a' : ''}${p.picStage === 'build' && !p.solved ? ' is-active-group' : ''}">
           ${renderCountableItems(p.a, 'a', null, visual, true, hintsOn ? 'is-role-a' : '')}
@@ -1999,8 +2000,9 @@
       ensureProblemPictureState(p, false);
       const remSet = p.picRemoved instanceof Set ? p.picRemoved : new Set();
       const inSubOp = !p.solved && p.picStage === 'op' && remSet.size < p.b;
+      const opWaiting = !p.solved && !p.tracingActive && p.picStage === 'build';
       const gateActive = !p.solved && !p.tracingActive && p.picStage === 'gate';
-      const picMinusCls = `math-pic-op-btn is-op-sub${gateActive ? ' is-gate-active' : ''}${p.picGateNudge ? ' is-gate-nudge' : ''}`;
+      const picMinusCls = `math-pic-op-btn is-op-sub${opWaiting ? ' is-waiting' : ''}${gateActive ? ' is-gate-active' : ''}${p.picGateNudge ? ' is-gate-nudge' : ''}`;
       const capText = p.picStage === 'build' && !p.solved
         ? `${p.a}`
         : (p.picStage === 'gate' && !p.solved
@@ -2159,6 +2161,7 @@
         || (inPic && p.picStage === 'gate')
         || (inLine && p.lineStage === 'gate')
       );
+      const isPicMirrorGate = Boolean(inAnyGate && inPic && p.picStage === 'gate');
       const gateNudge = Boolean((inBeads && p.beadsGateNudge) || (inPic && p.picGateNudge) || (inLine && p.lineGateNudge));
       const inSecondStep = !revealed && !p.readyForChoice && !p.awaitingEquals && (
         isTracingB
@@ -2166,8 +2169,11 @@
         || (inBeads && p.beadsStage === 'op' && ms.lineTwoStep !== false)
         || (inPic && p.picStage === 'op' && ms.lineTwoStep !== false)
       );
+      const opGateCls = isPicMirrorGate
+        ? `math-eq-op-btn is-gate-mirror is-op-${p.op}${gateNudge ? ' is-gate-nudge' : ''}`
+        : `math-eq-op-btn is-gate-active is-op-${p.op}${gateNudge ? ' is-gate-nudge' : ''}`;
       const opHtml = inAnyGate
-        ? `<button type="button" class="math-eq-op-btn is-gate-active is-op-${p.op}${gateNudge ? ' is-gate-nudge' : ''}" id="btn-math-eq-gate" data-math-gate="1" data-beads-gate="1" aria-label="Zmáčkni ${opAria.toLowerCase()}"><span class="math-eq-op-sign" aria-hidden="true">${sign}</span></button>`
+        ? `<button type="button" class="${opGateCls}" id="btn-math-eq-gate" data-math-gate="1" data-beads-gate="1" aria-label="Zmáčkni ${opAria.toLowerCase()}"><span class="math-eq-op-sign" aria-hidden="true">${sign}</span></button>`
         : `<button type="button" class="math-eq-speak-btn math-eq-op-plain${hintsOn ? ' math-eq-role-op' : ''}" data-math-eq-speak="op" aria-label="${opAria}">${sign}</button>`;
       const eqHtml = (!revealed && !p.tracingActive && p.awaitingEquals)
         ? `<button type="button" class="math-eq-op-btn is-gate-active is-op-equals${p.equalsNudge ? ' is-gate-nudge' : ''}" id="btn-math-eq-equals" data-math-equals="1" aria-label="Zmáčkni rovná se"><span class="math-eq-op-sign" aria-hidden="true">=</span></button>`
