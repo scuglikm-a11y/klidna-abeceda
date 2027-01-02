@@ -841,11 +841,19 @@
     `;
 
     if (statusEl) {
-      statusEl.textContent = q.solved
-        ? `Správně! ${q.target.slovo} — fotka i symbol patří k sobě.`
+      const ico = (n) => (global.KlidnaIcons ? global.KlidnaIcons.svg(n) : '');
+      const isDoneSeries = q.solved && matchState.solved >= matchState.goalCount;
+      const isNudge = !q.solved && (needsObserve || q.wrongKeys.size > 0);
+      statusEl.classList.add('pas-cue');
+      statusEl.classList.toggle('is-celebrate', isDoneSeries);
+      statusEl.classList.toggle('is-success', q.solved && !isDoneSeries);
+      statusEl.classList.toggle('is-nudge', isNudge);
+      statusEl.classList.toggle('is-action', !q.solved && !isNudge);
+      statusEl.innerHTML = q.solved
+        ? `${ico(isDoneSeries ? 'trophy' : 'check')} <span>Správně! ${escapeHtml(q.target.slovo)} — fotka i symbol patří k sobě.</span>`
         : (needsObserve
-          ? 'Nejdřív klepni na fotku nahoře, pak vyber stejný obrázek.'
-          : 'Který kreslený obrázek je stejný jako fotka?');
+          ? `${ico('eye')} <span>Nejdřív klepni na fotku nahoře, pak vyber stejný obrázek.</span>`
+          : `${ico('play')} <span>Který kreslený obrázek je stejný jako fotka?</span>`);
     }
   }
 

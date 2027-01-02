@@ -191,11 +191,15 @@
      REŽIM 2: 🎯 NAJDI (Barvy | Tvary | Barva + tvar, Field Size 2/3/4)
      ======================================================================== */
 
-  function setFindStatus(text, ok) {
+  function setFindStatus(text, toneOrOk) {
     const el = document.getElementById('cs-find-status');
     if (!el) return;
+    const tone = toneOrOk === true ? 'success' : (typeof toneOrOk === 'string' ? toneOrOk : 'action');
     el.textContent = text || '';
-    el.classList.toggle('is-ok', Boolean(ok));
+    el.classList.add('pas-cue');
+    el.classList.remove('is-action', 'is-nudge', 'is-success', 'is-celebrate', 'is-ok');
+    el.classList.add(`is-${tone}`);
+    if (tone === 'success' || tone === 'celebrate') el.classList.add('is-ok');
   }
 
   function renderFindStars() {
@@ -399,10 +403,10 @@
       }
 
       if (findState.wrongStreak >= 2 && global.KlidnaAudio) {
-        setFindStatus(`Zkus jinou kartu — ${task.speakPrompt}`, false);
+        setFindStatus(`Zkus jinou kartu — ${task.speakPrompt}`, 'nudge');
         global.KlidnaAudio.speak(`Zkus jinou kartu. ${task.speakPrompt}`, { kind: 'sentence' });
       } else {
-        setFindStatus('Zkus jinou kartu.', false);
+        setFindStatus('Zkus jinou kartu.', 'nudge');
       }
       return;
     }
@@ -418,9 +422,8 @@
       global.KlidnaStorage.recordDailyActivity('colorsShapes', 1);
     }
     renderFindStars();
-    setFindStatus(`⭐ ${task.praiseText}`, true);
-
     const finished = findState.doneCount >= findState.goalCount;
+    setFindStatus(task.praiseText, finished ? 'celebrate' : 'success');
     if (global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
       try {
@@ -536,8 +539,16 @@
     if (titleEl) titleEl.textContent = shape.name;
     if (previewEl) previewEl.innerHTML = data.renderShapeSvg(shape.id, getCurrentPenColor(), '#2a4150');
     if (statusEl) {
-      statusEl.textContent = `Obtáhni ${shape.acc} prstem po kolejnici.`;
-      statusEl.classList.remove('is-ok');
+      const icoPlay = global.KlidnaIcons ? global.KlidnaIcons.svg('play') : '';
+      const target = (activeSession && Number(activeSession.goalCount))
+        || ([1, 2, 3, 5].includes(Number(cs.traceTargetStars)) ? Number(cs.traceTargetStars) : 3);
+      const isRepeat = !resetCounter && traceGoalDone > 0 && traceGoalDone < target;
+      statusEl.innerHTML = isRepeat
+        ? `${icoPlay} <span>Jedeme znova od puntíku (${traceGoalDone}/${target})</span>`
+        : `${icoPlay} <span>Obtáhni ${shape.acc} prstem od puntíku.</span>`;
+      statusEl.classList.add('pas-cue');
+      statusEl.classList.remove('is-ok', 'is-success', 'is-celebrate', 'is-nudge');
+      statusEl.classList.add('is-action');
     }
 
     renderTraceStars();
@@ -569,10 +580,16 @@
     }
     renderTraceStars();
 
+    const finished = traceGoalDone >= target;
     const statusEl = document.getElementById('cs-trace-status');
     if (statusEl) {
-      statusEl.textContent = `⭐ Výborně! To je ${shape.name.toLowerCase()}.`;
-      statusEl.classList.add('is-ok');
+      const icoDone = global.KlidnaIcons ? global.KlidnaIcons.svg(finished ? 'trophy' : 'check') : '';
+      statusEl.innerHTML = finished
+        ? `${icoDone} <span>Hotovo! To je ${shape.name.toLowerCase()} (${target}/${target}).</span>`
+        : `${icoDone} <span>Skvělé! To je ${shape.name.toLowerCase()} (${traceGoalDone}/${target}).</span>`;
+      statusEl.classList.add('pas-cue');
+      statusEl.classList.remove('is-action', 'is-nudge', 'is-success', 'is-celebrate');
+      statusEl.classList.add(finished ? 'is-celebrate' : 'is-success', 'is-ok');
     }
 
     let wordDone = Promise.resolve(false);
@@ -581,7 +598,6 @@
       wordDone = Promise.resolve(global.KlidnaAudio.speak(shape.name, { kind: 'word' })).catch(() => false);
     }
 
-    const finished = traceGoalDone >= target;
     const epochRef = viewEpoch;
     let waitEnd = wordDone;
     if (finished && global.KlidnaReward) {

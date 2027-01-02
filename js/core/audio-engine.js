@@ -980,8 +980,8 @@
   const prewarmQueue = [];
 
   async function waitForLiveIdle() {
-    while (liveSpeakDepth > 0 || (Date.now() - lastLiveSpeakAt) < 650) {
-      await new Promise((r) => setTimeout(r, 140));
+    while (liveSpeakDepth > 0 || (Date.now() - lastLiveSpeakAt) < 1400) {
+      await new Promise((r) => setTimeout(r, 180));
     }
   }
 
@@ -1030,13 +1030,25 @@
     return drainPrewarmQueue();
   }
 
-  /* Sekvenční čtení (Přečíst pomalu / Po slabikách): čeká poctivě na každý krok, nikdy neutíná! */
+  /* Sekvenční čtení (Přečíst pomalu / Po slabikách / Matematika):
+     Etapa 5.32: lookahead pipelining — během přehrávání kroku i už na pozadí připravuje krok i+1! */
   async function speakSequence(items, callbacks) {
     stopAll();
     const myToken = playbackToken;
     const pauseMs = (callbacks && typeof callbacks.pauseMs === 'number') ? callbacks.pauseMs : 220;
     liveSpeakDepth += 1;
     lastLiveSpeakAt = Date.now();
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true, voiceId: 'kasandra', speechRate: 'calm' };
+    const voiceId = st.voiceId || 'kasandra';
+    const defRate = SPEECH_RATES[st.speechRate] || 0.92;
+    const prefetchStep = (idx) => {
+      if (!st.soundEnabled || !voiceId || voiceId === 'system' || idx >= items.length) return;
+      const nxt = items[idx];
+      if (!nxt || !nxt.text) return;
+      const kind = nxt.kind || 'word';
+      const rate = nxt.rate || defRate;
+      synthesizeAndCacheUrl(voiceId, nxt.text, rate, { kind, silent: true }).catch(() => {});
+    };
     try {
       for (let i = 0; i < items.length; i++) {
         if (myToken !== playbackToken) break;
@@ -1044,6 +1056,8 @@
         if (callbacks && typeof callbacks.onStep === 'function') {
           callbacks.onStep(item, i);
         }
+        // Během přehrávání aktuálního kroku tiše předpřipravíme následující krok v RAM
+        prefetchStep(i + 1);
         await speakItemInternal(item.text, { kind: item.kind || 'word', rate: item.rate }, myToken);
         if (myToken !== playbackToken) break;
         if (i < items.length - 1 && pauseMs > 0) {

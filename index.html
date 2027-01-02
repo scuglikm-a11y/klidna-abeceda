@@ -347,11 +347,11 @@
           <button type="button" class="btn btn-sm" id="btn-math-custom-close" aria-label="Zavřít vlastní příklad"><span class="ui-icon" data-ui-icon="close"></span></button>
         </div>
 
-        <!-- Vizuální plocha (Montessori 5-rámeček s klikatelnými obrázky / pomocnými tečkami) -->
-        <div class="math-visual-area" id="math-visual-area" aria-label="Obrázky k počítání"></div>
-
-        <!-- Velká čitelná rovnice s prázdným Zeigarnik slotem [ ? ] -->
+        <!-- Velká čitelná rovnice NAHOŘE (každý prvek je klikací a mluvící; ruka pod ní nezakrývá zadání) -->
         <div class="math-equation-row" id="math-equation-row" aria-live="polite"></div>
+
+        <!-- Vizuální plocha (obrázky, korálky, dráha hned pod rovnicí) -->
+        <div class="math-visual-area" id="math-visual-area" aria-label="Obrázky k počítání"></div>
 
         <!-- 4 velké bezchybové karty odpovědí -->
         <div class="math-choices-grid" id="math-choices-grid" aria-label="Možnosti odpovědi"></div>
@@ -1160,7 +1160,7 @@
             </div>
             <p id="parent-backup-msg" style="margin: 0; font-size: 0.86rem; color: var(--text-muted);" aria-live="polite"></p>
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border);">
-              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-25</span>
+              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-26</span>
               <button type="button" class="btn btn-sm" id="btn-check-pwa-update"><span class="ui-icon" data-ui-icon="reset"></span><span class="ui-btn-lbl">Zkontrolovat aktualizaci</span></button>
             </div>
             <div style="padding-top: 10px; border-top: 1px solid var(--border);">

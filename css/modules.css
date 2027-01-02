@@ -8330,3 +8330,277 @@ body.hide-parent-tips #parent-tip-of-day {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   ETAPA 5.32: 5BAREVNÝ PAS JAZYK UPOZORNĚNÍ (.pas-cue), MLUVÍCÍ ROVNICE,
+               FUNKČNÍ + / − U OBRÁZKŮ & KARTA UKONČENÍ ÚKOLU
+   ========================================================================== */
+
+.pas-cue {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--text);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.pas-cue.is-action {
+  background: #edf4fb;
+  border-color: #7ea3c4;
+  color: #214563;
+}
+
+.pas-cue.is-nudge {
+  background: #fef6e4;
+  border-color: #d8a64e;
+  color: #6e470c;
+}
+
+.pas-cue.is-success {
+  background: #ebf6ee;
+  border-color: #6ea07c;
+  color: #1f4f2d;
+}
+
+.pas-cue.is-celebrate {
+  background: #fdf4d7;
+  border-color: #d4a137;
+  color: #624208;
+}
+
+.pas-cue.is-pause {
+  background: #edf5ee;
+  border-color: #8eb38d;
+  color: #264d2d;
+  border-radius: var(--radius-sm);
+}
+
+.pas-cue-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+}
+
+.pas-cue-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  background: transparent;
+  opacity: 0.45;
+}
+
+.pas-cue-dot.is-filled {
+  background: #d49b2a;
+  border-color: #b88116;
+  opacity: 1;
+}
+
+/* Mluvící klikací prvky v rovnici Matematiky (3 + 2 = ?) */
+.math-eq-speak-btn {
+  appearance: none;
+  border: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  line-height: 1.1;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.math-eq-speak-btn:hover,
+.math-eq-speak-btn:focus-visible {
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+  outline: none;
+}
+
+.math-eq-speak-btn.math-answer-slot {
+  border: 2.5px dashed var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.math-eq-speak-btn.math-answer-slot.is-filled {
+  border-style: solid;
+  border-color: #5e8f6d;
+  background: #ebf6ee;
+  color: #1f4f2d;
+}
+
+.math-eq-speak-btn.math-answer-slot.is-ready-choice {
+  border-style: solid;
+  border-color: #4f7396;
+  background: #edf4fb;
+}
+
+/* Funkční kulaté tlačítko (+) mezi obrázky a (−) za řadou obrázků */
+.math-pic-op-btn {
+  appearance: none;
+  flex: 0 0 auto;
+  min-width: 56px;
+  min-height: 56px;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 2.5px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 1.8rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  box-shadow: var(--shadow-sm);
+  user-select: none;
+}
+
+.math-pic-op-btn.is-op-add {
+  border-color: #d4943a;
+  color: #8c550c;
+  background: #fdf6e8;
+}
+
+.math-pic-op-btn.is-op-sub {
+  border-color: #c96f5b;
+  color: #873726;
+  background: #fdf2ef;
+}
+
+.math-pic-op-btn.is-gate-active {
+  border-width: 3px;
+  box-shadow: 0 0 0 6px rgba(201, 134, 44, 0.24);
+  transform: scale(1.08);
+}
+
+.math-pic-op-btn.is-op-add.is-gate-active {
+  background: #c9862c;
+  border-color: #9e6416;
+  color: #ffffff;
+}
+
+.math-pic-op-btn.is-op-sub.is-gate-active {
+  background: #c9685b;
+  border-color: #994035;
+  color: #ffffff;
+}
+
+@keyframes mathEqPulse {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.is-eq-pulse {
+  animation: mathEqPulse 340ms ease-out 1;
+}
+
+@keyframes mathChoicesCue {
+  0%   { box-shadow: 0 0 0 0 rgba(79, 115, 150, 0.28); }
+  50%  { box-shadow: 0 0 0 8px rgba(79, 115, 150, 0.16); }
+  100% { box-shadow: 0 0 0 0 rgba(79, 115, 150, 0); }
+}
+
+.math-choices-grid.is-choices-cue {
+  border-radius: var(--radius-md);
+  animation: mathChoicesCue 650ms ease-out 1;
+}
+
+/* Přívětivé barevně sjednocené karty ukončení úkolu a závěru plánu */
+.mission-step-card.is-between {
+  border-top: 6px solid #5f946f;
+  background: linear-gradient(180deg, #f3faf5 0%, var(--surface-raised) 38%);
+}
+
+.mission-step-card.is-celebrate {
+  border-top: 6px solid #d4a137;
+  background: linear-gradient(180deg, #fdf6df 0%, var(--surface-raised) 44%);
+}
+
+.mission-stage-medal {
+  width: 68px;
+  height: 68px;
+  margin: 4px auto 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mission-stage-medal svg {
+  width: 34px;
+  height: 34px;
+}
+
+.mission-stage-medal.is-success {
+  background: #dff2e4;
+  border: 3px solid #6ea07c;
+  color: #1f4f2d;
+}
+
+.mission-stage-medal.is-celebrate {
+  background: #fceec2;
+  border: 3px solid #d4a137;
+  color: #704b08;
+}
+
+.mission-next-card {
+  max-width: 480px;
+  margin: 6px auto 14px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border);
+  border-left-width: 6px;
+  background: var(--surface-raised);
+  text-align: left;
+}
+
+.mission-next-card[data-mod="tracing"]      { border-left-color: #4f7396; background: #f3f7fb; }
+.mission-next-card[data-mod="math"]         { border-left-color: #c9862c; background: #fdf8ef; }
+.mission-next-card[data-mod="sentences"]    { border-left-color: #4e8762; background: #f2f8f4; }
+.mission-next-card[data-mod="calendar"]     { border-left-color: #2f8a96; background: #f0f9fa; }
+.mission-next-card[data-mod="match"]        { border-left-color: #c9685b; background: #fdf3f1; }
+.mission-next-card[data-mod="colorsShapes"] { border-left-color: #82619e; background: #f7f3fa; }
+
+.mission-next-kicker {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.mission-next-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-eq-pulse,
+  .math-choices-grid.is-choices-cue {
+    animation: none;
+  }
+}

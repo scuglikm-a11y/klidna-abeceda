@@ -404,21 +404,27 @@
     const statusBar = document.getElementById('cal-status-bar');
     if (statusBar) {
       const isLessonDone = q.solved && sessionSolved >= goal;
-      statusBar.classList.toggle('is-success', q.solved);
+      const isNudge = !q.solved && q.wrongIds.size > 0;
+      const ico = (n, fb) => (global.KlidnaIcons ? global.KlidnaIcons.svg(n) : fb);
+      statusBar.classList.add('pas-cue');
+      statusBar.classList.toggle('is-celebrate', isLessonDone);
+      statusBar.classList.toggle('is-success', q.solved && !isLessonDone);
+      statusBar.classList.toggle('is-nudge', isNudge);
+      statusBar.classList.toggle('is-action', !q.solved && !isNudge);
       if (isLessonDone) {
         statusBar.innerHTML = `
-          <span>⭐ Výborně! Celá série splněna (${goal}/${goal})</span>
-          <button type="button" class="btn btn-sm btn-primary" data-cal-action="new-series">↺ Nová série</button>
+          <span>${ico('trophy', '')} Výborně! Celá série splněna (${goal}/${goal})</span>
+          <button type="button" class="btn btn-sm btn-primary" data-cal-action="new-series">${ico('reset', '↺')} Nová série</button>
         `;
       } else if (q.solved) {
         statusBar.innerHTML = `
-          <span>⭐ ${sessionSolved}/${goal} — ${escapeHtml(q.answerLabel)}!</span>
-          <button type="button" class="btn btn-sm btn-primary" data-cal-action="next">Další otázka ▶</button>
+          <span>${ico('check', '')} ${sessionSolved}/${goal} — ${escapeHtml(q.answerLabel)}!</span>
+          <button type="button" class="btn btn-sm btn-primary" data-cal-action="next">Další otázka ${ico('next', '▶')}</button>
         `;
-      } else if (q.wrongIds.size > 0) {
-        statusBar.innerHTML = '<span>Zkus v klidu jinou kartičku.</span>';
+      } else if (isNudge) {
+        statusBar.innerHTML = `<span>${ico('sparkles', '')} Zkus v klidu jinou kartičku.</span>`;
       } else {
-        statusBar.innerHTML = '<span>Klepni na správnou kartičku nebo ji přetáhni do okénka [ ? ].</span>';
+        statusBar.innerHTML = `<span>${ico('play', '')} Klepni na správnou kartičku nebo ji přetáhni do okénka [ ? ].</span>`;
       }
     }
   }

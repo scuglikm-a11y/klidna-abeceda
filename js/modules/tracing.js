@@ -37,11 +37,31 @@
     return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
   }
 
-  function setStatusBannerVisible(show) {
+  function buildCueStarsDots(done, total) {
+    const t = Math.max(1, Math.min(10, Number(total) || 1));
+    const d = Math.max(0, Math.min(t, Number(done) || 0));
+    const parts = [];
+    for (let i = 0; i < t; i++) {
+      parts.push(`<span class="pas-cue-dot${i < d ? ' is-filled' : ''}" aria-hidden="true"></span>`);
+    }
+    return `<span class="pas-cue-dots" aria-hidden="true">${parts.join('')}</span>`;
+  }
+
+  function setStatusBannerVisible(show, tone, htmlContent) {
     const progRow = document.getElementById('tracing-progress-row');
     const banner = document.getElementById('tracing-success-banner');
     if (progRow) progRow.classList.toggle('hidden', Boolean(show));
-    if (banner) banner.classList.toggle('hidden', !show);
+    if (banner) {
+      banner.classList.toggle('hidden', !show);
+      banner.classList.add('pas-cue');
+      banner.classList.remove('is-action', 'is-nudge', 'is-success', 'is-celebrate');
+      if (show && tone) banner.classList.add(`is-${tone}`);
+      else if (show) banner.classList.add('is-success');
+    }
+    if (htmlContent !== undefined) {
+      const bannerTxt = document.getElementById('tracing-success-text');
+      if (bannerTxt) bannerTxt.innerHTML = htmlContent;
+    }
   }
 
   // Výslovnost písmen sjednocena přes KlidnaAudio.speakLetter() + js/lang/cs.js (Etapa 5.30)
@@ -1086,15 +1106,20 @@
 
     const bannerTxt = document.getElementById('tracing-success-text');
     if (item) {
-      setStatusBannerVisible(true);
-      if (bannerTxt) {
-        if (!isFullComplete) {
-          bannerTxt.textContent = inRowMode
-            ? `⭐ ${newCount}/${rowSlots.length} — Skvělé! Jdeme na další políčko`
-            : `${newCount}/${target} — Skvělé! Zkus ještě (${target - newCount}×)`;
-        } else {
-          bannerTxt.textContent = `⭐ Hotovo! ${getDisplayChar(item)} zvládnuto (${Math.min(newCount, target)}/${target})`;
-        }
+      const icoCheck = global.KlidnaIcons ? global.KlidnaIcons.svg('check') : '';
+      const icoTrophy = global.KlidnaIcons ? global.KlidnaIcons.svg('trophy') : '';
+      const dotsHtml = buildCueStarsDots(newCount, inRowMode ? rowSlots.length : target);
+      if (!isFullComplete) {
+        const msg = inRowMode
+          ? `${icoCheck} <span>Skvělé! Jdeme na další políčko</span> ${dotsHtml}`
+          : `${icoCheck} <span>Skvělé! (${newCount}/${target})</span> ${dotsHtml}`;
+        setStatusBannerVisible(true, 'success', msg);
+      } else {
+        const msg = `${icoTrophy} <span>Hotovo! ${getDisplayChar(item)} zvládnuto</span> ${dotsHtml}`;
+        setStatusBannerVisible(true, 'celebrate', msg);
+      }
+      if (bannerTxt && !bannerTxt.innerHTML) {
+        bannerTxt.textContent = `Hotovo (${newCount}/${target})`;
       }
     }
 
@@ -1150,9 +1175,18 @@
           if (missionSession === doneSession && typeof cb === 'function') cb({ count: newCount, target });
         }, 360);
       });
+    } else if (!inRowMode && !isFullComplete) {
+      // Etapa 5.32: Po krátké radosti písmenko/číslici SAMO ODVYPLNÍME a ukážeme modrou výzvu od puntíku!
+      Promise.race([speechDone, new Promise((r) => setTimeout(r, 2600))]).then(() => {
+        repeatReadyTimer = setTimeout(() => {
+          repeatReadyTimer = null;
+          if (letterDone && global.KlidnaRouter.getCurrent() === 'tracing') {
+            autoPrepareNextRepeatRound(newCount, target);
+          }
+        }, 650);
+      });
     } else if (!inRowMode) {
-      const waitEnd = isFullComplete ? rewardPromise : speechDone;
-      Promise.race([waitEnd, new Promise((r) => setTimeout(r, 4000))]).then(() => {
+      Promise.race([rewardPromise, new Promise((r) => setTimeout(r, 4000))]).then(() => {
         repeatReadyTimer = setTimeout(() => {
           repeatReadyTimer = null;
           if (letterDone && global.KlidnaRouter.getCurrent() === 'tracing') {
@@ -1161,6 +1195,36 @@
           }
         }, 420);
       });
+    }
+  }
+
+  /* Etapa 5.32: Plynulé automatické odvyplnění pro další kolo (1/3 -> 2/3), aby nečtoucí dítě hned vidělo prázdnou kolejnici + puntík */
+  function autoPrepareNextRepeatRound(doneCount, totalCount) {
+    hadPreviousCompletion = true;
+    letterDone = false;
+    readyForRepeat = false;
+    activeStrokes.forEach((st) => {
+      st.railDir = 0;
+      st.railProgress = 0;
+      st.done = false;
+      st.freeHits.fill(false);
+    });
+    freeInkPaths = [];
+    currentFreePath = null;
+    freeSamplesIn = 0;
+    freeSamplesOut = 0;
+    lockedStrokeIdx = -1;
+    pendingCandidates = null;
+    pendingOrigin = null;
+
+    const icoPlay = global.KlidnaIcons ? global.KlidnaIcons.svg('play') : '';
+    const rem = Math.max(1, (Number(totalCount) || 3) - (Number(doneCount) || 0));
+    const dotsHtml = buildCueStarsDots(doneCount, totalCount);
+    setStatusBannerVisible(true, 'action', `${icoPlay} <span>Jedeme znova od puntíku (zbývá ${rem}×)</span> ${dotsHtml}`);
+    updateProgressUI(0, 0, activeStrokes.length);
+    renderDisplayCanvas();
+    if (activeStrokes[0] && activeStrokes[0].points && activeStrokes[0].points[0]) {
+      triggerHintPulse(activeStrokes[0].points[0].x, activeStrokes[0].points[0].y);
     }
   }
 
@@ -1692,6 +1756,9 @@
             renderDisplayCanvas();
             return;
           }
+        } else {
+          // Pokud svítila modrá výzva „Jedeme znova od puntíku“, při startu tahu ji tiše přepneme zpět na % průběh
+          setStatusBannerVisible(false);
         }
 
         isDrawing = true;
@@ -2162,6 +2229,7 @@
     startSession,
     endSession,
     selectRowSlot,
+    autoPrepareNextRepeatRound,
     getRowSlots: () => rowSlots.map((s) => ({ ...s })),
     isRowModeActive
   };

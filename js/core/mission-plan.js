@@ -245,7 +245,7 @@
          </button>`
       : '';
     const pauseNoticeHtml = (showPauseBtn && isPaused)
-      ? `<div class="mission-pause-banner" role="status" aria-live="polite">
+      ? `<div class="mission-pause-banner pas-cue is-pause" role="status" aria-live="polite">
            ${ico('leaf', '')} Klidná pauza — až budeš připravený, klepni na <strong>Pokračovat</strong> nebo rovnou do úkolu.
          </div>`
       : '';
@@ -280,14 +280,16 @@
       const rewardSvg = getRewardSvg(rewardMeta.id);
       const trophyIco = global.KlidnaIcons ? global.KlidnaIcons.svg('trophy') : '';
       const rewIco = global.KlidnaIcons ? global.KlidnaIcons.svg(rewardMeta.icon) : '';
+      box.classList.remove('is-between');
+      box.classList.add('is-celebrate');
       box.innerHTML = `
         <div class="mission-wagons-track is-large">${wagonsHtml}</div>
-        <div class="mission-trophy-badge" aria-hidden="true">${trophyIco}</div>
+        <div class="mission-stage-medal is-celebrate" aria-hidden="true">${trophyIco}</div>
         <h2 class="mission-stage-title">Výborně! Všechny úkoly jsou hotové!</h2>
         <div class="mission-reward-showcase">
           <div class="mission-reward-pic" aria-hidden="true">${rewardSvg}</div>
           <div class="mission-reward-text">
-            <span class="mission-reward-kicker">Teď nás čeká:</span>
+            <span class="mission-reward-kicker">Teď nás čeká odměna:</span>
             <strong>${rewIco} ${escapeHtml(rewardMeta.displayLabel)}</strong>
           </div>
         </div>
@@ -302,16 +304,33 @@
     const nextStep = activePlan.steps[nextIdx];
     const doneNum = activePlan.currentIdx + 1;
     const totalNum = activePlan.steps.length;
-    const starIco = global.KlidnaIcons ? global.KlidnaIcons.svg('star') : '';
+    const checkIco = global.KlidnaIcons ? global.KlidnaIcons.svg('check') : '✓';
+    const nextIco = global.KlidnaIcons ? global.KlidnaIcons.svg('play') : '▶';
+    const modLabels = {
+      tracing: 'Abeceda',
+      math: 'Matematika',
+      sentences: 'Skládání',
+      calendar: 'Dny a čas',
+      match: 'Fotka→Symbol',
+      colorsShapes: 'Barvy a tvary'
+    };
+    const nextMod = (nextStep && nextStep.module) || 'sentences';
+    box.classList.remove('is-celebrate');
+    box.classList.add('is-between');
 
     box.innerHTML = `
       <div class="mission-wagons-track is-large">${wagonsHtml}</div>
-      <h2 class="mission-stage-title">${starIco} Skvělé! Úkol ${doneNum} z ${totalNum} je splněný!</h2>
-      <p class="mission-next-preview">
-        Další úkol (${nextIdx + 1}/${totalNum}): <strong>${escapeHtml(formatStepFull(nextStep))}</strong>
-      </p>
+      <div class="mission-stage-medal is-success" aria-hidden="true">${checkIco}</div>
+      <h2 class="mission-stage-title">Skvělé! Úkol ${doneNum} z ${totalNum} je hotový!</h2>
+      <div class="mission-next-card" data-mod="${escapeHtml(nextMod)}">
+        <span class="mission-next-kicker">Další úkol (${nextIdx + 1}/${totalNum}):</span>
+        <div class="mission-next-body">
+          <span class="mission-mod-badge" data-mod="${escapeHtml(nextMod)}">${escapeHtml(modLabels[nextMod] || 'Úkol')}</span>
+          <strong>${escapeHtml(formatStepFull(nextStep))}</strong>
+        </div>
+      </div>
       <div class="mission-stage-actions">
-        <button type="button" class="btn btn-primary btn-lg" data-mission-ui="launch-next">Další úkol ▶</button>
+        <button type="button" class="btn btn-primary btn-lg" data-mission-ui="launch-next">${nextIco} <span>Další úkol</span></button>
       </div>
     `;
   }
