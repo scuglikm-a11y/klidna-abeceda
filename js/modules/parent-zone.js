@@ -12,9 +12,22 @@
   let editingMissionStepIdx = -1;
   let editingMathMore = false;
   let activeRoutineId = null;      // ID právě otevřené šablony pro 1klik přepsání (Etapa 5.12)
-  let plannerUndoState = null;     // { kind: 'step' | 'routine', index, item }
+  let plannerUndoState = null;     // { kind: 'step' | 'routine' | 'all-steps', index, item, items }
   let plannerUndoTimer = null;
+  let missionCustomCount = 4;      // sdílený dotykový stepper pro volbu „Vlastní…“ (1–20)
+  let lastAddedStepId = null;      // krátké zvýraznění nově přidaného úkolu v Úkolníku
+  let clearAllArmed = false;       // 2klik pojistka pro „Smazat vše“
+  let clearAllTimer = null;
   let activeSettingsSection = 'child'; // 'child' | 'voice' | 'backup'
+
+  const MOD_BADGE_LABELS = {
+    tracing: 'Abeceda',
+    math: 'Matematika',
+    sentences: 'Skládání',
+    calendar: 'Dny a čas',
+    match: 'Fotka→Symbol',
+    colorsShapes: 'Barvy a tvary'
+  };
 
   const SETTINGS_SECTIONS = ['child', 'voice', 'backup'];
 
@@ -216,6 +229,10 @@
     });
     document.querySelectorAll('#seg-parent-gate [data-gate]').forEach((b) => {
       b.setAttribute('aria-pressed', String(st.parentGateEnabled) === b.dataset.gate ? 'true' : 'false');
+    });
+    const curHoldMs = [600, 1000, 2000].includes(Number(st.parentHoldMs)) ? Number(st.parentHoldMs) : 1000;
+    document.querySelectorAll('#seg-parent-hold-ms [data-hold-ms]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(curHoldMs) === b.dataset.holdMs ? 'true' : 'false');
     });
     renderHomeModulesList();
 
@@ -460,7 +477,29 @@
       letterSel.value = 'a';
     }
 
-    // 2) Seznam přidaných kroků (1–5 vagónků) s 1klikovou změnou počtu opakování i inline editací ✏️
+    // 1b) Předvyplnit výchozí obtahování v přidávači Úkolníku podle trvalého nastavení Matematiky
+    const addTraceSel = document.getElementById('mission-add-math-trace-result');
+    if (addTraceSel && !addTraceSel.dataset.userTouched && st.math && ['full', 'result', 'off'].includes(st.math.traceDepth)) {
+      addTraceSel.value = st.math.traceDepth;
+    }
+
+    // 2) Seznam přidaných úkolů (1–5 vagónků) s barvami kapitol, „Smazat vše“ a inline editací
+    const countLabelEl = document.getElementById('parent-mission-count-label');
+    if (countLabelEl) {
+      countLabelEl.textContent = steps.length > 0 ? `Aktuální plán (${steps.length}/5 úkolů)` : 'Aktuální plán';
+    }
+    const clearAllBtn = document.getElementById('btn-mission-clear-all');
+    if (clearAllBtn) {
+      clearAllBtn.classList.toggle('hidden', steps.length < 2);
+      if (steps.length < 2 && clearAllArmed) {
+        clearAllArmed = false;
+        if (clearAllTimer) { clearTimeout(clearAllTimer); clearAllTimer = null; }
+        clearAllBtn.classList.remove('is-armed');
+        if (global.KlidnaIcons) global.KlidnaIcons.setButton(clearAllBtn, 'trash', 'Smazat vše');
+        else clearAllBtn.textContent = 'Smazat vše';
+      }
+    }
+
     const listEl = document.getElementById('parent-mission-steps-list');
     if (listEl) {
       if (editingMissionStepIdx >= steps.length) editingMissionStepIdx = -1;
@@ -468,11 +507,11 @@
         listEl.innerHTML = '<span style="font-size:0.88rem; color:var(--text-muted);">Zatím prázdný plán — přidej 1 až 5 úkolů níže.</span>';
       } else {
         const alphaList = Array.isArray(global.ALPHABET_DATA) ? global.ALPHABET_DATA : [];
-        const buildCountOpts = (mod, cur, extraMode) => {
-          const vals = (mod === 'tracing' || (mod === 'colorsShapes' && extraMode === 'trace'))
-            ? [1, 2, 3, 5]
-            : ((mod === 'math' || mod === 'colorsShapes') ? [3, 5, 10] : [3, 5]);
-          return vals.map((v) => `<option value="${v}"${Number(cur) === v ? ' selected' : ''}>${v}×</option>`).join('');
+        const buildCountOpts = (_mod, cur) => {
+          const curNum = Math.max(1, Math.min(20, Math.round(Number(cur) || 3)));
+          const baseVals = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20];
+          const vals = baseVals.includes(curNum) ? baseVals : [...baseVals, curNum].sort((a, b) => a - b);
+          return vals.map((v) => `<option value="${v}"${curNum === v ? ' selected' : ''}>${v}×</option>`).join('');
         };
 
         listEl.innerHTML = steps.map((step, idx) => {
@@ -645,7 +684,7 @@
               </select>
             `;
             return `
-              <div class="mission-builder-row is-editing">
+              <div class="mission-builder-row is-editing" data-mod="${escapeHtml(step.module || 'sentences')}">
                 <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:1 1 auto;">
                   <span>${idx + 1}.</span>
                   ${modSelectHtml}
@@ -657,15 +696,18 @@
           }
 
           const editIcon = global.KlidnaIcons ? global.KlidnaIcons.svg('edit') : 'Upravit';
+          const modKey = step.module || 'sentences';
+          const badgeLbl = MOD_BADGE_LABELS[modKey] || 'Úkol';
+          const isNew = Boolean(lastAddedStepId && step.id === lastAddedStepId);
           return `
-            <div class="mission-builder-row">
-              <span>${idx + 1}. ${escapeHtml(mp.formatStepFull(step))}</span>
+            <div class="mission-builder-row${isNew ? ' is-just-added' : ''}" data-mod="${escapeHtml(modKey)}">
+              <span>${idx + 1}. <span class="mission-mod-badge" data-mod="${escapeHtml(modKey)}">${escapeHtml(badgeLbl)}</span>${escapeHtml(mp.formatStepFull(step))}</span>
               <div style="display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px;">
-                <select class="select-field select-compact" data-m-quick-count="${idx}" title="Rychle změnit počet opakování" aria-label="Počet opakování kroku ${idx + 1}">${buildCountOpts(step.module, step.count, step.csMode)}</select>
-                <button type="button" class="btn btn-sm" data-m-edit="${idx}" title="Upravit celý krok" aria-label="Upravit krok">${editIcon}</button>
+                <select class="select-field select-compact" data-m-quick-count="${idx}" title="Rychle změnit počet opakování" aria-label="Počet opakování úkolu ${idx + 1}">${buildCountOpts(step.module, step.count, step.csMode)}</select>
+                <button type="button" class="btn btn-sm" data-m-edit="${idx}" title="Upravit celý úkol" aria-label="Upravit úkol">${editIcon}</button>
                 <button type="button" class="btn btn-sm" data-m-move="${idx}" data-m-dir="-1"${idx === 0 ? ' disabled' : ''} title="Posunout nahoru">↑</button>
                 <button type="button" class="btn btn-sm" data-m-move="${idx}" data-m-dir="1"${idx === steps.length - 1 ? ' disabled' : ''} title="Posunout dolů">↓</button>
-                <button type="button" class="btn btn-sm" data-m-del="${idx}" title="Odebrat krok">×</button>
+                <button type="button" class="btn btn-sm" data-m-del="${idx}" title="Odebrat úkol">×</button>
               </div>
             </div>
           `;
@@ -737,11 +779,28 @@
     if (mathMoreBtn) {
       mathMoreBtn.classList.toggle('hidden', isHandsTier);
       mathMoreBtn.setAttribute('aria-expanded', (!isHandsTier && missionAddMathMore) ? 'true' : 'false');
-      mathMoreBtn.textContent = missionAddMathMore ? 'Méně voleb ▴' : 'Další volby ▾';
+      mathMoreBtn.textContent = missionAddMathMore ? 'Skrýt možnosti ▴' : 'Možnosti odpovědí a obtah ▾';
     }
     if (mathAdvBox) {
       mathAdvBox.classList.toggle('hidden', isHandsTier || !missionAddMathMore);
     }
+
+    // 3b) Dotykový stepper pro „Vlastní…“ počet opakování u aktivní kapitoly
+    const activeCountSelMap = {
+      tracing: 'mission-add-trace-count',
+      math: 'mission-add-math-count',
+      sentences: 'mission-add-sent-count',
+      calendar: 'mission-add-cal-count',
+      match: 'mission-add-match-count',
+      colorsShapes: 'mission-add-cs-count'
+    };
+    const activeCountSel = document.getElementById(activeCountSelMap[missionAddModule] || 'mission-add-math-count');
+    const customCountWrap = document.getElementById('mission-custom-count-wrap');
+    const customCountValEl = document.getElementById('mission-custom-count-val');
+    if (customCountWrap) {
+      customCountWrap.classList.toggle('hidden', !(activeCountSel && activeCountSel.value === 'custom'));
+    }
+    if (customCountValEl) customCountValEl.textContent = String(missionCustomCount);
 
     // 4) Karta odměny + uložené rutiny
     document.querySelectorAll('#seg-mission-reward [data-m-reward]').forEach((b) => {
@@ -919,6 +978,10 @@
     });
     bindSeg('seg-parent-gate', 'gate', (val) => {
       global.KlidnaStorage.getState().parentGateEnabled = (val === 'true');
+    });
+    bindSeg('seg-parent-hold-ms', 'hold-ms', (val) => {
+      const ms = Number(val);
+      global.KlidnaStorage.getState().parentHoldMs = [600, 1000, 2000].includes(ms) ? ms : 1000;
     });
     bindSeg('seg-rider-icon', 'rider-icon', (val) => {
       const clean = ['dot', 'car', 'train', 'ladybug'].includes(val) ? val : 'dot';
@@ -1142,7 +1205,7 @@
         const sample = spokenName ? `Výborně, ${spokenName}!` : 'Výborně!';
         if (global.KlidnaAudio) {
           global.KlidnaAudio.playSoftTap();
-          global.KlidnaAudio.speak(sample, { kind: 'sentence', rate: 0.94 });
+          global.KlidnaAudio.speak(sample, { kind: 'sentence' });
         }
       });
     }
@@ -1193,13 +1256,57 @@
       });
     }
 
+    // Sdílené ovládání vlastního počtu (1–20) a zapamatování ruční změny obtahování v přidávači
+    const countSelectIds = [
+      'mission-add-trace-count',
+      'mission-add-math-count',
+      'mission-add-sent-count',
+      'mission-add-cal-count',
+      'mission-add-match-count',
+      'mission-add-cs-count'
+    ];
+    countSelectIds.forEach((cid) => {
+      const sel = document.getElementById(cid);
+      if (sel) sel.addEventListener('change', renderMissionBuilder);
+    });
+    const addTraceSelBind = document.getElementById('mission-add-math-trace-result');
+    if (addTraceSelBind) {
+      addTraceSelBind.addEventListener('change', () => {
+        addTraceSelBind.dataset.userTouched = '1';
+      });
+    }
+    const btnCountDec = document.getElementById('btn-mission-count-dec');
+    const btnCountInc = document.getElementById('btn-mission-count-inc');
+    if (btnCountDec) {
+      btnCountDec.addEventListener('click', () => {
+        missionCustomCount = Math.max(1, missionCustomCount - 1);
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        renderMissionBuilder();
+      });
+    }
+    if (btnCountInc) {
+      btnCountInc.addEventListener('click', () => {
+        missionCustomCount = Math.min(20, missionCustomCount + 1);
+        if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+        renderMissionBuilder();
+      });
+    }
+
+    const readAdderCount = (selId, fallback) => {
+      const sel = document.getElementById(selId);
+      if (!sel) return fallback;
+      if (sel.value === 'custom') return Math.max(1, Math.min(20, missionCustomCount));
+      const n = Math.round(Number(sel.value));
+      return (Number.isFinite(n) && n >= 1 && n <= 20) ? n : fallback;
+    };
+
     const btnAddStep = document.getElementById('btn-mission-add-step');
     if (btnAddStep) {
       btnAddStep.addEventListener('click', () => {
         const st = global.KlidnaStorage.getState();
         if (!st.mission) st.mission = { steps: [], rewardId: 'play', rewardLabel: '', savedRoutines: [] };
         if (st.mission.steps.length >= 5) {
-          setMissionMsg('Plán má maximálních 5 kroků (pro klid dětí s PAS).');
+          setMissionMsg('Plán má maximálních 5 úkolů (pro klid dětí s PAS).');
           return;
         }
         let step = null;
@@ -1208,7 +1315,7 @@
           const letterId = (document.getElementById('mission-add-letter') || {}).value || 'a';
           const rawCase = (document.getElementById('mission-add-case') || {}).value || 'upper';
           const letterCase = String(letterId).startsWith('num-') ? 'digits' : (rawCase === 'lower' ? 'lower' : 'upper');
-          const count = Number((document.getElementById('mission-add-trace-count') || {}).value) || 3;
+          const count = readAdderCount('mission-add-trace-count', 3);
           const layoutMode = (document.getElementById('mission-add-trace-layout') || {}).value === 'row' ? 'row' : 'single';
           step = { id, module: 'tracing', letterId, letterCase, count, layoutMode };
         } else if (missionAddModule === 'math') {
@@ -1230,38 +1337,42 @@
           const rawTr = (document.getElementById('mission-add-math-trace-result') || {}).value || 'full';
           const traceDepth = ['full', 'result', 'off'].includes(rawTr) ? rawTr : (rawTr === 'false' ? 'off' : 'full');
           const traceResult = traceDepth !== 'off';
-          const count = Number((document.getElementById('mission-add-math-count') || {}).value) || 3;
+          const count = readAdderCount('mission-add-math-count', 3);
           step = { id, module: 'math', level, handsOp, range, op, choiceCount, choiceVisual, visualMode, traceDepth, traceResult, count };
         } else if (missionAddModule === 'calendar') {
           const level = (document.getElementById('mission-add-cal-level') || {}).value || 'days';
           const choiceCount = Number((document.getElementById('mission-add-cal-choices') || {}).value) || 4;
-          const count = Number((document.getElementById('mission-add-cal-count') || {}).value) || 3;
+          const count = readAdderCount('mission-add-cal-count', 3);
           step = { id, module: 'calendar', level, choiceCount, count };
         } else if (missionAddModule === 'match') {
           const choiceCount = Number((document.getElementById('mission-add-match-choices') || {}).value) || 3;
-          const count = Number((document.getElementById('mission-add-match-count') || {}).value) || 3;
+          const count = readAdderCount('mission-add-match-count', 3);
           step = { id, module: 'match', choiceCount, count };
         } else if (missionAddModule === 'colorsShapes') {
           const csMode = (document.getElementById('mission-add-cs-mode') || {}).value === 'trace' ? 'trace' : 'find';
           const focus = (document.getElementById('mission-add-cs-focus') || {}).value || 'colors';
           const shapeId = (document.getElementById('mission-add-cs-shape') || {}).value || 'circle';
           const choiceCount = Number((document.getElementById('mission-add-cs-choices') || {}).value) || 3;
-          const count = Number((document.getElementById('mission-add-cs-count') || {}).value) || 3;
+          const count = readAdderCount('mission-add-cs-count', 3);
           step = { id, module: 'colorsShapes', csMode, focus, shapeId, choiceCount, count };
         } else {
           const sentMode = (document.getElementById('mission-add-sent-mode') || {}).value === 'magnet' ? 'magnet' : 'builder';
           const magnetLevel = (document.getElementById('mission-add-sent-magnet-level') || {}).value || 'words2';
           const promptInp = document.getElementById('mission-add-sent-prompt');
           const prompt = promptInp ? String(promptInp.value || '').trim().slice(0, 24) : '';
-          const count = Number((document.getElementById('mission-add-sent-count') || {}).value) || 3;
+          const count = readAdderCount('mission-add-sent-count', 3);
           step = { id, module: 'sentences', sentMode, magnetLevel, prompt, count };
           if (promptInp) promptInp.value = '';
         }
         if (step) {
           st.mission.steps.push(step);
+          lastAddedStepId = step.id;
           global.KlidnaStorage.save();
-          setMissionMsg('');
+          setMissionMsg('Úkol byl přidán do plánu.');
           renderMissionBuilder();
+          setTimeout(() => {
+            if (lastAddedStepId === step.id) lastAddedStepId = null;
+          }, 800);
         }
       });
     }
@@ -1283,6 +1394,43 @@
       plannerUndoTimer = setTimeout(clearPlannerUndo, 4500);
     };
 
+    const btnClearAllSteps = document.getElementById('btn-mission-clear-all');
+    const disarmClearAll = () => {
+      clearAllArmed = false;
+      if (clearAllTimer) { clearTimeout(clearAllTimer); clearAllTimer = null; }
+      if (btnClearAllSteps) {
+        btnClearAllSteps.classList.remove('is-armed');
+        if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnClearAllSteps, 'trash', 'Smazat vše');
+        else btnClearAllSteps.textContent = 'Smazat vše';
+      }
+    };
+    if (btnClearAllSteps) {
+      btnClearAllSteps.addEventListener('click', () => {
+        const st = global.KlidnaStorage.getState();
+        const steps = (st.mission && Array.isArray(st.mission.steps)) ? st.mission.steps : [];
+        if (steps.length === 0) return;
+        if (!clearAllArmed) {
+          clearAllArmed = true;
+          btnClearAllSteps.classList.add('is-armed');
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(btnClearAllSteps, 'trash', 'Opravdu smazat vše?');
+          else btnClearAllSteps.textContent = 'Opravdu smazat vše?';
+          if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
+          if (clearAllTimer) clearTimeout(clearAllTimer);
+          clearAllTimer = setTimeout(disarmClearAll, 4000);
+          return;
+        }
+        const prevSteps = steps.map((s) => ({ ...s }));
+        disarmClearAll();
+        st.mission.steps = [];
+        editingMissionStepIdx = -1;
+        activeRoutineId = null;
+        global.KlidnaStorage.save();
+        showPlannerUndo(`Smazáno všech ${prevSteps.length} úkolů z plánu.`, { kind: 'all-steps', items: prevSteps });
+        setMissionMsg('Všechny úkoly byly smazány.');
+        renderMissionBuilder();
+      });
+    }
+
     const btnPlannerUndo = document.getElementById('btn-planner-undo');
     if (btnPlannerUndo) {
       btnPlannerUndo.addEventListener('click', () => {
@@ -1293,7 +1441,10 @@
           const steps = st.mission.steps || [];
           const idx = Math.max(0, Math.min(steps.length, plannerUndoState.index));
           steps.splice(idx, 0, plannerUndoState.item);
-          setMissionMsg('Krok byl vrácen zpět do plánu.');
+          setMissionMsg('Úkol byl vrácen zpět do plánu.');
+        } else if (plannerUndoState.kind === 'all-steps') {
+          st.mission.steps = Array.isArray(plannerUndoState.items) ? plannerUndoState.items.map((s) => ({ ...s })) : [];
+          setMissionMsg('Všechny úkoly byly vráceny zpět do plánu.');
         } else if (plannerUndoState.kind === 'routine') {
           if (!Array.isArray(st.mission.savedRoutines)) st.mission.savedRoutines = [];
           const idx = Math.max(0, Math.min(st.mission.savedRoutines.length, plannerUndoState.index));
@@ -1315,7 +1466,9 @@
       }
       if (nextMod === 'math') {
         const cnt = [3, 5, 10].includes(prevCount) ? prevCount : 3;
-        return { id: keepId, module: 'math', level: 'visual', handsOp: 'fill', range: 5, op: 'add', count: cnt, choiceCount: 4, choiceVisual: 'objects', visualMode: 'objects', traceResult: true };
+        const curMath = (global.KlidnaStorage && global.KlidnaStorage.getState().math) || {};
+        const td = ['full', 'result', 'off'].includes(curMath.traceDepth) ? curMath.traceDepth : 'full';
+        return { id: keepId, module: 'math', level: 'visual', handsOp: 'fill', range: 5, op: 'add', count: cnt, choiceCount: 4, choiceVisual: 'objects', visualMode: 'objects', traceDepth: td, traceResult: td !== 'off' };
       }
       if (nextMod === 'calendar') {
         const cnt = [3, 5].includes(prevCount) ? prevCount : 3;

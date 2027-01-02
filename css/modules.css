@@ -1497,6 +1497,85 @@ body.is-mission-active .mission-hide-during-plan {
   background: var(--primary-soft);
 }
 
+/* Etapa 5.31: 6 pastelových barev kapitol v Úkolníku a vagóncích + zvýraznění nového úkolu */
+.mission-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-danger-soft {
+  border-color: #d9a098;
+  background: #fdf2f0;
+  color: #8f342a;
+}
+
+.btn-danger-soft.is-armed {
+  border-color: #b84235;
+  background: #b84235;
+  color: #ffffff;
+}
+
+.mission-builder-row[data-mod] {
+  border-left-width: 5px;
+  border-left-style: solid;
+}
+
+.mission-builder-row[data-mod="tracing"]      { border-left-color: #4f7396; background: #f3f7fb; }
+.mission-builder-row[data-mod="math"]         { border-left-color: #c9862c; background: #fdf8ef; }
+.mission-builder-row[data-mod="sentences"]    { border-left-color: #4e8762; background: #f2f8f4; }
+.mission-builder-row[data-mod="calendar"]     { border-left-color: #2f8a96; background: #f0f9fa; }
+.mission-builder-row[data-mod="match"]        { border-left-color: #c9685b; background: #fdf3f1; }
+.mission-builder-row[data-mod="colorsShapes"] { border-left-color: #82619e; background: #f7f3fa; }
+
+.mission-mod-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.mission-mod-badge[data-mod="tracing"]      { background: #dde9f5; color: #2d4c6b; }
+.mission-mod-badge[data-mod="math"]         { background: #fae8ca; color: #7a4b10; }
+.mission-mod-badge[data-mod="sentences"]    { background: #dceee2; color: #29593b; }
+.mission-mod-badge[data-mod="calendar"]     { background: #d6eff2; color: #1b5962; }
+.mission-mod-badge[data-mod="match"]        { background: #f8deda; color: #833228; }
+.mission-mod-badge[data-mod="colorsShapes"] { background: #ebe0f5; color: #4f3568; }
+
+.mission-wagon[data-mod="tracing"]      { border-left: 4px solid #4f7396; }
+.mission-wagon[data-mod="math"]         { border-left: 4px solid #c9862c; }
+.mission-wagon[data-mod="sentences"]    { border-left: 4px solid #4e8762; }
+.mission-wagon[data-mod="calendar"]     { border-left: 4px solid #2f8a96; }
+.mission-wagon[data-mod="match"]        { border-left: 4px solid #c9685b; }
+.mission-wagon[data-mod="colorsShapes"] { border-left: 4px solid #82619e; }
+
+.mission-mod-seg .seg-btn[data-m-mod="tracing"][aria-pressed="true"]      { background: #4f7396; border-color: #4f7396; color: #ffffff; }
+.mission-mod-seg .seg-btn[data-m-mod="math"][aria-pressed="true"]         { background: #c9862c; border-color: #c9862c; color: #ffffff; }
+.mission-mod-seg .seg-btn[data-m-mod="sentences"][aria-pressed="true"]    { background: #4e8762; border-color: #4e8762; color: #ffffff; }
+.mission-mod-seg .seg-btn[data-m-mod="calendar"][aria-pressed="true"]     { background: #2f8a96; border-color: #2f8a96; color: #ffffff; }
+.mission-mod-seg .seg-btn[data-m-mod="match"][aria-pressed="true"]        { background: #c9685b; border-color: #c9685b; color: #ffffff; }
+.mission-mod-seg .seg-btn[data-m-mod="colorsShapes"][aria-pressed="true"] { background: #82619e; border-color: #82619e; color: #ffffff; }
+
+@keyframes missionRowAdded {
+  0%   { box-shadow: 0 0 0 0 rgba(79, 115, 150, 0.35); transform: translateY(-2px); }
+  55%  { box-shadow: 0 0 0 6px rgba(79, 115, 150, 0.14); transform: translateY(0); }
+  100% { box-shadow: 0 0 0 0 rgba(79, 115, 150, 0); transform: translateY(0); }
+}
+
+.mission-builder-row.is-just-added {
+  animation: missionRowAdded 650ms ease-out 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-builder-row.is-just-added { animation: none; }
+}
+
 .select-compact,
 .input-compact {
   min-height: 36px;
@@ -1509,10 +1588,17 @@ body.is-mission-active .mission-hide-during-plan {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: var(--radius-md);
   background: var(--surface-soft);
-  border: 1px dashed var(--border-strong);
+  border: 1.5px solid var(--border-strong);
+}
+
+.mission-adder-title {
+  width: 100%;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--primary);
 }
 
 .mission-adder-fields {
@@ -1520,6 +1606,80 @@ body.is-mission-active .mission-hide-during-plan {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.mission-adv-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mission-custom-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-raised);
+}
+
+.mission-mini-lbl {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mission-step-btn {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 10px;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.mission-custom-count-val {
+  min-width: 24px;
+  text-align: center;
+  font-size: 0.96rem;
+  color: var(--primary);
+}
+
+.mission-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+}
+
+.mission-subpanel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.mission-subpanel-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.mission-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(280px, 1.8fr);
+  gap: 12px;
+}
+
+@media (max-width: 780px) {
+  .mission-bottom-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---------- 3. RODIČOVSKÁ ZÓNA ---------- */

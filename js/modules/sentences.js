@@ -478,21 +478,29 @@
       if (groups.length > 0) {
         const segs = buildBlockSegments(b);
         segs.forEach((seg, sIdx) => {
+          const isLetter = seg.type !== 'group';
+          const spoken = isLetter && global.KlidnaAudio && typeof global.KlidnaAudio.getSpokenLetter === 'function'
+            ? global.KlidnaAudio.getSpokenLetter(seg.text)
+            : seg.text.toLowerCase();
           items.push({
             blockIdx: bIdx,
             segIdx: sIdx,
-            text: seg.text.toLowerCase(),
-            kind: seg.type === 'group' ? 'syllable' : 'letter'
+            text: spoken,
+            kind: isLetter ? 'letter' : 'syllable'
           });
         });
       } else {
         const syls = pack.splitToSyllables(b.letters);
         syls.forEach((sy) => {
+          const isSingleLetter = sy.text.length === 1 || sy.text.toUpperCase() === 'CH';
+          const spoken = isSingleLetter && global.KlidnaAudio && typeof global.KlidnaAudio.getSpokenLetter === 'function'
+            ? global.KlidnaAudio.getSpokenLetter(sy.text)
+            : sy.text.toLowerCase();
           items.push({
             blockIdx: bIdx,
             letterRange: [sy.start, sy.end],
-            text: sy.text.toLowerCase(),
-            kind: sy.text.length > 1 ? 'syllable' : 'letter'
+            text: spoken,
+            kind: isSingleLetter ? 'letter' : 'syllable'
           });
         });
       }
@@ -939,7 +947,7 @@
     const speakText = frame.words.map((ws) => ws.join('')).join(' ').toLowerCase();
     if (global.KlidnaAudio) {
       global.KlidnaAudio.playSoftTap();
-      if (speakText) global.KlidnaAudio.speak(`${speakText}.`, { kind: 'sentence', rate: 0.92 });
+      if (speakText) global.KlidnaAudio.speak(`${speakText}.`, { kind: 'sentence' });
     }
     return true;
   }
@@ -1046,7 +1054,7 @@
     });
 
     if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-      global.KlidnaAudio.speak(sentenceTxt, { kind: 'sentence', rate: 0.92 });
+      global.KlidnaAudio.speak(sentenceTxt, { kind: 'sentence' });
     }
     return sentenceTxt;
   }
@@ -1074,9 +1082,9 @@
     if (global.KlidnaMedia) {
       const mk = global.KlidnaMedia.makeWordKey(word);
       if (typeof global.KlidnaMedia.recordCardUsage === 'function') global.KlidnaMedia.recordCardUsage(mk, 1);
-      global.KlidnaMedia.playCardVoice(mk, word, { kind: 'word', rate: 0.92 });
+      global.KlidnaMedia.playCardVoice(mk, word, { kind: 'word' });
     } else if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-      global.KlidnaAudio.speak(word, { kind: 'word', rate: 0.92 });
+      global.KlidnaAudio.speak(word, { kind: 'word' });
     }
     return word;
   }
@@ -1216,7 +1224,7 @@
             const item = sentenceQueue.shift();
             if (item.isSyllable) {
               if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-                await global.KlidnaAudio.speak(item.word, { kind: 'syllable', rate: 0.94 });
+                await global.KlidnaAudio.speak(item.word, { kind: 'syllable' });
               }
               continue;
             }
@@ -1224,9 +1232,9 @@
             if (blkEl && blkEl.classList) blkEl.classList.add('is-sfumato-done');
             if (global.KlidnaMedia && typeof global.KlidnaMedia.playCardVoice === 'function') {
               const mk = global.KlidnaMedia.makeWordKey(item.word);
-              await global.KlidnaMedia.playCardVoice(mk, item.word, { kind: 'word', rate: 0.94 });
+              await global.KlidnaMedia.playCardVoice(mk, item.word, { kind: 'word' });
             } else if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-              await global.KlidnaAudio.speak(item.word, { kind: 'word', rate: 0.94 });
+              await global.KlidnaAudio.speak(item.word, { kind: 'word' });
             }
             if (blkEl && blkEl.classList) {
               setTimeout(() => {
@@ -1266,7 +1274,7 @@
             const item = sentenceQueue.shift();
             if (item.isSyllable) {
               if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-                await global.KlidnaAudio.speak(item.word, { kind: 'syllable', rate: 0.94 });
+                await global.KlidnaAudio.speak(item.word, { kind: 'syllable' });
               }
               continue;
             }
@@ -1274,9 +1282,9 @@
             if (blkEl && blkEl.classList) blkEl.classList.add('is-sfumato-done');
             if (global.KlidnaMedia && typeof global.KlidnaMedia.playCardVoice === 'function') {
               const mk = global.KlidnaMedia.makeWordKey(item.word);
-              await global.KlidnaMedia.playCardVoice(mk, item.word, { kind: 'word', rate: 0.94 });
+              await global.KlidnaMedia.playCardVoice(mk, item.word, { kind: 'word' });
             } else if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-              await global.KlidnaAudio.speak(item.word, { kind: 'word', rate: 0.94 });
+              await global.KlidnaAudio.speak(item.word, { kind: 'word' });
             }
             if (blkEl && blkEl.classList) {
               setTimeout(() => {
@@ -2380,7 +2388,8 @@
 
   function startSession(opts) {
     const cfg = opts || {};
-    const goal = [3, 5].includes(Number(cfg.goalCount)) ? Number(cfg.goalCount) : 3;
+    const rawGoal = Math.round(Number(cfg.goalCount));
+    const goal = (Number.isFinite(rawGoal) && rawGoal >= 1 && rawGoal <= 20) ? rawGoal : 3;
     const s = getSentState();
     if (!sessionSavedSettings) {
       sessionSavedSettings = {

@@ -50,10 +50,10 @@
     <!-- Horní patro aktivního Denního plánu (vagónky mise 1→2→3→🏆 — viditelné i v 🔒 Jen pro dítě!) -->
     <div class="mission-progress-bar hidden" id="mission-progress-bar" aria-label="Postup denního plánu úkolů"></div>
 
-    <!-- Plovoucí rodičovský zámek viditelný JEN v režimu „🔒 Jen pro dítě“ (podržení 2 s odemkne) -->
-    <button type="button" class="focus-exit-btn parent-gate-btn hidden" id="btn-exit-focus" title="Podrž 2 s pro odemčení rodičovských ikon (Ctrl+Shift+L)">
+    <!-- Plovoucí rodičovský zámek viditelný JEN v režimu „🔒 Jen pro dítě“ (podržení odemkne dle nastavené pojistky) -->
+    <button type="button" class="focus-exit-btn parent-gate-btn hidden" id="btn-exit-focus" title="Podrž pro odemčení rodičovských ikon (Ctrl+Shift+L)">
       <span class="parent-gate-fill" id="focus-exit-fill" aria-hidden="true"></span>
-      <span id="focus-exit-label"><span class="ui-icon" data-ui-icon="lock"></span></span>
+      <span id="focus-exit-label"><span class="ui-icon" data-ui-icon="lock"></span><span class="ui-btn-lbl">Odemknout</span></span>
     </button>
 
     <!-- OBRAZOVKA 1: DĚTSKÝ ROZCESTNÍK -->
@@ -617,11 +617,18 @@
       </div>
 
       <div class="panel-card" id="parent-mission-card" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="mission-list-head">
+          <span class="section-label" id="parent-mission-count-label" style="margin: 0;">Aktuální plán</span>
+          <button type="button" class="btn btn-sm btn-danger-soft hidden" id="btn-mission-clear-all" title="Smazat všechny úkoly z aktuálního plánu">
+            <span class="ui-icon" data-ui-icon="trash"></span><span class="ui-btn-lbl">Smazat vše</span>
+          </button>
+        </div>
         <div class="mission-builder-list" id="parent-mission-steps-list"></div>
 
-        <!-- Přidání dalšího kroku do plánu (vč. volby 2 / 3 / 4 možností u Matematiky a Času) -->
+        <!-- Přidání dalšího úkolu do plánu (vč. barev kapitol a vlastního počtu 1–20) -->
         <div class="mission-adder-box">
-          <div class="segmented" id="seg-mission-add-mod">
+          <div class="mission-adder-title">Přidat úkol do plánu:</div>
+          <div class="segmented mission-mod-seg" id="seg-mission-add-mod">
             <button type="button" class="seg-btn" data-m-mod="tracing" aria-pressed="true"><span class="ui-icon" data-ui-icon="edit"></span><span class="ui-btn-lbl">Písmeno</span></button>
             <button type="button" class="seg-btn" data-m-mod="math" aria-pressed="false"><span class="ui-icon" data-ui-icon="beads"></span><span class="ui-btn-lbl">Matematika</span></button>
             <button type="button" class="seg-btn" data-m-mod="sentences" aria-pressed="false"><span class="ui-icon" data-ui-icon="blocks"></span><span class="ui-btn-lbl">Skládání</span></button>
@@ -642,10 +649,12 @@
               <option value="2">2×</option>
               <option value="3" selected>3×</option>
               <option value="5">5×</option>
+              <option value="10">10×</option>
+              <option value="custom">Vlastní…</option>
             </select>
             <select id="mission-add-trace-layout" class="select-field" aria-label="Rozložení obtahování">
               <option value="single" selected>1 velké (hvězdičky)</option>
-              <option value="row">▤ Vedle sebe (řada)</option>
+              <option value="row">Vedle sebe (řada)</option>
             </select>
           </div>
 
@@ -674,27 +683,39 @@
               <option value="20">do 20</option>
             </select>
             <select id="mission-add-math-count" class="select-field" aria-label="Počet příkladů">
+              <option value="1">1 příklad</option>
+              <option value="2">2 příklady</option>
               <option value="3" selected>3 příklady</option>
               <option value="5">5 příkladů</option>
               <option value="10">10 příkladů</option>
+              <option value="custom">Vlastní…</option>
             </select>
-            <button type="button" class="btn btn-sm" id="btn-mission-math-more" aria-expanded="false">Další volby ▾</button>
+            <button type="button" class="btn btn-sm" id="btn-mission-math-more" aria-expanded="false">Možnosti odpovědí a obtah ▾</button>
             <div class="mission-math-advanced hidden" id="mission-add-math-advanced">
-              <select id="mission-add-math-choices" class="select-field" aria-label="Počet možností odpovědi">
-                <option value="2">2 možnosti</option>
-                <option value="3">3 možnosti</option>
-                <option value="4" selected>4 možnosti</option>
-              </select>
-              <select id="mission-add-math-choice-visual" class="select-field" aria-label="Vzhled tlačítek odpovědí">
-                <option value="objects" selected>Obrázky + číslo</option>
-                <option value="dots">Tečky + číslo</option>
-                <option value="number">Jen číslo</option>
-              </select>
-              <select id="mission-add-math-trace-result" class="select-field" aria-label="Obtahování číslic">
-                <option value="full" selected>Obtah: a, b i výsledek</option>
-                <option value="result">Obtah: jen výsledek</option>
-                <option value="off">Bez obtahování</option>
-              </select>
+              <label class="mission-adv-item">
+                <span>Karty:</span>
+                <select id="mission-add-math-choices" class="select-field" aria-label="Počet možností odpovědi">
+                  <option value="2">2 možnosti</option>
+                  <option value="3">3 možnosti</option>
+                  <option value="4" selected>4 možnosti</option>
+                </select>
+              </label>
+              <label class="mission-adv-item">
+                <span>Vzhled:</span>
+                <select id="mission-add-math-choice-visual" class="select-field" aria-label="Vzhled tlačítek odpovědí">
+                  <option value="objects" selected>Obrázky + číslo</option>
+                  <option value="dots">Tečky + číslo</option>
+                  <option value="number">Jen číslo</option>
+                </select>
+              </label>
+              <label class="mission-adv-item">
+                <span>Obtah:</span>
+                <select id="mission-add-math-trace-result" class="select-field" aria-label="Obtahování číslic">
+                  <option value="full" selected>Obtah: a, b i výsledek</option>
+                  <option value="result">Obtah: jen výsledek</option>
+                  <option value="off">Bez obtahování</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -710,8 +731,12 @@
             </select>
             <input type="text" id="mission-add-sent-prompt" class="input-text" style="width: 180px;" maxlength="24" placeholder="Např. MÁ-MA, slabika MA…" autocomplete="off">
             <select id="mission-add-sent-count" class="select-field" aria-label="Počet opakování">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
               <option value="3" selected>3×</option>
               <option value="5">5×</option>
+              <option value="10">10×</option>
+              <option value="custom">Vlastní…</option>
             </select>
           </div>
 
@@ -727,8 +752,12 @@
               <option value="4" selected>4 možnosti</option>
             </select>
             <select id="mission-add-cal-count" class="select-field" aria-label="Počet otázek">
+              <option value="1">1 otázka</option>
+              <option value="2">2 otázky</option>
               <option value="3" selected>3 otázky</option>
               <option value="5">5 otázek</option>
+              <option value="10">10 otázek</option>
+              <option value="custom">Vlastní…</option>
             </select>
           </div>
 
@@ -739,8 +768,12 @@
               <option value="4">4 možnosti</option>
             </select>
             <select id="mission-add-match-count" class="select-field" aria-label="Počet úkolů párování">
+              <option value="1">1 pár</option>
+              <option value="2">2 páry</option>
               <option value="3" selected>3 páry</option>
               <option value="5">5 párů</option>
+              <option value="10">10 párů</option>
+              <option value="custom">Vlastní…</option>
             </select>
             <span id="mission-add-match-hint" style="font-size: 0.82rem; color: var(--text-muted);"></span>
           </div>
@@ -769,18 +802,32 @@
               <option value="heart">Srdce</option>
             </select>
             <select id="mission-add-cs-count" class="select-field" aria-label="Počet úkolů">
+              <option value="1">1×</option>
+              <option value="2">2×</option>
               <option value="3" selected>3×</option>
               <option value="5">5×</option>
+              <option value="10">10×</option>
+              <option value="custom">Vlastní…</option>
             </select>
           </div>
 
-          <button type="button" class="btn btn-sm btn-primary" id="btn-mission-add-step">+ Přidat krok</button>
+          <div class="mission-custom-count hidden" id="mission-custom-count-wrap" aria-label="Vlastní počet opakování">
+            <span class="mission-mini-lbl">Vlastní počet:</span>
+            <button type="button" class="btn btn-sm mission-step-btn" id="btn-mission-count-dec" aria-label="Méně">−</button>
+            <strong class="mission-custom-count-val" id="mission-custom-count-val">4</strong>
+            <button type="button" class="btn btn-sm mission-step-btn" id="btn-mission-count-inc" aria-label="Více">+</button>
+          </div>
+
+          <button type="button" class="btn btn-sm btn-primary" id="btn-mission-add-step">+ Přidat úkol</button>
         </div>
 
-        <!-- Výběr karty odměny „Co bude potom“ + rychlé rutiny -->
-        <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--border);">
+        <!-- Blok 1: Odměna po splnění plánu -->
+        <div class="mission-subpanel">
+          <div class="mission-subpanel-head">
+            <span class="section-label" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;"><span class="ui-icon" data-ui-icon="trophy"></span><span>Odměna po splnění plánu</span></span>
+            <span class="mission-subpanel-hint">Zobrazí se dítěti jako cíl na konci všech úkolů.</span>
+          </div>
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-            <span class="section-label" style="margin: 0; display: inline-flex; align-items: center; gap: 5px;"><span class="ui-icon" data-ui-icon="trophy"></span><span>Potom:</span></span>
             <div class="segmented" id="seg-mission-reward">
               <button type="button" class="seg-btn" data-m-reward="play"><span class="ui-icon" data-ui-icon="car-line"></span><span class="ui-btn-lbl">Hraní</span></button>
               <button type="button" class="seg-btn" data-m-reward="story"><span class="ui-icon" data-ui-icon="star"></span><span class="ui-btn-lbl">Pohádka</span></button>
@@ -789,24 +836,39 @@
               <button type="button" class="seg-btn" data-m-reward="book"><span class="ui-icon" data-ui-icon="book"></span><span class="ui-btn-lbl">Knížka</span></button>
               <button type="button" class="seg-btn" data-m-reward="rest"><span class="ui-icon" data-ui-icon="couch"></span><span class="ui-btn-lbl">Pauza</span></button>
             </div>
-            <input type="text" id="input-mission-reward-label" class="input-text" style="width: 155px;" maxlength="28" placeholder="Vlastní (např. Lego)" autocomplete="off">
+            <input type="text" id="input-mission-reward-label" class="input-text" style="width: 165px;" maxlength="28" placeholder="Vlastní (např. Lego)" autocomplete="off">
             <button type="button" class="btn btn-sm" id="btn-mission-reward-photo" title="Přidat vlastní fotku odměny"><span class="ui-icon" data-ui-icon="camera"></span><span class="ui-btn-lbl">Fotka odměny</span></button>
           </div>
+        </div>
 
-          <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;" id="parent-mission-routines-wrap">
-            <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 700; color: var(--text-muted);">
-              <span class="ui-icon" data-ui-icon="bell"></span><span>Připomínka:</span>
+        <!-- Blok 2 & 3: Oddělená Připomínka při nečinnosti + Uložené šablony plánu -->
+        <div class="mission-bottom-grid">
+          <div class="mission-subpanel">
+            <div class="mission-subpanel-head">
+              <span class="section-label" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;"><span class="ui-icon" data-ui-icon="bell"></span><span>Připomínka při nečinnosti</span></span>
+              <span class="mission-subpanel-hint">Když dítě odběhne, po zvolené době se klidně ozve.</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
               <select id="select-planner-nudge-delay" class="select-field select-compact" aria-label="Klidné připomenutí při odběhnutí od úkolu">
                 <option value="0">Vypnuto</option>
                 <option value="30">za 30 s</option>
                 <option value="45">za 45 s</option>
                 <option value="60">za 60 s</option>
               </select>
-            </label>
-            <input type="text" id="input-mission-routine-name" class="input-text input-compact" style="width: 165px;" maxlength="28" placeholder="Název šablony (např. Ráno)" autocomplete="off" aria-label="Název šablony úkolů">
-            <button type="button" class="btn btn-sm btn-sage hidden" id="btn-mission-update-routine" title="Uložit změny do právě otevřené šablony"><span class="ui-icon" data-ui-icon="check"></span><span class="ui-btn-lbl">Uložit změny</span></button>
-            <button type="button" class="btn btn-sm" id="btn-mission-save-routine"><span class="ui-icon" data-ui-icon="star"></span><span class="ui-btn-lbl">Uložit šablonu</span></button>
-            <div id="parent-mission-routines-list" style="display: inline-flex; flex-wrap: wrap; gap: 6px;"></div>
+            </div>
+          </div>
+
+          <div class="mission-subpanel" id="parent-mission-routines-wrap">
+            <div class="mission-subpanel-head">
+              <span class="section-label" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;"><span class="ui-icon" data-ui-icon="planner"></span><span>Uložené šablony plánu</span></span>
+              <span class="mission-subpanel-hint">Ulož si oblíbenou sestavu úkolů (např. Ráno) pro spuštění na 1 klik.</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+              <input type="text" id="input-mission-routine-name" class="input-text input-compact" style="width: 175px;" maxlength="28" placeholder="Název šablony (např. Ráno)" autocomplete="off" aria-label="Název šablony úkolů">
+              <button type="button" class="btn btn-sm btn-sage hidden" id="btn-mission-update-routine" title="Uložit změny do právě otevřené šablony"><span class="ui-icon" data-ui-icon="check"></span><span class="ui-btn-lbl">Uložit změny</span></button>
+              <button type="button" class="btn btn-sm" id="btn-mission-save-routine"><span class="ui-icon" data-ui-icon="star"></span><span class="ui-btn-lbl">Uložit šablonu</span></button>
+            </div>
+            <div id="parent-mission-routines-list" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;"></div>
           </div>
         </div>
         <p id="parent-mission-msg" style="margin: 0; font-size: 0.86rem; color: var(--text-muted);" aria-live="polite"></p>
@@ -848,9 +910,9 @@
               <label class="section-label" for="input-child-name">Jméno dítěte (zobrazuje se na rozcestníku a v tisku)</label>
               <input type="text" id="input-child-name" class="input-text" style="width: 100%; max-width: 340px;" maxlength="24" placeholder="Např. Martínek, Anička…" autocomplete="off">
               <div style="margin-top: 10px;">
-                <label class="section-label" for="input-child-name-speech" style="font-size: 0.85rem;">Jak jméno vyslovit (nepovinné — jen pro hlas, na displeji se neukáže)</label>
+                <label class="section-label" for="input-child-name-speech" style="font-size: 0.85rem;">Jak dítě oslovit v pochvalách — 5. pád (nepovinné, jen pro hlas)</label>
                 <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                  <input type="text" id="input-child-name-speech" class="input-text" style="width: 100%; max-width: 260px;" maxlength="32" placeholder="Např. Lukášku (pokud hlas jméno polyká)" autocomplete="off">
+                  <input type="text" id="input-child-name-speech" class="input-text" style="width: 100%; max-width: 260px;" maxlength="32" placeholder="Např. Martínku, Aničko, Lukáši…" autocomplete="off">
                   <button type="button" class="btn btn-sm btn-sage" id="btn-test-child-name"><span class="ui-icon" data-ui-icon="play"></span><span class="ui-btn-lbl">Vyzkoušet hlas</span></button>
                 </div>
               </div>
@@ -937,8 +999,17 @@
                   <div>
                     <span class="section-label">Dětská pojistka nastavení a Úkolníku</span>
                     <div class="segmented" id="seg-parent-gate">
-                      <button type="button" class="seg-btn" data-gate="true">Podržení 1,5 s (doporučeno)</button>
+                      <button type="button" class="seg-btn" data-gate="true">Podržení (doporučeno)</button>
                       <button type="button" class="seg-btn" data-gate="false">Vypnuto</button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span class="section-label">Délka podržení pojistky i Odemknout</span>
+                    <div class="segmented" id="seg-parent-hold-ms" aria-label="Délka podržení rodičovské pojistky">
+                      <button type="button" class="seg-btn" data-hold-ms="600">0,6 s (Rychlá)</button>
+                      <button type="button" class="seg-btn" data-hold-ms="1000">1 s (Výchozí)</button>
+                      <button type="button" class="seg-btn" data-hold-ms="2000">2 s (Přísná)</button>
                     </div>
                   </div>
 
@@ -1089,7 +1160,7 @@
             </div>
             <p id="parent-backup-msg" style="margin: 0; font-size: 0.86rem; color: var(--text-muted);" aria-live="polite"></p>
             <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border);">
-              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-24</span>
+              <span id="parent-app-version" style="font-size: 0.86rem; font-weight: 700; color: var(--primary);">Verze aplikace: e5-25</span>
               <button type="button" class="btn btn-sm" id="btn-check-pwa-update"><span class="ui-icon" data-ui-icon="reset"></span><span class="ui-btn-lbl">Zkontrolovat aktualizaci</span></button>
             </div>
             <div style="padding-top: 10px; border-top: 1px solid var(--border);">

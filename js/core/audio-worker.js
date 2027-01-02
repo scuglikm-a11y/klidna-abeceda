@@ -2,6 +2,12 @@
    WEB WORKER: 100 % offline syntéza (ONNX Runtime Web + Piper Phonemize)
    Běží mimo hlavní vlákno — dotykové ovládání na tabletu nikdy nezamrzne.
    Cesta z js/core/audio-worker.js k lib/tts/ je ../../lib/tts/
+   Etapa 5.30:
+   - Rozdělení víceslovných vět do 1 dávky fonetizátoru + řízená 220 ms pauza
+   - Podpora sloučených dvojhlásek (vowel_clusters) pro jirka.onnx (aʊ/oʊ/eɪ…)
+   - Bezpečný energetický ořez přebytečného ticha modelu (chrání plozivy -t/-k/-p)
+   - Jednotný tichý náběh 50 ms + doběh 180 ms (žádné useknuté sykavky ani 1s díry)
+   - Čistá IPA výjimka pro slabičné l v českém slově „vlk“ (vˈl̩k)
    ========================================================================== */
 
 'use strict';
@@ -14,7 +20,7 @@ let currentSession = null;
 let currentConfig = null;
 let loadedVoiceId = null;
 
-// Etapa 5.11: 1× přednačtený a předkompilovaný fonetizátor v RAM workeru (konec opakovaného načítání 2–3 MB u každého slova!)
+// Etapa 5.11: 1× přednačtený a předkompilovaný fonetizátor v RAM workeru
 let phonemizeAssetsPromise = null;
 let compiledPhonemizeWasm = null;
 let cachedPhonemizeWasmBytes = null;
@@ -22,11 +28,144 @@ let cachedEspeakDataBuffer = null;
 const phonemeCache = new Map();
 const MAX_PHONEME_CACHE = 500;
 
+/* Rozdělí text na samostatné věty podle . / ? / ! (aby se mezi větami dala vložit čistá pauza) */
+function splitSentencesForPiper(text) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  // Rozdělí za . ? ! následovaným mezerou (nebo těsně dalším písmenem)
+  const parts = clean.split(/(?<=[.?!])\s+(?=\S)/).map((s) => s.trim()).filter(Boolean);
+  return parts.length > 0 ? parts : [clean];
+}
+
+/* Zkontroluje, zda v config.phoneme_id_map existují 2znakové shluky (např. Jirka: aʊ, oʊ, eɪ, aɪ, ɔɪ) */
+function hasMultiCharPhonemes(idMap) {
+  if (!idMap || typeof idMap !== 'object') return false;
+  const keys = Object.keys(idMap);
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i].length > 1) return true;
+  }
+  return false;
+}
+
+/* Přesná IPA oprava slabičného l v „vlk“ (espeak-ng ho jinak hláskuje jako vˈeːˌelkˌaː = „vé-el-ká“) */
+function patchCzechIpaPhonemes(phonemes, sourceText) {
+  if (!Array.isArray(phonemes) || phonemes.length === 0) return phonemes;
+  if (!/(^|[^\p{L}])vlk(?=$|[^\p{L}])/iu.test(String(sourceText || ''))) return phonemes;
+  const out = [];
+  const bad = ['v', 'ˈ', 'e', 'ː', 'ˌ', 'e', 'l', 'k', 'ˌ', 'a', 'ː'];
+  const good = ['v', 'ˈ', 'l', '̩', 'k'];
+  let i = 0;
+  while (i < phonemes.length) {
+    let matched = true;
+    if (i + bad.length <= phonemes.length) {
+      for (let j = 0; j < bad.length; j++) {
+        if (phonemes[i + j] !== bad[j]) { matched = false; break; }
+      }
+    } else {
+      matched = false;
+    }
+    if (matched) {
+      for (let k = 0; k < good.length; k++) out.push(good[k]);
+      i += bad.length;
+    } else {
+      out.push(phonemes[i]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function mapPhonemesToIds(phonemes, config) {
+  const idMap = config && config.phoneme_id_map;
+  if (!idMap || !Array.isArray(phonemes) || phonemes.length === 0) return null;
+  const bos = Array.isArray(idMap['^']) ? idMap['^'] : [1];
+  const pad = Array.isArray(idMap['_']) ? idMap['_'] : [0];
+  const eos = Array.isArray(idMap['$']) ? idMap['$'] : [2];
+  const useMulti = hasMultiCharPhonemes(idMap);
+
+  const ids = [];
+  for (let b = 0; b < bos.length; b++) ids.push(bos[b]);
+
+  for (let i = 0; i < phonemes.length; i++) {
+    let mapped = null;
+    if (useMulti && i + 1 < phonemes.length) {
+      const pair = phonemes[i] + phonemes[i + 1];
+      if (Array.isArray(idMap[pair]) && idMap[pair].length > 0) {
+        mapped = idMap[pair];
+        i += 1;
+      }
+    }
+    if (!mapped) {
+      const single = idMap[phonemes[i]];
+      if (Array.isArray(single) && single.length > 0) mapped = single;
+    }
+    if (mapped) {
+      for (let p = 0; p < pad.length; p++) ids.push(pad[p]);
+      for (let m = 0; m < mapped.length; m++) ids.push(mapped[m]);
+    }
+  }
+
+  for (let p = 0; p < pad.length; p++) ids.push(pad[p]);
+  for (let e = 0; e < eos.length; e++) ids.push(eos[e]);
+  return ids.length > 3 ? ids : null;
+}
+
+/* Bezpečný energetický ořez přebytečného ticha modelu (chrání začátek i tiché koncové souhlásky -t/-k/-p/-s) */
+function trimModelSilence(samples, sampleRate) {
+  if (!samples || samples.length === 0) return new Float32Array(0);
+  const thr = 0.008;
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < samples.length; i++) {
+    const a = samples[i] < 0 ? -samples[i] : samples[i];
+    if (a > thr) {
+      if (first === -1) first = i;
+      last = i;
+    }
+  }
+  if (first === -1 || last <= first) return samples;
+  const keepPre = Math.round(sampleRate * 0.020);  // 20 ms ochrana náběhu (sykavky/plozivy)
+  const keepPost = Math.round(sampleRate * 0.040); // 40 ms ochrana doznění (tiché -t/-k/-p)
+  const start = Math.max(0, first - keepPre);
+  const end = Math.min(samples.length, last + keepPost + 1);
+  return samples.subarray(start, end);
+}
+
+/* Spojí více vět s řízenou přirozenou pauzou (výchozí 220 ms) a lehkým 4 ms fade-in/out proti lupnutí */
+function joinSentenceChunks(chunks, sampleRate, pauseMs) {
+  const valid = chunks.filter((c) => c && c.length > 0);
+  if (valid.length === 0) return new Float32Array(0);
+  if (valid.length === 1) return valid[0];
+
+  const gapSamples = Math.max(0, Math.round(sampleRate * ((pauseMs || 220) / 1000)));
+  let totalLen = 0;
+  for (let i = 0; i < valid.length; i++) {
+    totalLen += valid[i].length;
+    if (i < valid.length - 1) totalLen += gapSamples;
+  }
+
+  const out = new Float32Array(totalLen);
+  const fadeLen = Math.min(Math.round(sampleRate * 0.004), 100);
+  let pos = 0;
+  for (let i = 0; i < valid.length; i++) {
+    const chunk = valid[i];
+    out.set(chunk, pos);
+    const fl = Math.min(fadeLen, Math.floor(chunk.length / 4));
+    for (let f = 0; f < fl; f++) {
+      const k = f / fl;
+      out[pos + f] *= k;
+      out[pos + chunk.length - 1 - f] *= k;
+    }
+    pos += chunk.length + (i < valid.length - 1 ? gapSamples : 0);
+  }
+  return out;
+}
+
 function encodeWav16BitMono(samples, sampleRate) {
-  // Krátký tichý náběh (20 ms) + doběh (120 ms), aby prohlížeč nikdy neusekl
-  // konec krátkých slov a 1slabičných písmen (např. „Zet.“, „Té.“, „Kvé.“)
-  const leadPad = Math.round(sampleRate * 0.02);
-  const tailPad = Math.round(sampleRate * 0.16);
+  // Jednotný tichý náběh (50 ms — budí reproduktor tabletu bez useknutí s-/š-)
+  // + doběh (180 ms — prohlížeč nikdy neusekne koncové souhlásky)
+  const leadPad = Math.round(sampleRate * 0.05);
+  const tailPad = Math.round(sampleRate * 0.18);
   const numSamples = leadPad + samples.length + tailPad;
   const buffer = new ArrayBuffer(44 + numSamples * 2);
   const view = new DataView(buffer);
@@ -117,7 +256,7 @@ function preloadPhonemizeAssets() {
   return phonemizeAssetsPromise;
 }
 
-async function runPiperPhonemize(text, voice, useRamCache) {
+async function runPiperPhonemizeBatch(sentences, voice, useRamCache) {
   const lines = [];
   const modOpts = {
     locateFile: (p) => LIB_TTS_BASE + p,
@@ -145,22 +284,26 @@ async function runPiperPhonemize(text, voice, useRamCache) {
     }
   }
 
+  const payload = sentences.map((s) => ({ text: String(s || '') }));
   const mod = await self.createPiperPhonemize(modOpts);
   mod.callMain([
     '-l', voice,
-    '--input', JSON.stringify([{ text: String(text || '') }]),
+    '--input', JSON.stringify(payload),
     '--espeak_data', '/espeak-ng-data'
   ]);
   return lines;
 }
 
-async function phonemizeText(text, config) {
+async function phonemizeSentences(text, config) {
   const voice = (config && config.espeak && config.espeak.voice) ? config.espeak.voice : 'cs';
   const cleanStr = String(text || '').trim();
-  const cacheKey = `${voice}|${loadedVoiceId || ''}|${cleanStr}`;
+  const cacheKey = `v2|${voice}|${loadedVoiceId || ''}|${cleanStr}`;
   if (phonemeCache.has(cacheKey)) {
     return phonemeCache.get(cacheKey);
   }
+
+  const sentences = splitSentencesForPiper(cleanStr);
+  if (sentences.length === 0) throw new Error('Prázdný text k syntéze.');
 
   await preloadPhonemizeAssets();
 
@@ -168,61 +311,53 @@ async function phonemizeText(text, config) {
   const hasRamAssets = Boolean(compiledPhonemizeWasm || cachedPhonemizeWasmBytes || cachedEspeakDataBuffer);
   if (hasRamAssets) {
     try {
-      lines = await runPiperPhonemize(cleanStr, voice, true);
+      lines = await runPiperPhonemizeBatch(sentences, voice, true);
     } catch (_e) {
-      // Kdyby jakýkoli prohlížeč odmítl preloaded hook, přepneme jednou provždy na standardní cestu
       compiledPhonemizeWasm = null;
       cachedPhonemizeWasmBytes = null;
       cachedEspeakDataBuffer = null;
-      lines = await runPiperPhonemize(cleanStr, voice, false);
+      lines = await runPiperPhonemizeBatch(sentences, voice, false);
     }
   } else {
-    lines = await runPiperPhonemize(cleanStr, voice, false);
+    lines = await runPiperPhonemizeBatch(sentences, voice, false);
   }
 
-  let parsed = null;
+  const parsedList = [];
   for (let i = 0; i < lines.length; i++) {
     try {
       const obj = JSON.parse(lines[i]);
       if (obj && (Array.isArray(obj.phoneme_ids) || Array.isArray(obj.phonemes))) {
-        parsed = obj;
-        break;
+        parsedList.push(obj);
       }
     } catch (e) { /* ignore */ }
   }
-  if (!parsed) throw new Error('Fonetizátor nevrátil data.');
+  if (parsedList.length === 0) throw new Error('Fonetizátor nevrátil data.');
 
-  let resultIds = null;
-  const idMap = config && config.phoneme_id_map;
-  if (idMap && Array.isArray(parsed.phonemes) && parsed.phonemes.length > 0) {
-    const bos = Array.isArray(idMap['^']) ? idMap['^'] : [1];
-    const pad = Array.isArray(idMap['_']) ? idMap['_'] : [0];
-    const eos = Array.isArray(idMap['$']) ? idMap['$'] : [2];
-    const ids = [];
-    bos.forEach((n) => ids.push(n));
-    for (let i = 0; i < parsed.phonemes.length; i++) {
-      const mapped = idMap[parsed.phonemes[i]];
-      if (Array.isArray(mapped) && mapped.length > 0) {
-        pad.forEach((n) => ids.push(n));
-        mapped.forEach((n) => ids.push(n));
-      }
+  const resultSequences = [];
+  for (let i = 0; i < parsedList.length; i++) {
+    const parsed = parsedList[i];
+    const srcSentence = sentences[i] || cleanStr;
+    let seqIds = null;
+    if (Array.isArray(parsed.phonemes) && parsed.phonemes.length > 0) {
+      const patched = patchCzechIpaPhonemes(parsed.phonemes, srcSentence);
+      seqIds = mapPhonemesToIds(patched, config);
     }
-    pad.forEach((n) => ids.push(n));
-    eos.forEach((n) => ids.push(n));
-    if (ids.length > 3) resultIds = ids;
+    if (!seqIds && Array.isArray(parsed.phoneme_ids) && parsed.phoneme_ids.length > 0) {
+      seqIds = parsed.phoneme_ids;
+    }
+    if (seqIds && seqIds.length > 0) {
+      resultSequences.push(seqIds);
+    }
   }
 
-  if (!resultIds && Array.isArray(parsed.phoneme_ids) && parsed.phoneme_ids.length > 0) {
-    resultIds = parsed.phoneme_ids;
-  }
-  if (!resultIds) throw new Error('Prázdná sekvence fonémů.');
+  if (resultSequences.length === 0) throw new Error('Prázdná sekvence fonémů.');
 
   if (phonemeCache.size >= MAX_PHONEME_CACHE) {
     const oldestKey = phonemeCache.keys().next().value;
     if (oldestKey !== undefined) phonemeCache.delete(oldestKey);
   }
-  phonemeCache.set(cacheKey, resultIds);
-  return resultIds;
+  phonemeCache.set(cacheKey, resultSequences);
+  return resultSequences;
 }
 
 async function initModel(msg) {
@@ -252,12 +387,7 @@ async function initModel(msg) {
   loadedVoiceId = msg.voiceId;
 }
 
-async function synthesizeText(msg) {
-  if (!currentSession || !currentConfig) {
-    throw new Error('Hlasový model není inicializován.');
-  }
-
-  const phonemeIds = await phonemizeText(msg.text, currentConfig);
+async function runSingleSequence(phonemeIds, speed) {
   const inputData = BigInt64Array.from(phonemeIds.map((id) => BigInt(id)));
   const inputTensor = new self.ort.Tensor('int64', inputData, [1, phonemeIds.length]);
   const lengthsTensor = new self.ort.Tensor('int64', BigInt64Array.from([BigInt(phonemeIds.length)]), [1]);
@@ -267,11 +397,7 @@ async function synthesizeText(msg) {
   const baseLengthScale = Number.isFinite(Number(inf.length_scale)) ? Number(inf.length_scale) : 1.0;
   const noiseW = Number.isFinite(Number(inf.noise_w)) ? Number(inf.noise_w) : 0.8;
 
-  const speed = (typeof msg.speed === 'number' && Number.isFinite(msg.speed) && msg.speed > 0.4)
-    ? msg.speed
-    : 0.92;
   const lengthScale = Math.max(0.7, Math.min(1.8, baseLengthScale / speed));
-
   const scalesTensor = new self.ort.Tensor('float32', new Float32Array([noiseScale, lengthScale, noiseW]), [3]);
   const feeds = { input: inputTensor, input_lengths: lengthsTensor, scales: scalesTensor };
   if (currentConfig.num_speakers && currentConfig.num_speakers > 1) {
@@ -283,12 +409,31 @@ async function synthesizeText(msg) {
   if (!outputTensor || !outputTensor.data || outputTensor.data.length === 0) {
     throw new Error('ONNX model nevrátil zvuková data.');
   }
+  return outputTensor.data;
+}
 
+async function synthesizeText(msg) {
+  if (!currentSession || !currentConfig) {
+    throw new Error('Hlasový model není inicializován.');
+  }
+
+  const speed = (typeof msg.speed === 'number' && Number.isFinite(msg.speed) && msg.speed > 0.4)
+    ? msg.speed
+    : 0.92;
   const sampleRate = (currentConfig.audio && Number.isFinite(Number(currentConfig.audio.sample_rate)))
     ? Number(currentConfig.audio.sample_rate)
     : 22050;
 
-  return encodeWav16BitMono(outputTensor.data, sampleRate);
+  const sequences = await phonemizeSentences(msg.text, currentConfig);
+  const chunks = [];
+  for (let i = 0; i < sequences.length; i++) {
+    const rawSamples = await runSingleSequence(sequences[i], speed);
+    chunks.push(trimModelSilence(rawSamples, sampleRate));
+  }
+
+  const pauseMs = speed < 0.88 ? 250 : 220;
+  const merged = joinSentenceChunks(chunks, sampleRate, pauseMs);
+  return encodeWav16BitMono(merged, sampleRate);
 }
 
 self.onmessage = async (ev) => {

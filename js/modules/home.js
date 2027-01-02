@@ -316,9 +316,16 @@
         const testBtn = ev.target && ev.target.closest ? ev.target.closest('[data-welcome-test]') : null;
         if (testBtn) {
           const inp = document.getElementById('welcome-child-name');
-          const name = inp ? inp.value.trim() : '';
-          const phrase = name ? `Ahoj, ${name}! Dnes nám to půjde skvěle.` : 'Ahoj! Dnes nám to půjde skvěle.';
-          if (global.KlidnaAudio) global.KlidnaAudio.speak(phrase, { kind: 'sentence', rate: 0.94 });
+          const typed = inp ? inp.value.trim() : '';
+          const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : {};
+          const savedName = String(st.childName || '').trim();
+          const spoken = (typed && typed !== savedName)
+            ? typed
+            : ((global.KlidnaStorage && typeof global.KlidnaStorage.getSpokenChildName === 'function')
+              ? global.KlidnaStorage.getSpokenChildName()
+              : typed);
+          const phrase = spoken ? `Ahoj, ${spoken}! Dnes nám to půjde skvěle.` : 'Ahoj! Dnes nám to půjde skvěle.';
+          if (global.KlidnaAudio) global.KlidnaAudio.speak(phrase, { kind: 'sentence' });
           return;
         }
         const skipBtn = ev.target && ev.target.closest ? ev.target.closest('[data-welcome-skip]') : null;

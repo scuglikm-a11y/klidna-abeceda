@@ -473,7 +473,7 @@
         }, 1500);
       }
       if (currentQuestion.wrongIds.size === 2 && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-        global.KlidnaAudio.speak('Podívej se na kartičky nahoře.', { kind: 'sentence', rate: 0.94 });
+        global.KlidnaAudio.speak('Podívej se na kartičky nahoře.', { kind: 'sentence' });
       }
       return;
     }
@@ -492,25 +492,34 @@
     renderPractice();
 
     const solvedQ = currentQuestion;
-    setTimeout(() => {
-      if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'calendar' && currentQuestion === solvedQ && global.KlidnaAudio) {
-        global.KlidnaAudio.speak(solvedQ.solvedSpeech, { kind: 'sentence' });
-      }
-    }, 280);
+    const speechDone = new Promise((resolve) => {
+      setTimeout(() => {
+        if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'calendar' && currentQuestion === solvedQ && global.KlidnaAudio) {
+          Promise.resolve(global.KlidnaAudio.speak(solvedQ.solvedSpeech, { kind: 'sentence' })).then(resolve, () => resolve(false));
+        } else {
+          resolve(false);
+        }
+      }, 280);
+    });
 
     if (sessionSolved >= goal && global.KlidnaReward) {
       const inMission = typeof sessionCallback === 'function';
       global.KlidnaReward.celebrate({
         playChime: false,
         speak: !inMission,
-        speakDelayMs: 1250
+        speakDelayMs: 220,
+        afterPromise: speechDone,
+        shouldStillSpeak: () => global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'calendar'
       });
     }
 
     if (sessionSolved >= goal && typeof sessionCallback === 'function') {
       const cb = sessionCallback;
       sessionCallback = null;
-      setTimeout(() => cb({ solved: sessionSolved, goal }), 1400);
+      const doneSolved = sessionSolved;
+      Promise.race([speechDone, new Promise((r) => setTimeout(r, 3800))]).then(() => {
+        setTimeout(() => cb({ solved: doneSolved, goal }), 350);
+      });
     }
   }
 
@@ -548,7 +557,8 @@
       };
     }
     if (['days', 'seasons', 'months'].includes(cfg.level)) cs.level = cfg.level;
-    if ([3, 5].includes(Number(cfg.goalCount))) cs.goalCount = Number(cfg.goalCount);
+    const cfgGoal = Math.round(Number(cfg.goalCount));
+    if (Number.isFinite(cfgGoal) && cfgGoal >= 1 && cfgGoal <= 20) cs.goalCount = cfgGoal;
     if ([2, 3, 4].includes(Number(cfg.choiceCount))) cs.choiceCount = Number(cfg.choiceCount);
     mode = 'practice';
     sessionSolved = 0;

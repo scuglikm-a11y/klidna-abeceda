@@ -575,30 +575,47 @@
       statusEl.classList.add('is-ok');
     }
 
+    let wordDone = Promise.resolve(false);
     if (global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
-      global.KlidnaAudio.speak(shape.name, { kind: 'word' });
+      wordDone = Promise.resolve(global.KlidnaAudio.speak(shape.name, { kind: 'word' })).catch(() => false);
     }
 
     const finished = traceGoalDone >= target;
+    const epochRef = viewEpoch;
+    let waitEnd = wordDone;
     if (finished && global.KlidnaReward) {
-      global.KlidnaReward.celebrate({ playChime: false, speak: true, speakDelayMs: 550 });
+      const inMission = Boolean(activeSession && typeof activeSession.onComplete === 'function');
+      const cel = global.KlidnaReward.celebrate({
+        playChime: false,
+        speak: !inMission,
+        speakDelayMs: 220,
+        afterPromise: wordDone,
+        shouldStillSpeak: () => viewEpoch === epochRef && global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'colorsShapes'
+      });
+      if (cel && cel.speechPromise) waitEnd = cel.speechPromise;
     }
 
     clearPendingTimer();
-    nextTimer = setTimeout(() => {
-      if (finished && activeSession && typeof activeSession.onComplete === 'function') {
-        const cb = activeSession.onComplete;
-        activeSession = null;
-        cb();
-        return;
-      }
-      if (finished) {
-        traceGoalDone = 0;
-      }
-      traceLocked = false;
-      loadCurrentTraceShape(false, false);
-    }, finished ? 1600 : 1200);
+    Promise.race([waitEnd, new Promise((r) => setTimeout(r, finished ? 4800 : 3000))]).then(() => {
+      if (viewEpoch !== epochRef) return;
+      if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() !== 'colorsShapes') return;
+      nextTimer = setTimeout(() => {
+        if (viewEpoch !== epochRef) return;
+        if (global.KlidnaRouter && global.KlidnaRouter.getCurrent() !== 'colorsShapes') return;
+        if (finished && activeSession && typeof activeSession.onComplete === 'function') {
+          const cb = activeSession.onComplete;
+          activeSession = null;
+          cb();
+          return;
+        }
+        if (finished) {
+          traceGoalDone = 0;
+        }
+        traceLocked = false;
+        loadCurrentTraceShape(false, false);
+      }, finished ? 420 : 320);
+    });
   }
 
   function stepTraceShape(dir) {

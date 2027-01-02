@@ -222,31 +222,30 @@
   /* ---------- Hlasové čtení (čistá čeština bez sekání) ---------- */
 
   function speakPiece(piece, level) {
-    if (!global.KlidnaAudio || !piece) return;
+    if (!global.KlidnaAudio || !piece) return Promise.resolve(false);
     const txt = String(piece).trim();
-    if (!txt) return;
-    if (level === 'phonemes' && txt.length === 1 && typeof global.KlidnaAudio.speakLetter === 'function') {
-      global.KlidnaAudio.speakLetter(txt);
-      return;
+    if (!txt) return Promise.resolve(false);
+    const upper = txt.toUpperCase();
+    if (level === 'phonemes' && (txt.length === 1 || upper === 'CH') && typeof global.KlidnaAudio.speakLetter === 'function') {
+      return global.KlidnaAudio.speakLetter(upper);
     }
     // Slabika: krátká koncová tečka zabrání VITS polykání souhlásek (ověřená pojistka z Cesty B)
     const lower = txt.toLowerCase();
     const spoken = lower.length >= 2 ? `${lower}.` : lower;
-    global.KlidnaAudio.speak(spoken, { kind: 'sentence', rate: 0.90 });
+    return global.KlidnaAudio.speak(spoken, { kind: 'syllable' });
   }
 
   function speakMergedWord(item) {
-    if (!global.KlidnaAudio || !item || !item.word) return;
+    if (!global.KlidnaAudio || !item || !item.word) return Promise.resolve(false);
     if (item.isChildName && global.KlidnaMedia && global.KlidnaStorage) {
       const avKey = global.KlidnaStorage.CHILD_AVATAR_KEY || 'child:avatar';
       if (typeof global.KlidnaMedia.hasAudio === 'function' && global.KlidnaMedia.hasAudio(avKey)) {
-        global.KlidnaMedia.playAudio(avKey);
-        return;
+        return Promise.resolve(global.KlidnaMedia.playAudio(avKey)).catch(() => false);
       }
     }
     const w = String(item.word).trim().toLowerCase();
-    if (!w) return;
-    global.KlidnaAudio.speak(`${w}.`, { kind: 'sentence', rate: 0.92 });
+    if (!w) return Promise.resolve(false);
+    return global.KlidnaAudio.speak(`${w}.`, { kind: 'sentence' });
   }
 
   /* ---------- Vykreslování ---------- */
@@ -416,7 +415,7 @@
     if (global.KlidnaAudio && typeof global.KlidnaAudio.playGentleChime === 'function') {
       global.KlidnaAudio.playGentleChime();
     }
-    speakMergedWord(item);
+    const mergedDone = Promise.resolve(speakMergedWord(item)).catch(() => false);
 
     // Volitelné přesýpací hvězdičky / Denní úkolník
     if (!countedThisRound) {
@@ -431,12 +430,16 @@
         }
         if (missionSession.count >= missionSession.goalCount) {
           const cb = missionSession.onComplete;
+          const doneCount = missionSession.count;
+          const doneGoal = missionSession.goalCount;
           missionSession.onComplete = null;
           if (global.KlidnaReward) {
             global.KlidnaReward.celebrate({ playChime: false, speak: false });
           }
           if (typeof cb === 'function') {
-            setTimeout(() => cb({ count: missionSession.count, goal: missionSession.goalCount }), 950);
+            Promise.race([mergedDone, new Promise((r) => setTimeout(r, 3200))]).then(() => {
+              setTimeout(() => cb({ count: doneCount, goal: doneGoal }), 350);
+            });
           }
         }
       } else {
@@ -447,7 +450,13 @@
             global.KlidnaStarGoal.playProgressSound(starCount, target);
           }
           if (starCount >= target && global.KlidnaReward) {
-            global.KlidnaReward.celebrate({ playChime: false, speak: true, speakDelayMs: 650 });
+            global.KlidnaReward.celebrate({
+              playChime: false,
+              speak: true,
+              speakDelayMs: 220,
+              afterPromise: mergedDone,
+              shouldStillSpeak: () => global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'sentences'
+            });
           }
         }
       }
@@ -564,7 +573,8 @@
 
   function startSession(opts) {
     const cfg = opts || {};
-    const goal = [3, 5].includes(Number(cfg.goalCount)) ? Number(cfg.goalCount) : 3;
+    const rawGoal = Math.round(Number(cfg.goalCount));
+    const goal = (Number.isFinite(rawGoal) && rawGoal >= 1 && rawGoal <= 20) ? rawGoal : 3;
     const s = getSentState();
     if (sessionSavedLevel === null) {
       sessionSavedLevel = s.magnetLevel || 'words2';

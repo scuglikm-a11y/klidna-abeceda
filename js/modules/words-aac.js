@@ -730,11 +730,12 @@
   }
 
   function speakMatchPrompt() {
-    if (!matchState.currentQ || !matchState.currentQ.target) return;
+    if (!matchState.currentQ || !matchState.currentQ.target) return Promise.resolve(false);
     const t = matchState.currentQ.target;
     if (global.KlidnaMedia) {
-      global.KlidnaMedia.playCardVoice(t.key, t.slovo, { kind: 'word' });
+      return Promise.resolve(global.KlidnaMedia.playCardVoice(t.key, t.slovo, { kind: 'word' })).catch(() => false);
     }
+    return Promise.resolve(false);
   }
 
   function renderMatchStage() {
@@ -876,7 +877,7 @@
       if (now - lastObserveHintTime > 1500) {
         lastObserveHintTime = now;
         if (global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-          global.KlidnaAudio.speak('Nejdřív klepni na fotku nahoře.', { kind: 'phrase', rate: 0.94 });
+          global.KlidnaAudio.speak('Nejdřív klepni na fotku nahoře.', { kind: 'phrase' });
         }
       }
       return { blocked: 'observe' };
@@ -909,7 +910,7 @@
         }, 1500);
       }
       if (q.wrongKeys.size === 2 && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-        global.KlidnaAudio.speak('Podívej se ještě na fotku nahoře.', { kind: 'sentence', rate: 0.94 });
+        global.KlidnaAudio.speak('Podívej se ještě na fotku nahoře.', { kind: 'sentence' });
       }
       return;
     }
@@ -921,32 +922,42 @@
       global.KlidnaMedia.recordCardUsage(q.target.key, 1);
     }
     if (global.KlidnaAudio) global.KlidnaAudio.playGentleChime();
-    speakMatchPrompt();
+    const wordDone = speakMatchPrompt();
     renderMatchStage();
 
     if (matchState.advanceTimer) clearTimeout(matchState.advanceTimer);
     const doneSeries = matchState.solved >= matchState.goalCount;
+    const solvedRef = q;
 
-    matchState.advanceTimer = setTimeout(() => {
-      matchState.advanceTimer = null;
-      if (doneSeries) {
-        const cb = matchState.onComplete;
-        if (typeof cb === 'function') {
-          matchState.onComplete = null;
-          cb();
-          return;
+    Promise.race([wordDone, new Promise((r) => setTimeout(r, 3200))]).then(() => {
+      if (matchState.currentQ !== solvedRef) return;
+      matchState.advanceTimer = setTimeout(() => {
+        matchState.advanceTimer = null;
+        if (matchState.currentQ !== solvedRef) return;
+        if (doneSeries) {
+          const cb = matchState.onComplete;
+          if (typeof cb === 'function') {
+            matchState.onComplete = null;
+            cb();
+            return;
+          }
+          if (global.KlidnaReward) {
+            global.KlidnaReward.celebrate({
+              playChime: false,
+              speak: true,
+              speakDelayMs: 180,
+              shouldStillSpeak: () => global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'wordsAac'
+            });
+          }
+          matchState.solved = 0;
+          generateMatchQuestion();
+          renderMatchStage();
+        } else {
+          generateMatchQuestion();
+          renderMatchStage();
         }
-        if (global.KlidnaReward) {
-          global.KlidnaReward.celebrate({ playChime: false, speak: true, speakDelayMs: 180 });
-        }
-        matchState.solved = 0;
-        generateMatchQuestion();
-        renderMatchStage();
-      } else {
-        generateMatchQuestion();
-        renderMatchStage();
-      }
-    }, 1100);
+      }, 360);
+    });
   }
 
   function setViewMode(mode) {
@@ -972,7 +983,8 @@
     if (sessionPrevViewMode === null) sessionPrevViewMode = aacViewMode;
     aacViewMode = 'match';
     editMode = false;
-    matchState.goalCount = [3, 5].includes(Number(o.goalCount)) ? Number(o.goalCount) : 3;
+    const rawGoal = Math.round(Number(o.goalCount));
+    matchState.goalCount = (Number.isFinite(rawGoal) && rawGoal >= 1 && rawGoal <= 20) ? rawGoal : 3;
     matchState.choiceCount = [2, 3, 4].includes(Number(o.choiceCount)) ? Number(o.choiceCount) : 3;
     matchState.solved = 0;
     matchState.currentQ = null;

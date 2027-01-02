@@ -99,7 +99,8 @@
     }, 2200);
   }
 
-  /* Hlavní funkce: vyvolat po splnění celé série hvězdiček nebo finále plánu */
+  /* Hlavní funkce: vyvolat po splnění celé série hvězdiček nebo finále plánu.
+     Etapa 5.30: vrací také speechPromise a podporuje opts.afterPromise (nikdy neutíná rozmluvené slovo!) */
   function celebrate(opts) {
     const o = opts || {};
     const style = o.forceStyle || getRewardStyle();
@@ -109,24 +110,41 @@
     }
 
     if (style === 'calm') {
-      return { style, spoken: '' };
+      return { style, spoken: '', speechPromise: Promise.resolve(false) };
     }
 
     spawnFloatingParticles(style);
 
     const phrase = buildPraisePhrase(o.spokenText);
+    let speechPromise = Promise.resolve(false);
     if (o.speak !== false && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
       const delayMs = Number.isFinite(o.speakDelayMs) ? o.speakDelayMs : 280;
-      if (delayMs > 0) {
-        setTimeout(() => {
-          if (global.KlidnaAudio) global.KlidnaAudio.speak(phrase, { kind: 'phrase' });
-        }, delayMs);
-      } else {
-        global.KlidnaAudio.speak(phrase, { kind: 'phrase' });
-      }
+      const runSpeak = () => {
+        if (typeof o.shouldStillSpeak === 'function' && !o.shouldStillSpeak()) {
+          return Promise.resolve(false);
+        }
+        if (!global.KlidnaAudio || typeof global.KlidnaAudio.speak !== 'function') {
+          return Promise.resolve(false);
+        }
+        return Promise.resolve(global.KlidnaAudio.speak(phrase, { kind: 'phrase' })).catch(() => false);
+      };
+
+      const waitPrev = o.afterPromise
+        ? Promise.race([
+          Promise.resolve(o.afterPromise).catch(() => false),
+          new Promise((r) => setTimeout(r, 4500))
+        ])
+        : Promise.resolve(true);
+
+      speechPromise = waitPrev.then(() => {
+        if (delayMs > 0) {
+          return new Promise((r) => setTimeout(r, delayMs)).then(runSpeak);
+        }
+        return runSpeak();
+      });
     }
 
-    return { style, spoken: phrase };
+    return { style, spoken: phrase, speechPromise };
   }
 
   global.KlidnaReward = {

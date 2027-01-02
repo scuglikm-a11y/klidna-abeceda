@@ -199,7 +199,7 @@
       const cls = `mission-wagon${isDone ? ' is-done' : ''}${isActive ? ' is-active' : ''}${isNext ? ' is-next' : ''}`;
       const statusIcon = isDone ? '✓' : String(idx + 1);
       return `
-        <div class="${cls}" aria-label="Úkol ${idx + 1}: ${escapeHtml(formatStepShort(step))}">
+        <div class="${cls}" data-mod="${escapeHtml(step.module || 'sentences')}" aria-label="Úkol ${idx + 1}: ${escapeHtml(formatStepShort(step))}">
           <span class="mission-wagon-num">${statusIcon}</span>
           <span class="mission-wagon-lbl">${escapeHtml(formatStepShort(step))}</span>
         </div>
@@ -467,8 +467,7 @@
         setTimeout(() => {
           if (activePlan && activePlan.phase === 'done' && global.KlidnaAudio) {
             global.KlidnaAudio.speak(`Výborně${helloName}! Všechny úkoly jsou hotové. Teď nás čeká ${rewardMeta.displayLabel.toLowerCase()}.`, {
-              kind: 'sentence',
-              rate: 0.94
+              kind: 'sentence'
             });
           }
         }, 420);
@@ -524,9 +523,9 @@
 
     if (target && !o.silent) {
       if (global.KlidnaAudio) {
-        if (typeof global.KlidnaAudio.stop === 'function') global.KlidnaAudio.stop();
+        if (typeof global.KlidnaAudio.stopAll === 'function') global.KlidnaAudio.stopAll();
         if (typeof global.KlidnaAudio.speak === 'function') {
-          global.KlidnaAudio.speak('Potřebuji chvilku pauzu.', { kind: 'phrase', rate: 0.94 });
+          global.KlidnaAudio.speak('Potřebuji chvilku pauzu.', { kind: 'phrase' });
         }
       }
     } else if (!target && !o.silent && global.KlidnaAudio && typeof global.KlidnaAudio.playSoftTap === 'function') {

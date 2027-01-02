@@ -245,7 +245,7 @@
       spoken = buildNudgePhrase(nudgeCount, activeContext);
       setTimeout(() => {
         if (!activeContext || isBlockedNow()) return;
-        global.KlidnaAudio.speak(spoken, { kind: 'phrase', rate: 0.94 });
+        global.KlidnaAudio.speak(spoken, { kind: 'phrase' });
       }, 360);
     }
 
@@ -328,7 +328,7 @@
     const phrase = buildNudgePhrase(2, demoCtx);
     if (cfg.mode === 'voice' && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
       setTimeout(() => {
-        if (global.KlidnaAudio) global.KlidnaAudio.speak(phrase, { kind: 'phrase', rate: 0.94 });
+        if (global.KlidnaAudio) global.KlidnaAudio.speak(phrase, { kind: 'phrase' });
       }, 360);
     }
     return { mode: cfg.mode, spoken: cfg.mode === 'voice' ? phrase : '' };

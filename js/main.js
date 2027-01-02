@@ -5,11 +5,23 @@
 (function (global) {
   'use strict';
 
-  // Sdílená 1,5s rodičovská pojistka (Etapa 5.12): chrání „Pro rodiče“, „Úkolník“ i „⚙ Nastavení“ každé karty
+  function getParentHoldMs(explicitMs) {
+    if (Number.isFinite(Number(explicitMs)) && Number(explicitMs) > 0) return Number(explicitMs);
+    const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : null;
+    const ms = Number(st && st.parentHoldMs);
+    return [600, 1000, 2000].includes(ms) ? ms : 1000;
+  }
+
+  function formatHoldSec(ms) {
+    if (ms === 600) return '0,6 s';
+    if (ms === 2000) return '2 s';
+    return '1 s';
+  }
+
+  // Sdílená nastavitelná rodičovská pojistka (výchozí 1 s, volitelně 0,6 s / 1 s / 2 s)
   function attachHoldGate(btn, opts) {
     if (!btn || btn.dataset.holdGateBound === '1') return;
     const cfg = opts || {};
-    const holdMs = Number(cfg.holdMs) || 1500;
     btn.dataset.holdGateBound = '1';
     if (btn.classList) btn.classList.add('parent-gate-btn');
 
@@ -31,6 +43,7 @@
     let rafId = null;
     let holdStart = 0;
     let holdActive = false;
+    let activeHoldMs = getParentHoldMs(cfg.holdMs);
 
     const setGateLabel = (text, withOrigIcon) => {
       if (customLbl) {
@@ -61,9 +74,9 @@
       if (fill) fill.style.width = '0%';
 
       // Jemná nápověda při krátkém ťuknutí na tabletu (bez zvuku a bez popupu — dítě neláká)
-      if (ev && ev.type === 'pointerup' && elapsed < holdMs) {
+      if (ev && ev.type === 'pointerup' && elapsed < activeHoldMs) {
         if (btn.classList) btn.classList.add('is-hold-hint');
-        setGateLabel('Podrž 1,5 s', false);
+        setGateLabel(`Podrž ${formatHoldSec(activeHoldMs)}`, false);
         if (hintTimer) clearTimeout(hintTimer);
         hintTimer = setTimeout(() => {
           hintTimer = null;
@@ -85,15 +98,16 @@
         return;
       }
 
+      activeHoldMs = getParentHoldMs(cfg.holdMs);
       if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; }
       if (btn.classList) btn.classList.remove('is-hold-hint');
       holdActive = true;
       holdStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
-      setGateLabel('Drž 1,5 s…', false);
+      setGateLabel(`Drž ${formatHoldSec(activeHoldMs)}…`, false);
 
       const tick = (now) => {
         const curNow = typeof now === 'number' ? now : Date.now();
-        const pct = Math.min(100, ((curNow - holdStart) / holdMs) * 100);
+        const pct = Math.min(100, ((curNow - holdStart) / activeHoldMs) * 100);
         if (fill) fill.style.width = `${pct}%`;
         if (pct < 100 && holdActive && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(tick);
       };
@@ -102,7 +116,7 @@
       holdTimer = setTimeout(() => {
         resetVisual();
         if (typeof cfg.onUnlock === 'function') cfg.onUnlock();
-      }, holdMs);
+      }, activeHoldMs);
     };
 
     btn.addEventListener('pointerdown', startHold);
@@ -233,7 +247,7 @@
       if (global.KlidnaAudio) global.KlidnaAudio.playSoftTap();
     };
 
-    global.KlidnaApp = { setChildFocus, attachHoldGate };
+    global.KlidnaApp = { setChildFocus, attachHoldGate, getParentHoldMs, formatHoldSec };
 
     if (focusBtn) {
       focusBtn.addEventListener('click', () => setChildFocus(true));
@@ -241,42 +255,73 @@
 
     if (exitFocusBtn) {
       let fTimer = null;
+      let fHintTimer = null;
       let fRaf = null;
       let fStart = 0;
-      const EXIT_HOLD_MS = 2000;
+      let fActive = false;
+      let fHoldMs = getParentHoldMs();
 
       const resetExitVisual = () => {
         if (fTimer) { clearTimeout(fTimer); fTimer = null; }
+        if (fHintTimer) { clearTimeout(fHintTimer); fHintTimer = null; }
         if (fRaf) { cancelAnimationFrame(fRaf); fRaf = null; }
+        fActive = false;
         if (exitFocusFill) exitFocusFill.style.width = '0%';
+        if (exitFocusBtn.classList) exitFocusBtn.classList.remove('is-hold-hint');
         if (exitFocusLabel) {
-          if (global.KlidnaIcons) global.KlidnaIcons.setButton(exitFocusLabel, 'lock', '');
+          if (global.KlidnaIcons) global.KlidnaIcons.setButton(exitFocusLabel, 'lock', 'Odemknout');
           else exitFocusLabel.textContent = 'Odemknout';
         }
       };
 
+      const cancelExitHold = (ev) => {
+        if (!fActive) return;
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const elapsed = now - fStart;
+        if (fTimer) { clearTimeout(fTimer); fTimer = null; }
+        if (fRaf) { cancelAnimationFrame(fRaf); fRaf = null; }
+        fActive = false;
+        if (exitFocusFill) exitFocusFill.style.width = '0%';
+        if (ev && ev.type === 'pointerup' && elapsed < fHoldMs) {
+          if (exitFocusBtn.classList) exitFocusBtn.classList.add('is-hold-hint');
+          if (exitFocusLabel) exitFocusLabel.textContent = `Podrž ${formatHoldSec(fHoldMs)}`;
+          if (fHintTimer) clearTimeout(fHintTimer);
+          fHintTimer = setTimeout(() => {
+            fHintTimer = null;
+            resetExitVisual();
+          }, 1600);
+          return;
+        }
+        resetExitVisual();
+      };
+
       const startExitHold = (ev) => {
         if (ev.type === 'pointerdown' && ev.button !== undefined && ev.button !== 0 && ev.pointerType === 'mouse') return;
-        fStart = performance.now();
-        if (exitFocusLabel) exitFocusLabel.textContent = 'Drž 2 s…';
+        fHoldMs = getParentHoldMs();
+        if (fHintTimer) { clearTimeout(fHintTimer); fHintTimer = null; }
+        if (exitFocusBtn.classList) exitFocusBtn.classList.remove('is-hold-hint');
+        fActive = true;
+        fStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (exitFocusLabel) exitFocusLabel.textContent = `Drž ${formatHoldSec(fHoldMs)}…`;
 
         const tick = (now) => {
-          const pct = Math.min(100, ((now - fStart) / EXIT_HOLD_MS) * 100);
+          const curNow = typeof now === 'number' ? now : Date.now();
+          const pct = Math.min(100, ((curNow - fStart) / fHoldMs) * 100);
           if (exitFocusFill) exitFocusFill.style.width = `${pct}%`;
-          if (pct < 100) fRaf = requestAnimationFrame(tick);
+          if (pct < 100 && fActive && typeof requestAnimationFrame === 'function') fRaf = requestAnimationFrame(tick);
         };
-        fRaf = requestAnimationFrame(tick);
+        if (typeof requestAnimationFrame === 'function') fRaf = requestAnimationFrame(tick);
 
         fTimer = setTimeout(() => {
           resetExitVisual();
           setChildFocus(false);
-        }, EXIT_HOLD_MS);
+        }, fHoldMs);
       };
 
       exitFocusBtn.addEventListener('pointerdown', startExitHold);
-      exitFocusBtn.addEventListener('pointerup', resetExitVisual);
-      exitFocusBtn.addEventListener('pointerleave', resetExitVisual);
-      exitFocusBtn.addEventListener('pointercancel', resetExitVisual);
+      exitFocusBtn.addEventListener('pointerup', cancelExitHold);
+      exitFocusBtn.addEventListener('pointerleave', cancelExitHold);
+      exitFocusBtn.addEventListener('pointercancel', cancelExitHold);
     }
 
     document.addEventListener('keydown', (ev) => {
@@ -374,7 +419,7 @@
     updatePwaInstallUI();
   }
 
-  const APP_VERSION = 'e5-24';
+  const APP_VERSION = 'e5-25';
   let swRegistration = null;
 
   function registerServiceWorker() {

@@ -44,30 +44,7 @@
     if (banner) banner.classList.toggle('hidden', !show);
   }
 
-  // Čisté čtení dlouhých a problematických českých písmen pro espeak-ng / Piper ONNX
-  // (při přirozeném tempu 0.94 bez komolení a s 120 ms tichým doběhem proti useknutí konců)
-  const LETTER_SPOKEN_MAP = {
-    'Á': 'Dlouhé a.',
-    'E': 'Éčko.',
-    'É': 'Dlouhé e.',
-    'Ě': 'E s háčkem.',
-    'G': 'Géčko.',
-    'H': 'Háčko.',
-    'I': 'I.',
-    'Í': 'Dlouhé i.',
-    'N': 'Enko.',
-    'Ó': 'Dlouhé o.',
-    'Q': 'Kvé.',
-    'Ř': 'Ře.',
-    'T': 'Té.',
-    'Ú': 'Dlouhé u.',
-    'Ů': 'U s kroužkem.',
-    'V': 'Véčko.',
-    'W': 'Dvojité vé.',
-    'Y': 'Ypsilon.',
-    'Ý': 'Dlouhé ypsilon.',
-    'Z': 'Zet.'
-  };
+  // Výslovnost písmen sjednocena přes KlidnaAudio.speakLetter() + js/lang/cs.js (Etapa 5.30)
 
   // Stav aktuálního písmene na plátně
   let activeStrokes = [];
@@ -113,7 +90,7 @@
     const digits = Array.isArray(global.DIGITS_DATA) ? global.DIGITS_DATA : [];
     if (digits.length === 0) return;
     digitsPrewarmed = true;
-    global.KlidnaAudio.prewarmTexts(digits.map((d) => `${d.word}.`), { kind: 'sentence', rate: 0.94 });
+    global.KlidnaAudio.prewarmTexts(digits.map((d) => `${d.word}.`), { kind: 'sentence' });
   }
 
   function renderDigitQuantityHtml(val) {
@@ -1127,20 +1104,28 @@
       global.KlidnaAudio.playGentleChime();
     }
 
+    const speechDone = item
+      ? new Promise((resolve) => {
+        setTimeout(() => {
+          if (global.KlidnaRouter.getCurrent() === 'tracing') {
+            Promise.resolve(speakLetterAndWord(item)).then(resolve, () => resolve(false));
+          } else {
+            resolve(false);
+          }
+        }, 280);
+      })
+      : Promise.resolve(false);
+
+    let rewardPromise = Promise.resolve(false);
     if (isFullComplete && global.KlidnaReward) {
-      global.KlidnaReward.celebrate({
+      const cel = global.KlidnaReward.celebrate({
         playChime: false,
         speak: !missionSession,
-        speakDelayMs: 1050
+        speakDelayMs: 220,
+        afterPromise: speechDone,
+        shouldStillSpeak: () => global.KlidnaRouter && global.KlidnaRouter.getCurrent() === 'tracing'
       });
-    }
-
-    if (item) {
-      setTimeout(() => {
-        if (global.KlidnaRouter.getCurrent() === 'tracing') {
-          speakLetterAndWord(item);
-        }
-      }, 340);
+      if (cel && cel.speechPromise) rewardPromise = cel.speechPromise;
     }
 
     // Režim „Vedle sebe“: automatický klidný posun na další nedokončené políčko
@@ -1148,26 +1133,34 @@
     if (repeatReadyTimer) clearTimeout(repeatReadyTimer);
 
     if (inRowMode && !isFullComplete && nextRowIdx >= 0) {
-      rowAdvanceTimer = setTimeout(() => {
-        rowAdvanceTimer = null;
-        if (global.KlidnaRouter.getCurrent() === 'tracing') {
-          selectRowSlot(nextRowIdx);
-        }
-      }, 850);
+      Promise.race([speechDone, new Promise((r) => setTimeout(r, 2500))]).then(() => {
+        rowAdvanceTimer = setTimeout(() => {
+          rowAdvanceTimer = null;
+          if (global.KlidnaRouter.getCurrent() === 'tracing') {
+            selectRowSlot(nextRowIdx);
+          }
+        }, 260);
+      });
     } else if (missionSession && isFullComplete) {
       const cb = missionSession.onComplete;
-      repeatReadyTimer = setTimeout(() => {
-        repeatReadyTimer = null;
-        if (typeof cb === 'function') cb({ count: newCount, target });
-      }, 1350);
+      const doneSession = missionSession;
+      Promise.race([speechDone, new Promise((r) => setTimeout(r, 3200))]).then(() => {
+        repeatReadyTimer = setTimeout(() => {
+          repeatReadyTimer = null;
+          if (missionSession === doneSession && typeof cb === 'function') cb({ count: newCount, target });
+        }, 360);
+      });
     } else if (!inRowMode) {
-      repeatReadyTimer = setTimeout(() => {
-        repeatReadyTimer = null;
-        if (letterDone && global.KlidnaRouter.getCurrent() === 'tracing') {
-          readyForRepeat = true;
-          renderDisplayCanvas();
-        }
-      }, 1200);
+      const waitEnd = isFullComplete ? rewardPromise : speechDone;
+      Promise.race([waitEnd, new Promise((r) => setTimeout(r, 4000))]).then(() => {
+        repeatReadyTimer = setTimeout(() => {
+          repeatReadyTimer = null;
+          if (letterDone && global.KlidnaRouter.getCurrent() === 'tracing') {
+            readyForRepeat = true;
+            renderDisplayCanvas();
+          }
+        }, 420);
+      });
     }
   }
 
@@ -1316,16 +1309,16 @@
   }
 
   function speakLetterAndWord(item) {
-    if (!item || !global.KlidnaAudio) return;
+    if (!item || !global.KlidnaAudio) return Promise.resolve(false);
     if (item.isDigit) {
       const spokenNum = `${item.word || item.upper}.`;
-      global.KlidnaAudio.speak(spokenNum, { kind: 'sentence', rate: 0.94 });
-      return;
+      return global.KlidnaAudio.speak(spokenNum, { kind: 'sentence' });
     }
     const upper = String(item.upper || '').toUpperCase();
-    const spoken = LETTER_SPOKEN_MAP[upper] || `${upper}.`;
-    // Přirozené klidné tempo Kasandry/Jirky (0.94): nenatahuje samohlásky ani nekomolí „ypsilon“
-    global.KlidnaAudio.speak(spoken, { kind: 'sentence', rate: 0.94 });
+    if (typeof global.KlidnaAudio.speakLetter === 'function') {
+      return global.KlidnaAudio.speakLetter(upper);
+    }
+    return global.KlidnaAudio.speak(`${upper}.`, { kind: 'sentence' });
   }
 
   function selectLetter(id, shouldSpeak) {
@@ -2126,7 +2119,8 @@
 
   function startSession(opts) {
     const cfg = opts || {};
-    const target = [1, 2, 3, 5].includes(Number(cfg.targetStars)) ? Number(cfg.targetStars) : 3;
+    const rawTarget = Math.round(Number(cfg.targetStars));
+    const target = (Number.isFinite(rawTarget) && rawTarget >= 1 && rawTarget <= 20) ? rawTarget : 3;
     const isNum = String(cfg.letterId || '').startsWith('num-') || cfg.letterCase === 'digits';
     missionSession = {
       letterId: cfg.letterId || (isNum ? 'num-1' : 'a'),

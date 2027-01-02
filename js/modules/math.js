@@ -105,7 +105,8 @@
     if (!['fill', 'add', 'sub'].includes(st.math.handsOp)) st.math.handsOp = 'fill';
     if (![5, 10, 20].includes(Number(st.math.range))) st.math.range = 5;
     if (!['add', 'sub', 'mix'].includes(st.math.op)) st.math.op = 'add';
-    if (![3, 5, 10].includes(Number(st.math.goalCount))) st.math.goalCount = 5;
+    const gc = Math.round(Number(st.math.goalCount));
+    st.math.goalCount = (Number.isFinite(gc) && gc >= 1 && gc <= 20) ? gc : 5;
     if (!['objects', 'dots', 'number'].includes(st.math.choiceVisual)) st.math.choiceVisual = 'objects';
     if (typeof st.math.showResultVisual !== 'boolean') st.math.showResultVisual = true;
     if (typeof st.math.traceResult !== 'boolean') st.math.traceResult = true;
@@ -918,20 +919,20 @@
     const nums = [];
     for (let i = 1; i <= 10; i++) nums.push(capitalize(numToWord(i)) + '.');
     nums.push('Nula.', 'To je správně.', 'Plus.', 'Mínus.', 'Rovná se.');
-    global.KlidnaAudio.prewarmTexts(nums, { kind: 'sentence', rate: 0.94 });
+    global.KlidnaAudio.prewarmTexts(nums, { kind: 'sentence' });
   }
 
   function speakNumber(n) {
     if (!global.KlidnaAudio) return;
     const w = capitalize(numToWord(n)) + '.';
-    global.KlidnaAudio.speak(w, { kind: 'sentence', rate: 0.94 });
+    global.KlidnaAudio.speak(w, { kind: 'sentence' });
   }
 
   function speakBeadsDecomposition(leftVal, rightVal, totalVal) {
     if (!global.KlidnaAudio) return;
     const verb = (totalVal >= 2 && totalVal <= 4) ? 'jsou' : 'je';
     const text = `${capitalize(numToWord(leftVal))} a ${numToWord(rightVal)} ${verb} ${numToWord(totalVal)}.`;
-    global.KlidnaAudio.speak(text, { kind: 'sentence', rate: 0.94 });
+    global.KlidnaAudio.speak(text, { kind: 'sentence' });
   }
 
   function speakProblemPrompt(prob) {
@@ -953,7 +954,7 @@
     } else {
       text = `Kolik je ${numToWord(prob.a)} mínus ${numToWord(prob.b)}?`;
     }
-    global.KlidnaAudio.speak(text, { kind: 'sentence', rate: 0.94 });
+    global.KlidnaAudio.speak(text, { kind: 'sentence' });
   }
 
   function buildSolvedSpeechParts(prob) {
@@ -1002,7 +1003,7 @@
         onDone: typeof onDone === 'function' ? onDone : undefined
       });
     } else {
-      global.KlidnaAudio.speak(parts.join(' '), { kind: 'sentence', rate: 0.94 });
+      global.KlidnaAudio.speak(parts.join(' '), { kind: 'sentence' });
       if (typeof onDone === 'function') setTimeout(onDone, 1250);
     }
   }
@@ -2192,11 +2193,10 @@
     const p = prob || currentProblem;
     if (!p || p.solved) return false;
     const depth = getTraceDepth(st);
-    if (depth === 'off') return false;
+    if (depth !== 'full') return false;
     if (which === 'count') {
       return p.level === 'count' && shouldTraceDigitNow(p.a);
     }
-    if (depth !== 'full') return false;
     if (p.level !== 'visual' || isNumbersOnlyMode(st, p) || isBeadsExplore(st, p)) return false;
     if (st.lineTwoStep === false) return false;
     const val = which === 'a' ? p.a : p.b;
@@ -2205,8 +2205,10 @@
 
   function shouldTraceResult(prob) {
     const ms = getMathState();
-    if (getTraceDepth(ms) === 'off') return false;
-    if (!prob || prob.level === 'hands' || prob.level === 'count') return false;
+    const depth = getTraceDepth(ms);
+    if (depth === 'off') return false;
+    if (!prob || prob.level === 'hands') return false;
+    if (prob.level === 'count' && depth !== 'result') return false;
     if (isBeadsExplore(ms, prob)) return false;
     return shouldTraceDigitNow(prob.answer);
   }
@@ -2603,7 +2605,7 @@
     if (o.speak !== false && global.KlidnaAudio) {
       global.KlidnaAudio.playGentleChime();
       if (o.fromEquals && typeof global.KlidnaAudio.speak === 'function') {
-        global.KlidnaAudio.speak('Rovná se.', { kind: 'sentence', rate: 0.94 });
+        global.KlidnaAudio.speak('Rovná se.', { kind: 'sentence' });
       } else if (typeof o.leadNumber === 'number') {
         speakNumber(o.leadNumber);
       }
@@ -2693,7 +2695,7 @@
       global.KlidnaAudio.playGentleChime();
       const opTitle = prob.op === 'sub' ? 'Mínus.' : 'Plus.';
       if (typeof global.KlidnaAudio.speak === 'function') {
-        global.KlidnaAudio.speak(opTitle, { kind: 'sentence', rate: 0.94 });
+        global.KlidnaAudio.speak(opTitle, { kind: 'sentence' });
       }
     };
 
@@ -2934,7 +2936,7 @@
       const prompt = currentProblem.beadsNudgeDir > 0
         ? 'Přidej ještě korálek dolů.'
         : 'O kousek míň, vrať korálek nahoru.';
-      global.KlidnaAudio.speak(prompt, { kind: 'sentence', rate: 0.94 });
+      global.KlidnaAudio.speak(prompt, { kind: 'sentence' });
     }
     return 'nudge';
   }
@@ -3087,7 +3089,7 @@
       }
       renderStarBarAndStatus();
       if (currentProblem.lineWrongCount === 2 && global.KlidnaAudio && typeof global.KlidnaAudio.speak === 'function') {
-        global.KlidnaAudio.speak(`Dojeď nejdřív na ${numToWord(currentProblem.a)}.`, { kind: 'sentence', rate: 0.94 });
+        global.KlidnaAudio.speak(`Dojeď nejdřív na ${numToWord(currentProblem.a)}.`, { kind: 'sentence' });
       }
       return 'nudge-build';
     }
@@ -3130,7 +3132,7 @@
       const prompt = currentProblem.lineNudgeDir > 0
         ? 'Zkus jet ještě kousek dál.'
         : 'Zkus couvnout kousek zpátky.';
-      global.KlidnaAudio.speak(prompt, { kind: 'sentence', rate: 0.94 });
+      global.KlidnaAudio.speak(prompt, { kind: 'sentence' });
     }
     return 'nudge';
   }
@@ -3623,7 +3625,7 @@
       const prompt = currentProblem.level === 'numbers'
         ? 'Zkus v klidu jiné číslo.'
         : 'Zkus si obrázky spočítat prstem.';
-      global.KlidnaAudio.speak(prompt, { kind: 'sentence', rate: 0.94 });
+      global.KlidnaAudio.speak(prompt, { kind: 'sentence' });
     }
   }
 
@@ -3673,6 +3675,11 @@
 
   let sessionSavedSettings = null;
 
+  function syncSessionSnapshot(patch) {
+    if (!sessionSavedSettings || !patch || typeof patch !== 'object') return;
+    Object.assign(sessionSavedSettings, patch);
+  }
+
   function restoreSessionSettings() {
     if (!sessionSavedSettings) return;
     const ms = getMathState();
@@ -3714,7 +3721,8 @@
     if (['fill', 'add', 'sub'].includes(cfg.handsOp)) ms.handsOp = cfg.handsOp;
     if ([5, 10, 20].includes(Number(cfg.range))) ms.range = Number(cfg.range);
     if (['add', 'sub', 'mix'].includes(cfg.op)) ms.op = cfg.op;
-    if ([3, 5, 10].includes(Number(cfg.goalCount))) ms.goalCount = Number(cfg.goalCount);
+    const cfgGoal = Math.round(Number(cfg.goalCount));
+    if (Number.isFinite(cfgGoal) && cfgGoal >= 1 && cfgGoal <= 20) ms.goalCount = cfgGoal;
     if ([2, 3, 4].includes(Number(cfg.choiceCount))) ms.choiceCount = Number(cfg.choiceCount);
     if (['objects', 'dots', 'number'].includes(cfg.choiceVisual)) ms.choiceVisual = cfg.choiceVisual;
     if (['full', 'result', 'off'].includes(cfg.traceDepth)) {
@@ -4492,9 +4500,9 @@
             id: 'math-trace-depth',
             type: 'segmented',
             label: 'Obtahování číslic prstem (0–9)',
-            hint: '„Plný“ obtahuje čísla příkladu i výsledek (10–20 se přeskakuje). V Úrovni 1 se číslice obtahuje vždy, pokud obtah nevypnete.',
+            hint: '„Plný“ obtahuje čísla příkladu i výsledek (10–20 se přeskakuje). „Jen výsledek“ obtahuje až vybraný výsledek.',
             visible: () => getMathState().level !== 'hands' && !isBeadsExplore(getMathState()),
-            getValue: () => curTraceDepth,
+            getValue: () => getTraceDepth(getMathState()),
             options: [
               { value: 'full', label: 'Plný (a, b, =)' },
               { value: 'result', label: 'Jen výsledek' },
@@ -4504,10 +4512,11 @@
               const st = getMathState();
               st.traceDepth = ['full', 'result', 'off'].includes(val) ? val : 'full';
               st.traceResult = st.traceDepth !== 'off';
+              syncSessionSnapshot({ traceDepth: st.traceDepth, traceResult: st.traceResult });
               global.KlidnaStorage.save();
               if (currentProblem && currentProblem.tracingActive) {
                 const stage = currentProblem.traceStage;
-                const cancelNow = st.traceDepth === 'off' || (st.traceDepth === 'result' && (stage === 'a' || stage === 'b'));
+                const cancelNow = st.traceDepth === 'off' || (st.traceDepth === 'result' && (stage === 'a' || stage === 'b' || stage === 'count'));
                 if (cancelNow) {
                   destroyResultRail();
                   currentProblem.tracingActive = false;
@@ -4610,6 +4619,7 @@
             onChange: (val) => {
               const st = getMathState();
               st.beadsMode = val === 'explore' ? 'explore' : 'problem';
+              syncSessionSnapshot({ beadsMode: st.beadsMode });
               global.KlidnaStorage.save();
               if (currentProblem) ensureProblemBeadsState(currentProblem, true);
               renderAll();
@@ -4697,6 +4707,7 @@
             onChange: (val) => {
               const st = getMathState();
               st.choiceVisual = val;
+              syncSessionSnapshot({ choiceVisual: st.choiceVisual });
               global.KlidnaStorage.save();
               renderChoices();
             }
@@ -4736,6 +4747,7 @@
             onChange: (val) => {
               const st = getMathState();
               st.range = Number(val) || 5;
+              syncSessionSnapshot({ range: st.range });
               global.KlidnaStorage.save();
               startNewProblem(false);
             }
@@ -4760,6 +4772,7 @@
             onChange: (val) => {
               const st = getMathState();
               st.choiceCount = Number(val) || 4;
+              syncSessionSnapshot({ choiceCount: st.choiceCount });
               global.KlidnaStorage.save();
               startNewProblem(false);
             }
@@ -4779,6 +4792,7 @@
             onChange: (val) => {
               const st = getMathState();
               st.goalCount = Number(val) || 5;
+              syncSessionSnapshot({ goalCount: st.goalCount });
               sessionSolved = Math.min(sessionSolved, st.goalCount);
               global.KlidnaStorage.save();
               renderStarBarAndStatus();

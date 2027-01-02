@@ -44,8 +44,10 @@
 
   const SPEECH_RATES = { slow: 0.84, calm: 0.92, normal: 1.02 };
 
-  // Centrální český čistič textu pro ONNX i Web Speech (Etapa 5.11):
-  // odstraní emoji/symboly, přeloží +, −, = na čistou češtinu a změkčí ostrý vykřičník
+  const CLIP_CACHE_VERSION = 'v2';
+
+  // Centrální český čistič textu (čistá čeština pro ONNX i Web Speech API — Etapa 5.30):
+  // odstraní emoji/symboly, přeloží +, −, = na přirozenou češtinu a doplní tečku pro klesající intonaci
   function normalizeCzechSpeech(text, kind) {
     let s = String(text || '');
     // Odstranit emoji, piktogramy a variační selektory
@@ -54,8 +56,6 @@
     s = s.replace(/\s*\+\s*/g, ' plus ');
     s = s.replace(/\s*[−–]\s*/g, ' mínus ');
     s = s.replace(/\s*=\s*/g, ' je ');
-    // Přirozená česká výslovnost pro Piper ONNX (koncové slabičné -dm jinak protahuje jako „sedmmm“)
-    s = s.replace(/(^|[^\p{L}])(s)edm(?=$|[^\p{L}])/giu, '$1$2edum');
     // Změkčit ostrý vykřičník a násobnou interpunkci (Piper/espeak jinak láme intonaci)
     s = s.replace(/\?+/g, '?');
     s = s.replace(/!+/g, '.');
@@ -64,7 +64,7 @@
     s = s.replace(/\s+/g, ' ').trim();
     if (!s) return '';
 
-    if (kind === 'sentence') {
+    if (kind === 'sentence' || kind === 'phrase') {
       const endsWithQ = s.endsWith('?');
       const body = s.replace(/[.!?]+$/g, '').trim();
       if (!body) return '';
@@ -75,17 +75,37 @@
       const normBody = hasLower ? `${first}${rest}` : `${first}${rest.toLowerCase()}`;
       return `${normBody}${endsWithQ ? '?' : '.'}`;
     }
-    if (kind === 'word' && s.length >= 3 && !/[.!?]$/.test(s)) {
-      // Tečka u izolovaných slov dá Piper ONNX klesající intonaci a prostor pro koncové souhlásky (např. „Trojúhelník.“)
+    if ((kind === 'word' || kind === 'syllable') && s.length >= 2 && !/[.!?]$/.test(s)) {
+      // Tečka u izolovaných 2+písmenných slov a slabik (Na., Do., MI., PO., Trojúhelník.)
+      // zabrání nepřízvučnému zašeptání na Jirkovi i polykání koncových souhlásek na Kasandře
       return `${s}.`;
     }
+    return s;
+  }
+
+  // Fonetické úpravy výhradně pro offline Piper ONNX (nikdy se neposílají systémovému Web Speech API!)
+  function prepareTextForPiper(cleanText, kind) {
+    let s = String(cleanText || '').trim();
+    if (!s) return '';
+    // Izolované 1znakové AAK předložky („V“, „Z“) — espeak-ng by je jinak hláskoval jako „vé“ / „zet“
+    if (kind === 'word') {
+      if (/^v\.?$/i.test(s)) return 'Ve.';
+      if (/^z\.?$/i.test(s)) return 'Ze.';
+    }
+    // Přirozená česká výslovnost pro Piper ONNX (koncové slabičné -dm/-sm jinak protahuje jako „sedmmm“/„osmmm“)
+    s = s.replace(/(^|[^\p{L}])(s)edm(?=$|[^\p{L}])/giu, '$1$2edum');
+    s = s.replace(/(^|[^\p{L}])(o)sm(?=$|[^\p{L}])/giu, '$1$2sum');
+    // Slova komolená českým espeak-ng („dvojvé-cé“, „ieti“, „té-reks“)
+    s = s.replace(/(^|[^\p{L}])wc(?=$|[^\p{L}])/giu, '$1Vécé');
+    s = s.replace(/(^|[^\p{L}])yeti(?=$|[^\p{L}])/giu, '$1Jeti');
+    s = s.replace(/(^|[^\p{L}])t-rex(?=$|[^\p{L}])/giu, '$1Tyreks');
     return s;
   }
 
   function makeClipId(voiceId, speed, text) {
     const clean = String(text || '').replace(/\s+/g, ' ').trim();
     const rateKey = String(Math.round((Number(speed) || 0.92) * 100));
-    return `${voiceId}|${rateKey}|${clean.toLowerCase()}`;
+    return `${CLIP_CACHE_VERSION}|${voiceId}|${rateKey}|${clean.toLowerCase()}`;
   }
 
   let modelsDbPromise = null;
@@ -104,6 +124,7 @@
   const clipObjectUrls = new Map();
   const inFlightClips = new Map();
   const statusListeners = new Set();
+  let cacheGeneration = 0;
 
   let currentStatus = { state: 'idle', label: 'Hlas: kontroluji…' };
   let playbackToken = 0;
@@ -262,6 +283,8 @@
   }
 
   async function clearClipCache() {
+    cacheGeneration += 1;
+    inFlightClips.clear();
     clipObjectUrls.forEach((url) => {
       try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
     });
@@ -279,6 +302,8 @@
   }
 
   async function deleteAllDatabases() {
+    cacheGeneration += 1;
+    inFlightClips.clear();
     stopAll();
     resetWorker();
     clipObjectUrls.forEach((url) => {
@@ -359,7 +384,9 @@
     if (voiceDirMp3Probe.has(voiceId)) return voiceDirMp3Probe.get(voiceId);
     try {
       const res = await fetch(`./audio/voices/${voiceId}/w_auto.mp3`, { method: 'HEAD', cache: 'no-cache' });
-      const ok = Boolean(res && res.ok);
+      // Service Worker vrací pro chybějící custom/voice soubory HTTP 204 (kde res.ok === true!),
+      // proto vyžadujeme striktně HTTP 200
+      const ok = Boolean(res && res.status === 200);
       voiceDirMp3Probe.set(voiceId, ok);
       return ok;
     } catch (e) {
@@ -581,9 +608,9 @@
     setTimeout(() => {
       const curSt = global.KlidnaStorage ? global.KlidnaStorage.getState() : { soundEnabled: true, voiceId: 'kasandra' };
       if (!curSt.soundEnabled || curSt.voiceId !== voiceId) return;
-      prewarmTexts(CORE_PREWARM_NUMBERS, { kind: 'sentence', rate: 0.94 });
+      prewarmTexts(CORE_PREWARM_NUMBERS, { kind: 'sentence' });
       prewarmTexts(CORE_PREWARM_WORDS, { kind: 'word' });
-      prewarmTexts(CORE_PREWARM_PRAISE, { kind: 'sentence', rate: 0.94 });
+      prewarmTexts(CORE_PREWARM_PRAISE, { kind: 'sentence' });
     }, 900);
   }
 
@@ -606,15 +633,19 @@
 
   async function synthesizeAndCacheUrl(voiceId, text, speed, opts) {
     const o = opts || {};
-    const clean = normalizeCzechSpeech(text, o.kind || 'word');
-    if (!clean || !voiceId || voiceId === 'system') return null;
+    const kind = o.kind || 'word';
+    const clean = o.alreadyNormalized ? String(text || '').trim() : normalizeCzechSpeech(text, kind);
+    const piperText = prepareTextForPiper(clean, kind);
+    if (!piperText || !voiceId || voiceId === 'system') return null;
 
     const effSpeed = Number(speed) || 0.92;
-    const clipId = makeClipId(voiceId, effSpeed, clean);
+    const clipId = makeClipId(voiceId, effSpeed, piperText);
+    const myGen = cacheGeneration;
 
     if (clipObjectUrls.has(clipId)) return clipObjectUrls.get(clipId);
 
     const cached = await dbGet(getClipsDb(), CLIPS_STORE, clipId);
+    if (myGen !== cacheGeneration) return null;
     if (cached && cached.blob && cached.blob.size > 400) {
       const url = URL.createObjectURL(cached.blob);
       clipObjectUrls.set(clipId, url);
@@ -626,30 +657,31 @@
     const job = (async () => {
       try {
         const ready = await ensureModelLoaded(voiceId);
-        if (!ready) return null;
+        if (!ready || myGen !== cacheGeneration) return null;
         if (!o.silent) setStatus('synthesizing', 'Připravuji větu…');
-        const res = await callWorker('synthesize', { text: clean, speed: effSpeed }, [], 30000);
+        const res = await callWorker('synthesize', { text: piperText, speed: effSpeed }, [], 30000);
         if (!o.silent) {
           const slot = VOICE_SLOTS.find((s) => s.id === voiceId);
           setStatus('ready', `Hlas ${slot ? slot.label.split(' ')[0] : voiceId} připraven ✓`);
         }
 
-        if (!res || !res.wavBuffer) return null;
+        if (!res || !res.wavBuffer || myGen !== cacheGeneration) return null;
         const blob = new Blob([res.wavBuffer], { type: 'audio/wav' });
         await dbPut(getClipsDb(), CLIPS_STORE, {
           id: clipId,
           voiceId,
-          text: clean,
+          text: piperText,
           blob,
           createdAt: Date.now()
         }).catch(() => {});
+        if (myGen !== cacheGeneration) return null;
         const url = URL.createObjectURL(blob);
         clipObjectUrls.set(clipId, url);
         return url;
       } catch (err) {
         return null;
       } finally {
-        inFlightClips.delete(clipId);
+        if (inFlightClips.get(clipId) === job) inFlightClips.delete(clipId);
       }
     })();
 
@@ -776,7 +808,7 @@
 
   function speakWebSpeech(text, rate, token, opts) {
     const o = opts || {};
-    const clean = normalizeCzechSpeech(text, o.kind || 'word');
+    const clean = o.alreadyNormalized ? String(text || '').trim() : normalizeCzechSpeech(text, o.kind || 'word');
     return new Promise((resolve) => {
       if (!clean || token !== playbackToken || typeof window === 'undefined' || !('speechSynthesis' in window) || !window.speechSynthesis) {
         resolve(false);
@@ -860,7 +892,7 @@
       }
 
       // 2) 100 % jednotný offline ONNX hlas (všechna slova, slabiky, věty i písmenka jedním hlasem!)
-      const wavUrl = await synthesizeAndCacheUrl(voiceId, cleanedText, rate, { kind });
+      const wavUrl = await synthesizeAndCacheUrl(voiceId, cleanedText, rate, { kind, alreadyNormalized: true });
       if (token !== playbackToken) return false;
       if (wavUrl) {
         const ok = await playHtmlAudioUrl(wavUrl, 1.0, token);
@@ -876,19 +908,20 @@
           if (ok || token !== playbackToken) return ok;
         }
       }
-      return speakWebSpeech(cleanedText, rate, token, { kind });
+      return speakWebSpeech(cleanedText, rate, token, { kind, alreadyNormalized: true });
     }
 
     // Režim „Systémový hlas tabletu“: zkusí lokální/zvolený český Web Speech, při selhání v režimu letadlo tichý fallback na ONNX Kasandru!
     const sysOk = await speakWebSpeech(cleanedText, rate, token, {
       kind,
+      alreadyNormalized: true,
       requireCzechVoice: !(opts && opts.noFallback)
     });
     if (sysOk || token !== playbackToken || (opts && opts.noFallback)) return sysOk;
 
     const probe = await probeRuntime(false);
     if (probe && probe.available) {
-      const fbUrl = await synthesizeAndCacheUrl('kasandra', cleanedText, rate, { kind, silent: true });
+      const fbUrl = await synthesizeAndCacheUrl('kasandra', cleanedText, rate, { kind, silent: true, alreadyNormalized: true });
       if (token !== playbackToken) return false;
       if (fbUrl) return playHtmlAudioUrl(fbUrl, 1.0, token);
     }
@@ -927,12 +960,18 @@
     }
   }
 
-  async function speakLetter(letterToken) {
+  function getSpokenLetter(letterToken, modeOverride) {
     const st = global.KlidnaStorage ? global.KlidnaStorage.getState() : { letterPronunciation: 'phonetic' };
-    const upper = String(letterToken || '').toUpperCase();
+    const mode = modeOverride || st.letterPronunciation || 'phonetic';
+    const upper = String(letterToken || '').toUpperCase().trim();
+    if (!upper) return '';
     const pack = global.KlidnaI18n ? global.KlidnaI18n.getPack() : {};
-    const map = st.letterPronunciation === 'name' ? (pack.letterNames || {}) : (pack.phoneticLetters || {});
-    const spoken = map[upper] || upper.toLowerCase();
+    const map = mode === 'name' ? (pack.letterNames || {}) : (pack.phoneticLetters || {});
+    return map[upper] || `${upper.toLowerCase()}.`;
+  }
+
+  async function speakLetter(letterToken) {
+    const spoken = getSpokenLetter(letterToken);
     return speak(spoken, { kind: 'letter' });
   }
 
@@ -971,10 +1010,10 @@
           if (!raw) continue;
           const spokenText = normalizeCzechSpeech(raw, kind);
           if (!spokenText) continue;
-
-          const clipId = makeClipId(voiceId, rate, spokenText);
+          const piperText = prepareTextForPiper(spokenText, kind);
+          const clipId = makeClipId(voiceId, rate, piperText);
           if (clipObjectUrls.has(clipId)) continue;
-          await synthesizeAndCacheUrl(voiceId, spokenText, rate, { kind, silent: true });
+          await synthesizeAndCacheUrl(voiceId, spokenText, rate, { kind, silent: true, alreadyNormalized: true });
           await new Promise((r) => setTimeout(r, 90));
         }
       }
@@ -1113,6 +1152,7 @@
     SPEECH_RATES,
     formatMB,
     normalizeCzechSpeech,
+    prepareTextForPiper,
     makeClipId,
     onStatusChange,
     onSystemVoicesChange,
@@ -1128,6 +1168,7 @@
     deleteAllDatabases,
     speak,
     speakPreview,
+    getSpokenLetter,
     speakLetter,
     speakSequence,
     prewarmTexts,

@@ -53,6 +53,7 @@
       speechRate: 'calm',        // 'slow' | 'calm' | 'normal'
       letterPronunciation: 'phonetic', // 'phonetic' | 'name'
       parentGateEnabled: true,
+      parentHoldMs: 1000,         // 600 | 1000 (výchozí 1 s) | 2000 — délka podržení rodičovských tlačítek a Odemknout
       showParentTips: true,
       rewardStyle: 'pas',        // 'calm' (🌿 Tichá) | 'pas' (⭐ Veselá PAS) | 'playful' (🎉 Hravá)
       riderIcon: 'dot',          // 'dot' (● výchozí PAS) | 'car' | 'train' | 'ladybug' (Etapa 5.12)
@@ -213,13 +214,19 @@
     if (!mod) return null;
     const id = (typeof step.id === 'string' && step.id.trim()) ? step.id.trim().slice(0, 24) : `ms-${Date.now()}-${idx}`;
 
+    const clampStepCount = (rawVal, fallback) => {
+      const n = Math.round(Number(rawVal));
+      if (!Number.isFinite(n) || n < 1) return fallback;
+      return Math.min(20, n);
+    };
+
     if (mod === 'tracing') {
       const letterId = (typeof step.letterId === 'string' && step.letterId.trim()) ? step.letterId.trim().slice(0, 8) : 'a';
       const isNum = letterId.startsWith('num-');
       const letterCase = isNum
         ? 'digits'
         : (step.letterCase === 'lower' ? 'lower' : (step.letterCase === 'digits' ? 'digits' : 'upper'));
-      const count = [1, 2, 3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+      const count = clampStepCount(step.count, 3);
       const layoutMode = step.layoutMode === 'row' ? 'row' : 'single';
       return { id, module: 'tracing', letterId, letterCase, count, layoutMode };
     }
@@ -228,7 +235,7 @@
       const handsOp = ['fill', 'add', 'sub'].includes(step.handsOp) ? step.handsOp : 'fill';
       const range = [5, 10, 20].includes(Number(step.range)) ? Number(step.range) : 5;
       const op = ['add', 'sub', 'mix'].includes(step.op) ? step.op : 'add';
-      const count = [3, 5, 10].includes(Number(step.count)) ? Number(step.count) : 3;
+      const count = clampStepCount(step.count, 3);
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
       const choiceVisual = ['objects', 'dots', 'number'].includes(step.choiceVisual) ? step.choiceVisual : 'objects';
       const traceDepth = ['full', 'result', 'off'].includes(step.traceDepth)
@@ -245,12 +252,12 @@
     }
     if (mod === 'calendar') {
       const level = ['days', 'seasons', 'months'].includes(step.level) ? step.level : 'days';
-      const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+      const count = clampStepCount(step.count, 3);
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 4;
       return { id, module: 'calendar', level, count, choiceCount };
     }
     if (mod === 'match') {
-      const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+      const count = clampStepCount(step.count, 3);
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 3;
       return { id, module: 'match', count, choiceCount };
     }
@@ -259,12 +266,11 @@
       const focus = ['colors', 'shapes', 'both'].includes(step.focus) ? step.focus : 'colors';
       const shapeId = ['circle', 'square', 'triangle', 'rectangle', 'diamond', 'heart'].includes(step.shapeId) ? step.shapeId : 'circle';
       const choiceCount = [2, 3, 4].includes(Number(step.choiceCount)) ? Number(step.choiceCount) : 3;
-      const validCounts = csMode === 'trace' ? [1, 2, 3, 5] : [3, 5, 10];
-      const count = validCounts.includes(Number(step.count)) ? Number(step.count) : 3;
+      const count = clampStepCount(step.count, 3);
       return { id, module: 'colorsShapes', csMode, focus, shapeId, choiceCount, count };
     }
     const prompt = typeof step.prompt === 'string' ? step.prompt.trim().slice(0, 24) : '';
-    const count = [3, 5].includes(Number(step.count)) ? Number(step.count) : 3;
+    const count = clampStepCount(step.count, 3);
     const sentMode = step.sentMode === 'magnet' ? 'magnet' : 'builder';
     const magnetLevel = ['phonemes', 'words2', 'words3'].includes(step.magnetLevel) ? step.magnetLevel : 'words2';
     return { id, module: 'sentences', sentMode, magnetLevel, prompt, count };
@@ -314,6 +320,7 @@
       next.letterPronunciation = raw.letterPronunciation;
     }
     if (typeof raw.parentGateEnabled === 'boolean') next.parentGateEnabled = raw.parentGateEnabled;
+    if ([600, 1000, 2000].includes(Number(raw.parentHoldMs))) next.parentHoldMs = Number(raw.parentHoldMs);
     if (typeof raw.showParentTips === 'boolean') next.showParentTips = raw.showParentTips;
     if (typeof raw.rewardStyle === 'string' && ['calm', 'pas', 'playful'].includes(raw.rewardStyle)) {
       next.rewardStyle = raw.rewardStyle;

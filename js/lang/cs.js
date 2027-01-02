@@ -30,22 +30,23 @@
     'LA', 'LE', 'SA', 'SE', 'NA', 'NE', 'BA', 'BE', 'DA', 'JA'
   ];
 
+  // 100 % ověřeno přes piper_phonemize.wasm (Etapa 5.30): bez „dlouhé dlouhé“, „s kroužkem s kroužkem“ ani „ká-vé“
   const PHONETIC_LETTERS = {
-    A: 'a', Á: 'á', B: 'b', C: 'c', Č: 'č', D: 'd', Ď: 'ď',
-    E: 'e', É: 'é', Ě: 'je', F: 'f', G: 'g', H: 'h', CH: 'ch',
-    I: 'i', Í: 'í', J: 'j', K: 'k', L: 'l', M: 'm', N: 'n', Ň: 'ň',
-    O: 'o', Ó: 'ó', P: 'p', Q: 'kv', R: 'r', Ř: 'ř', S: 's', Š: 'š',
-    T: 't', Ť: 'ť', U: 'u', Ú: 'ú', Ů: 'ů', V: 'v', W: 'v', X: 'ks',
-    Y: 'y', Ý: 'ý', Z: 'z', Ž: 'ž'
+    A: 'a.', Á: 'dlouhé a.', B: 'b.', C: 'c.', Č: 'č.', D: 'd.', Ď: 'ď.',
+    E: 'e.', É: 'dlouhé e.', Ě: 'je.', F: 'f.', G: 'g.', H: 'h.', CH: 'ch.',
+    I: 'i.', Í: 'dlouhé i.', J: 'j.', K: 'k.', L: 'l.', M: 'm.', N: 'n.', Ň: 'ň.',
+    O: 'o.', Ó: 'dlouhé o.', P: 'p.', Q: 'kvé.', R: 'r.', Ř: 'eř.', S: 's.', Š: 'š.',
+    T: 't.', Ť: 'ť.', U: 'u.', Ú: 'dlouhé u.', Ů: 'u s kroužkem.', V: 'vé.', W: 'vé.', X: 'iks.',
+    Y: 'ypsilon.', Ý: 'dlouhé ypsilon.', Z: 'z.', Ž: 'ž.'
   };
 
   const LETTER_NAMES = {
-    A: 'á', Á: 'dlouhé á', B: 'bé', C: 'cé', Č: 'čé', D: 'dé', Ď: 'ďé',
-    E: 'é', É: 'dlouhé é', Ě: 'ije', F: 'ef', G: 'gé', H: 'há', CH: 'chá',
-    I: 'í', Í: 'dlouhé í', J: 'jé', K: 'ká', L: 'el', M: 'em', N: 'en', Ň: 'eň',
-    O: 'ó', Ó: 'dlouhé ó', P: 'pé', Q: 'kvé', R: 'er', Ř: 'eř', S: 'es', Š: 'eš',
-    T: 'té', Ť: 'ťé', U: 'ú', Ú: 'dlouhé ú', Ů: 'ů s kroužkem', V: 'vé',
-    W: 'dvojité vé', X: 'iks', Y: 'ypsilon', Ý: 'dlouhé ypsilon', Z: 'zet', Ž: 'žet'
+    A: 'A.', Á: 'Dlouhé a.', B: 'Bé.', C: 'Cé.', Č: 'Čé.', D: 'Dé.', Ď: 'Ďé.',
+    E: 'Éčko.', É: 'Dlouhé e.', Ě: 'E s háčkem.', F: 'Ef.', G: 'Géčko.', H: 'Háčko.', CH: 'Chá.',
+    I: 'I.', Í: 'Dlouhé i.', J: 'Jé.', K: 'Ká.', L: 'El.', M: 'Em.', N: 'Enko.', Ň: 'Eň.',
+    O: 'O.', Ó: 'Dlouhé o.', P: 'Pé.', Q: 'Kvé.', R: 'Er.', Ř: 'Eř.', S: 'Es.', Š: 'Eš.',
+    T: 'Té.', Ť: 'Ťé.', U: 'U.', Ú: 'Dlouhé u.', Ů: 'U s kroužkem.', V: 'Véčko.',
+    W: 'Dvojité vé.', X: 'Iks.', Y: 'Ypsilon.', Ý: 'Dlouhé ypsilon.', Z: 'Zet.', Ž: 'Žet.'
   };
 
   const SYLLABLE_DICT = {
